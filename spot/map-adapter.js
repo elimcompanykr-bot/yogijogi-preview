@@ -179,6 +179,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     // R17: no circle — it read as a parcel. The searched lot is outlined from VWorld (drawParcel).
     // R19: the lot is outlined on the ordinary map too; the cadastral layer stays a user choice (지도 설정 > 지적도).
     notice("검색한 필지를 불러오는 중…");
+    // 12/19 대표: 주소를 검색하면 기본은 위성 지도(땅 모양이 바로 보이게). 다시 '일반'을 누르면 그대로 둠.
+    try { if (!sky) setType(true); } catch {}
     try { if (typeof location !== "undefined" && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) drawParcel(place); } catch {}
   }
   let roadTilt=-6;
