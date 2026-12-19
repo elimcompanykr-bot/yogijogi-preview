@@ -434,3 +434,6 @@ body[data-road-dock] #areaSearch{translate:calc(-.5 * var(--road-w,0px)) 0;trans
 .h-hero .yj-slogan mark{background:none;color:inherit;border-bottom:4px solid #FF2D87;padding:0 1px}
 /* 12/20 시안1: 지도 바탕을 덜 복잡하게(위성·도로 고르기 때는 제외) */
 .map-calm:not(.road-picking) img[src*="nrbe.pstatic.net/styles/"]:not([src*="mt=ps"]){filter:saturate(.45) brightness(1.05) contrast(.95)}
+
+/* 12/20 대표: 첫 화면 오른쪽 회색 큰 '빈자리' 글자가 실수처럼 보임(모바일에선 제목과 겹침) → 뺌 */
+.h-road .yj-roadword{display:none!important}
