@@ -5,7 +5,7 @@ window.Yogi = (() => {
   /* 직접 그린 표시: [{kind:'rect|ellipse|line|arrow|poly',closed:boolean,pts:[[x,y]…]}] 0~1, 최대 10개·점 200개 */
   const okPt=p=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1);
   const okOutline=o=>Array.isArray(o)&&o.length>=1&&o.length<=10&&o.reduce((n,x)=>n+(Array.isArray(x&&x.pts)?x.pts.length:999),0)<=200&&
-    o.every(x=>x&&typeof x==='object'&&['rect','ellipse','line','arrow','poly'].includes(x.kind)&&typeof x.closed==='boolean'&&Array.isArray(x.pts)&&
+    o.every(x=>x&&typeof x==='object'&&['rect','ellipse','line','arrow','poly','dim'].includes(x.kind)&&typeof x.closed==='boolean'&&Array.isArray(x.pts)&&(x.label===undefined||(typeof x.label==='string'&&x.label.length<=12))&&
       (x.kind==='poly'?x.pts.length>=2:x.pts.length===2)&&x.pts.every(okPt));
   function listings(){
     try {
