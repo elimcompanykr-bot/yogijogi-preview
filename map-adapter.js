@@ -184,7 +184,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,image:new maps.MarkerImage(canvas.toDataURL(),new maps.Size(44,44),{offset:new maps.Point(22,22)})});map.setLevel(3);
     }else{
       placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<span class="r10-place-pin" aria-hidden="true"></span>',anchor:new maps.Point(22,22)}});
-      map.setZoom(Math.max(map.getZoom(),p.source==="kakao-geocoder"?17:16));
+      map.setZoom(Math.max(map.getZoom(),/-geocoder$/.test(p.source||"")?17:16));
     }
     map.setCenter(pos(p.coords));
     showSearchParcel(p);
@@ -204,7 +204,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       try{
         if(!window.YogiLocationSearch)throw Error("검색 모듈 없음");
         const matches=await window.YogiLocationSearch.places(q,isKakao?maps:undefined);
-        out={total:matches.length,results:matches.slice(0,placeLimit)};liveLookup=true;
+        if(matches.length){out={total:matches.length,results:matches.slice(0,placeLimit)};liveLookup=true;}
       }catch{
         if(seq===placeSeq&&!$("r10PlacePanel").hidden&&open)
           status.textContent="검색에 연결하지 못했어요. 다시 검색해 주세요.";
@@ -374,7 +374,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
             };
             waitForMap();
           };
-          script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + new URLSearchParams({ncpKeyId:key,callback,submodules:custom?"gl":"panorama"});
+          script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + new URLSearchParams({ncpKeyId:key,callback,submodules:custom?"gl,geocoder":"panorama,geocoder"});
         }
         document.head.append(script);
       } catch (e) {finish(e);}
