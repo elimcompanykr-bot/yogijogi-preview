@@ -2,12 +2,18 @@ window.Yogi = (() => {
   const key='yogijogi-r15-local-listings';
   const times={평일:'weekday',주말:'weekend',상시:'always',협의:'negotiable'};
   const located=f=>Array.isArray(f.coords)&&f.coords.length===2&&f.coords.every(Number.isFinite)&&f.coords[0]>=33&&f.coords[0]<=39&&f.coords[1]>=124&&f.coords[1]<=132;
+  /* 직접 그린 표시: [{kind:'rect|ellipse|line|arrow|poly',closed:boolean,pts:[[x,y]…]}] 0~1, 최대 10개·점 200개 */
+  const okPt=p=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1);
+  const okOutline=o=>Array.isArray(o)&&o.length>=1&&o.length<=10&&o.reduce((n,x)=>n+(Array.isArray(x&&x.pts)?x.pts.length:999),0)<=200&&
+    o.every(x=>x&&typeof x==='object'&&['rect','ellipse','line','arrow','poly'].includes(x.kind)&&typeof x.closed==='boolean'&&Array.isArray(x.pts)&&
+      (x.kind==='poly'?x.pts.length>=2:x.pts.length===2)&&x.pts.every(okPt));
   function listings(){
     try {
       const rows=JSON.parse(localStorage.getItem(key));
-      return rows.filter(f=>f&&/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
+      /* 이용 목적: 기본 4개 또는 직접 입력 1~20자(<,> 제거). outline: 선택, 0~1 숫자 배열만 */
+      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,outline:okOutline(f.outline)?f.outline:null})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
         ['나대지','상가','주택','사무실','공장·창고','기타 공간'].includes(f.type)&&
-        ['주차','물품 보관','무인판매','촬영'].includes(f.purpose)&&Object.hasOwn(times,f.time)&&
+        (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20))&&Object.hasOwn(times,f.time)&&
         ['fixed','free','negotiable'].includes(f.mode)).map(f=>({...f,mine:true,coords:located(f)?f.coords:null}));
     } catch {return []}
   }
@@ -22,7 +28,8 @@ window.Yogi = (() => {
     /* 사진: 상세는 컬러 기본 + 빈자리 핑크 윤곽 + 구역 번호 */
     const photo=el('div','','sd-photo');photo.dataset.respray='';
     const img=el('img');img.src=f.photo;img.alt=f.title;photo.append(img);
-    if(YJ){const key=YJ.photoKey(f.photo);photo.append(YJ.mark(key||'auto',{sw:7,flecks:!!key}));const z=el('span',YJ.zone(f),'sd-zone');photo.append(z);
+    /* 핑크 윤곽은 저장된 outline이 있을 때만 (자동 윤곽 없음) */
+    if(YJ){const mk=YJ.markFor(f,img,{sw:7});if(mk){photo.append(mk);photo.append(el('span',YJ.zone(f),'sd-zone'))}
       if(f.area){const a=el('span','↔ '+f.area+'㎡','sd-area');photo.append(a)}}
     const info=el('div','','sd-info');
     const tags=el('div','','sd-tags');tags.append(el('span',f.purpose,'sd-tag pk'),el('span',f.time,'sd-tag'),el('span',f.type,'sd-tag'));

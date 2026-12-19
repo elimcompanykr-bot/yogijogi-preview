@@ -34,7 +34,8 @@
 
   /* 구역 번호: 종류 글자 + 넓이 (A 주차 · B 땅 · C 무인판매 · D 창고) */
   function zone(f) {
-    const letter = f.type === "나대지" ? "B" : ({ 주차: "A", 촬영: "B", 무인판매: "C", "물품 보관": "D" })[f.purpose] || "E";
+    const std = ({ 주차: "A", 촬영: "B", 무인판매: "C", "물품 보관": "D" })[f.purpose];
+    const letter = !std ? "E" : f.type === "나대지" ? "B" : std;
     return f.area ? letter + "-" + Math.round(f.area) : letter;
   }
 
@@ -95,7 +96,325 @@
     try { navigator.vibrate && HAP[name] && navigator.vibrate(HAP[name]); } catch {}
   }
 
-  window.YJ = { mark, photoKey, zone, status, week, fx, POLY };
+
+  /* ───── 직접 그린 빈자리 표시(outline): 도형 목록 [{kind, closed, pts:[[x,y]…]}] (사진 기준 0~1) ─────
+     kind: rect·ellipse(두 모서리) / line·arrow(두 끝점) / poly(점 잇기, closed면 면) — 최대 10개, 점 합계 200개 */
+  const STD = ["주차", "물품 보관", "무인판매", "촬영"];
+  const KINDS = ["rect", "ellipse", "line", "arrow", "poly"];
+  const okPt = p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1);
+  function okOutline(o) {
+    if (!Array.isArray(o) || !o.length || o.length > 10) return false;
+    let total = 0;
+    for (const s of o) {
+      if (!s || typeof s !== "object" || !KINDS.includes(s.kind) || typeof s.closed !== "boolean" || !Array.isArray(s.pts)) return false;
+      const n = s.pts.length; total += n;
+      if (s.kind === "poly" ? n < 2 || n > 200 : n !== 2) return false;
+      if (!s.pts.every(okPt)) return false;
+    }
+    return total <= 200;
+  }
+  const f1 = n => (Math.round(n * 10) / 10).toString();
+  /* 도형 → SVG 조각 (숫자만 들어가므로 문자열 조립 안전) */
+  function shapesMarkup(shapes, W, H, sw, cls) {
+    let out = "";
+    const stroke = (tag, attrs) => "<" + tag + ' class="' + cls + '" pathLength="1" ' + attrs + ' style="stroke-width:' + f1(sw) + '"/>';
+    const fill = (tag, attrs) => "<" + tag + ' class="yj-shape-fill" ' + attrs + "/>";
+    for (const s of shapes) {
+      const P = s.pts.map(([x, y]) => [x * W, y * H]);
+      if (s.kind === "rect" || s.kind === "ellipse") {
+        const x0 = Math.min(P[0][0], P[1][0]), y0 = Math.min(P[0][1], P[1][1]), w = Math.abs(P[1][0] - P[0][0]), h = Math.abs(P[1][1] - P[0][1]);
+        const a = s.kind === "rect" ? 'x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(w) + '" height="' + f1(h) + '"'
+          : 'cx="' + f1(x0 + w / 2) + '" cy="' + f1(y0 + h / 2) + '" rx="' + f1(w / 2) + '" ry="' + f1(h / 2) + '"';
+        const tag = s.kind === "rect" ? "rect" : "ellipse";
+        out += fill(tag, a) + stroke(tag, a);
+      } else if (s.kind === "line" || s.kind === "arrow") {
+        const [a, b] = P;
+        out += stroke("line", 'x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '"');
+        if (s.kind === "arrow") {
+          const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), L = Math.max(sw * 4, 26);
+          const w1 = [b[0] - L * Math.cos(ang - .45), b[1] - L * Math.sin(ang - .45)], w2 = [b[0] - L * Math.cos(ang + .45), b[1] - L * Math.sin(ang + .45)];
+          out += stroke("polyline", 'points="' + [w1, b, w2].map(p => f1(p[0]) + "," + f1(p[1])).join(" ") + '"');
+        }
+      } else {
+        const pts = 'points="' + P.map(p => f1(p[0]) + "," + f1(p[1])).join(" ") + '"';
+        if (s.closed && P.length >= 3) out += fill("polygon", pts) + stroke("polygon", pts);
+        else out += stroke("polyline", pts);
+      }
+    }
+    return out;
+  }
+  /* 사진 비율에 맞춘 핑크 스프레이 표시. img 원본 비율을 읽어 cover 자르기와 맞춘다. */
+  function outlineMark(shapes, img, { sw = 7 } = {}) {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "yj-mk yj-mk-own"); svg.setAttribute("preserveAspectRatio", "xMidYMid slice"); svg.setAttribute("aria-hidden", "true");
+    const fit = () => {
+      const W = 1000, H = img && img.naturalWidth ? Math.round(W * img.naturalHeight / img.naturalWidth) : 750;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      svg.innerHTML = shapesMarkup(shapes, W, H, sw * 1.25, "yj-spray yj-draw");
+    };
+    fit();
+    if (img && !(img.complete && img.naturalWidth)) img.addEventListener("load", fit, { once: true });
+    return svg;
+  }
+  /* 저장된 outline이 있을 때만 표시. 없으면 사진만 깨끗하게 (자동 윤곽 없음) */
+  function markFor(f, img, { sw = 7 } = {}) {
+    return f && okOutline(f.outline) ? outlineMark(f.outline, img, { sw }) : null;
+  }
+
+  /* ───── 빈자리 그리기 편집기 (엑셀 도형 편집 수준) ─────
+     도구: 선택 · 사각형 · 타원 · 선 · 화살표 · 자유형(점 잇기)
+     그린 뒤 선택 → 모서리 핸들로 크기, 몸통 끌어 옮기기, 삭제. 되돌리기. 최대 10개.
+     결과: Promise<{outline, area}|{skipped:true}|null(닫기)> */
+  function drawOutline({ src, outline = null, area = null } = {}) {
+    return new Promise(resolve => {
+      const TOOLS = [
+        ["select", "선택", '<path d="M5 3l14 8-6 1.6L10 19z"/>'],
+        ["rect", "사각형", '<rect x="3.5" y="6" width="17" height="12" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
+        ["ellipse", "타원", '<ellipse cx="12" cy="12" rx="9" ry="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
+        ["line", "선", '<path d="M4 19 20 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'],
+        ["arrow", "화살표", '<path d="M4 19 19 6M11 5.5h8.5V14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'],
+        ["poly", "자유형", '<path d="M4 18 8 6l8 3 4 9z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>']
+      ];
+      const dlg = document.createElement("dialog");
+      dlg.className = "yj-draw-dlg"; dlg.setAttribute("aria-labelledby", "yjDrawTitle");
+      dlg.innerHTML =
+        '<div class="yjd-head"><h2 id="yjDrawTitle">빈자리 직접 그리기 <small>(선택)</small></h2><button type="button" class="yjd-x" data-act="close" aria-label="그리기 닫기">×</button></div>' +
+        '<div class="yjd-draw">' +
+          '<div class="yjd-tools" role="radiogroup" aria-label="그리기 도구">' +
+            TOOLS.map(([k, l, ic]) => '<button type="button" role="radio" data-tool="' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + "</svg><span>" + l + "</span></button>").join("") +
+          '</div>' +
+          '<p class="yjd-hint" aria-live="polite"></p>' +
+          '<div class="yjd-stagewrap"><div class="yjd-stage"><img alt="" draggable="false"><svg class="yjd-svg" aria-hidden="true"></svg></div></div>' +
+          '<div class="yjd-poly off"><button type="button" data-act="closepoly">면으로 닫기</button><button type="button" data-act="openpoly">선으로 두기</button></div>' +
+          '<div class="yjd-bar">' +
+            '<button type="button" data-act="delete">삭제</button>' +
+            '<button type="button" data-act="undo">되돌리기</button>' +
+            '<button type="button" data-act="clear">다시 그리기</button>' +
+            '<button type="button" data-act="skip" class="yjd-skip">그리지 않고 넘어가기</button>' +
+            '<button type="button" data-act="done" class="yjd-done">완료</button>' +
+          '</div>' +
+        '</div>' +
+        '<form class="yjd-area" hidden novalidate>' +
+          '<label for="yjdAreaInput">그린 자리 넓이를 적어 주세요 (㎡)</label>' +
+          '<div class="yjd-area-row"><input id="yjdAreaInput" type="number" inputmode="decimal" min="0.1" max="1000000" step="0.1" placeholder="예: 12.5"><span>㎡</span></div>' +
+          '<p class="yjd-area-err" role="alert"></p>' +
+          '<p class="yjd-area-tip">주차 한 칸은 보통 약 12㎡(2.5m × 5m)예요.</p>' +
+          '<div class="yjd-area-acts"><button type="button" data-act="areaskip" class="yjd-skip">모르면 건너뛰기</button><button type="submit" class="yjd-done">넓이 넣기</button></div>' +
+        '</form>';
+      document.body.append(dlg);
+      const $q = s => dlg.querySelector(s);
+      const stage = $q(".yjd-stage"), img = $q(".yjd-stage img"), svg = $q(".yjd-svg"), hint = $q(".yjd-hint");
+      const clone = a => JSON.parse(JSON.stringify(a));
+      let shapes = okOutline(outline) ? clone(outline) : [], sel = -1, draft = -1, tool = "select", drag = null, undo = [], W = 1000, H = 750;
+      const MAX = 10, MAXPTS = 200;
+      const totalPts = () => shapes.reduce((n, s) => n + s.pts.length, 0);
+      const push = () => { undo.push({ shapes: clone(shapes), sel, draft }); if (undo.length > 40) undo.shift(); };
+      const HINT = {
+        select: "도형을 눌러 고르고, 끌어서 옮기거나 모서리 점으로 크기를 바꿔요.",
+        rect: "사진 위를 대각선으로 끌어 네모를 그려요.",
+        ellipse: "사진 위를 대각선으로 끌어 타원을 그려요.",
+        line: "시작점에서 끝점까지 끌어 선을 그어요.",
+        arrow: "시작점에서 가리킬 곳까지 끌어 화살표를 그려요.",
+        poly: "사진을 톡톡 찍으면 점이 선으로 이어져요. 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요."
+      };
+      const clamp = v => Math.min(1, Math.max(0, v));
+      function say(t) { hint.textContent = t; }
+      function finishDraft() {
+        if (draft < 0) return;
+        const d = shapes[draft];
+        if (d.pts.length < 2) shapes.splice(draft, 1); else { if (d.pts.length >= 3 && !d.closed && d._autoClose) d.closed = true; delete d._autoClose; sel = draft; }
+        draft = -1;
+      }
+      function setTool(t) {
+        if (draft >= 0 && t !== "poly") finishDraft();
+        tool = t; stage.dataset.tool = t;
+        dlg.querySelectorAll("[data-tool]").forEach(b => { const on = b.dataset.tool === t; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
+        say(HINT[t]); render();
+      }
+      function layout() {
+        const wrap = $q(".yjd-stagewrap"), mw = wrap.clientWidth, mh = Math.max(160, wrap.clientHeight);
+        const r = W / H; let w = mw, h = mw / r; if (h > mh) { h = mh; w = mh * r; }
+        stage.style.width = Math.floor(w) + "px"; stage.style.height = Math.floor(h) + "px"; render();
+      }
+      const k = () => stage.clientWidth ? 1000 / stage.clientWidth : 1;
+      const VH = () => 1000 * H / W;
+      /* 고른 도형의 손잡이 위치 (0~1) */
+      function handles(s) {
+        if (!s) return [];
+        if (s.kind === "rect" || s.kind === "ellipse") { const [a, b] = s.pts; return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; }
+        return s.pts;
+      }
+      function render() {
+        const vh = VH(), kk = k();
+        svg.setAttribute("viewBox", "0 0 1000 " + f1(vh));
+        let html = shapesMarkup(shapes, 1000, vh, 5 * kk, "yjd-line");
+        const cur = shapes[draft >= 0 ? draft : sel];
+        if (cur) {
+          if (cur.kind === "rect" || cur.kind === "ellipse") {
+            const [a, b] = cur.pts; html += '<rect class="yjd-selbox" x="' + f1(Math.min(a[0], b[0]) * 1000) + '" y="' + f1(Math.min(a[1], b[1]) * vh) + '" width="' + f1(Math.abs(b[0] - a[0]) * 1000) + '" height="' + f1(Math.abs(b[1] - a[1]) * vh) + '" style="stroke-width:' + f1(2 * kk) + ";stroke-dasharray:" + f1(6 * kk) + " " + f1(5 * kk) + '"/>';
+          }
+          handles(cur).forEach(([x, y], i) => {
+            const first = draft >= 0 && i === 0 && cur.pts.length >= 3;
+            html += '<circle class="yjd-h' + (first ? " first" : "") + '" cx="' + f1(x * 1000) + '" cy="' + f1(y * vh) + '" r="' + f1((first ? 13 : 10) * kk) + '" style="stroke-width:' + f1(3 * kk) + '"/>';
+          });
+        }
+        svg.innerHTML = html;
+        const d = shapes[draft];
+        $q(".yjd-poly").classList.toggle("off", !d); /* 자리는 늘 차지 → 그리는 중 사진이 밀리지 않음 */
+        $q(".yjd-poly").setAttribute("aria-hidden", String(!d)); $q(".yjd-poly").querySelectorAll("button").forEach(b => b.tabIndex = d ? 0 : -1);
+        if (d) { $q('[data-act="closepoly"]').disabled = d.pts.length < 3; $q('[data-act="openpoly"]').disabled = d.pts.length < 2; }
+        $q('[data-act="delete"]').disabled = sel < 0 && draft < 0;
+        $q('[data-act="undo"]').disabled = !undo.length;
+        $q('[data-act="clear"]').disabled = !shapes.length;
+        $q('[data-act="done"]').disabled = !shapes.some(s => s.pts.length >= 2);
+      }
+      const norm = e => { const r = stage.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
+      const px = p => { const r = stage.getBoundingClientRect(); return [p[0] * r.width, p[1] * r.height]; };
+      const dist = (a, b) => { const A = px(a), B = px(b); return Math.hypot(A[0] - B[0], A[1] - B[1]); };
+      function segDist(p, a, b) {
+        const P = px(p), A = px(a), B = px(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0;
+        return Math.hypot(P[0] - A[0] - t * dx, P[1] - A[1] - t * dy);
+      }
+      function hitShape(p) {
+        for (let i = shapes.length - 1; i >= 0; i--) {
+          const s = shapes[i], P = s.pts;
+          if (s.kind === "rect" || s.kind === "ellipse") {
+            const x0 = Math.min(P[0][0], P[1][0]), x1 = Math.max(P[0][0], P[1][0]), y0 = Math.min(P[0][1], P[1][1]), y1 = Math.max(P[0][1], P[1][1]);
+            const r = stage.getBoundingClientRect(), padX = 10 / r.width, padY = 10 / r.height;
+            if (s.kind === "rect" ? p[0] >= x0 - padX && p[0] <= x1 + padX && p[1] >= y0 - padY && p[1] <= y1 + padY
+              : (((p[0] - (x0 + x1) / 2) / ((x1 - x0) / 2 + padX)) ** 2 + ((p[1] - (y0 + y1) / 2) / ((y1 - y0) / 2 + padY)) ** 2) <= 1) return i;
+          } else {
+            for (let j = 0; j + 1 < P.length; j++) if (segDist(p, P[j], P[j + 1]) < 16) return i;
+            if (s.kind === "poly" && s.closed && P.length >= 3) {
+              if (segDist(p, P[P.length - 1], P[0]) < 16) return i;
+              let inside = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > p[1]) !== (P[b][1] > p[1]) && p[0] < (P[b][0] - P[a][0]) * (p[1] - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) inside = !inside;
+              if (inside) return i;
+            }
+          }
+        }
+        return -1;
+      }
+      function hitHandle(p) {
+        const s = shapes[draft >= 0 ? draft : sel]; if (!s) return -1;
+        let best = -1, bd = 24; handles(s).forEach((h, i) => { const d = dist(p, h); if (d < bd) { bd = d; best = i; } });
+        return best;
+      }
+      function moveHandle(s, i, p) {
+        if (s.kind === "rect" || s.kind === "ellipse") {
+          const [a, b] = s.pts;
+          if (i === 0) { a[0] = p[0]; a[1] = p[1]; } else if (i === 1) { b[0] = p[0]; a[1] = p[1]; } else if (i === 2) { b[0] = p[0]; b[1] = p[1]; } else { a[0] = p[0]; b[1] = p[1]; }
+        } else s.pts[i] = p;
+      }
+      stage.addEventListener("pointerdown", e => {
+        if (e.button > 0) return;
+        e.preventDefault(); stage.setPointerCapture(e.pointerId);
+        const p = norm(e), cur = draft >= 0 ? draft : sel, h = hitHandle(p);
+        if (draft >= 0 && h === 0 && shapes[draft].pts.length >= 3) { push(); shapes[draft].closed = true; finishDraft(); drag = { kind: "noop" }; render(); fx("tick"); say("면으로 닫았어요. 다른 도형을 더 그리거나 ‘완료’를 눌러 주세요."); return; }
+        if (h >= 0) { push(); drag = { kind: "handle", s: cur, i: h, moved: false }; return; }
+        if (tool === "poly") {
+          if (draft < 0) {
+            if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
+            push(); shapes.push({ kind: "poly", closed: false, pts: [p] }); draft = shapes.length - 1; sel = -1;
+          } else {
+            if (totalPts() >= MAXPTS) { say("점은 모두 200개까지 찍을 수 있어요."); drag = { kind: "noop" }; return; }
+            push(); shapes[draft].pts.push(p);
+          }
+          drag = { kind: "noop" }; render(); fx("tick"); return;
+        }
+        if (tool === "select") {
+          const i = hitShape(p); sel = i;
+          if (i >= 0) { push(); drag = { kind: "move", s: i, from: p, orig: clone(shapes[i].pts), moved: false }; } else drag = { kind: "noop" };
+          render(); return;
+        }
+        if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
+        push(); shapes.push({ kind: tool, closed: tool === "rect" || tool === "ellipse", pts: [p, p.slice()] }); sel = shapes.length - 1;
+        drag = { kind: "create", s: sel, from: p }; render();
+      });
+      stage.addEventListener("pointermove", e => {
+        if (!drag || drag.kind === "noop") return; const p = norm(e);
+        if (drag.kind === "handle") { moveHandle(shapes[drag.s], drag.i, p); drag.moved = true; }
+        else if (drag.kind === "create") shapes[drag.s].pts[1] = p;
+        else if (drag.kind === "move") {
+          const o = drag.orig; let dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+          const xs = o.map(q => q[0]), ys = o.map(q => q[1]);
+          dx = Math.max(-Math.min(...xs), Math.min(1 - Math.max(...xs), dx)); dy = Math.max(-Math.min(...ys), Math.min(1 - Math.max(...ys), dy));
+          shapes[drag.s].pts = o.map(q => [q[0] + dx, q[1] + dy]); drag.moved = true;
+        }
+        render();
+      });
+      const end = () => {
+        if (!drag) return;
+        if (drag.kind === "create") {
+          const s = shapes[drag.s];
+          if (dist(s.pts[0], s.pts[1]) < 12) { shapes.splice(drag.s, 1); sel = -1; undo.pop(); }
+          else { setTool("select"); say("다 그렸어요. 끌어서 옮기거나 모서리 점으로 크기를 바꿀 수 있어요."); }
+        }
+        if ((drag.kind === "move" || drag.kind === "handle") && !drag.moved) undo.pop();
+        drag = null; render();
+      };
+      stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end); stage.addEventListener("lostpointercapture", end);
+      function cleaned() {
+        const r = n => Math.round(clamp(n) * 10000) / 10000;
+        return shapes.filter(s => s.pts.length >= 2).map(s => {
+          let pts = s.pts.map(([x, y]) => [r(x), r(y)]);
+          if (s.kind === "rect" || s.kind === "ellipse") pts = [[Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1])], [Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])]];
+          return { kind: s.kind, closed: s.kind === "poly" ? !!s.closed && pts.length >= 3 : s.kind === "rect" || s.kind === "ellipse", pts };
+        }).slice(0, MAX);
+      }
+      let result = null;
+      function finish(r) { result = r; dlg.close(); }
+      const onResize = () => layout();
+      dlg.addEventListener("close", () => { removeEventListener("resize", onResize); dlg.remove(); resolve(result); });
+      dlg.addEventListener("cancel", () => { result = null; });
+      function showArea(o) {
+        result = { outline: o, area: null };
+        $q(".yjd-draw").hidden = true; $q(".yjd-area").hidden = false;
+        $q("#yjDrawTitle").firstChild.textContent = "그린 자리 넓이 ";
+        const inp = $q("#yjdAreaInput"); if (area) inp.value = area; inp.focus();
+      }
+      function del() { const i = draft >= 0 ? draft : sel; if (i < 0) return; push(); shapes.splice(i, 1); sel = -1; draft = -1; render(); say("도형을 지웠어요."); }
+      dlg.addEventListener("click", e => {
+        const t = e.target.closest("[data-tool],[data-act]"); if (!t) return;
+        if (t.dataset.tool) { if (t.dataset.tool !== tool) setTool(t.dataset.tool); return; }
+        const act = t.dataset.act;
+        if (act === "close") finish(null);
+        else if (act === "delete") del();
+        else if (act === "undo") { const s = undo.pop(); if (s) { shapes = s.shapes; sel = s.sel; draft = s.draft; render(); } }
+        else if (act === "clear") { push(); shapes = []; sel = draft = -1; render(); }
+        else if (act === "closepoly") { push(); shapes[draft].closed = true; finishDraft(); render(); fx("tick"); say("면으로 닫았어요."); }
+        else if (act === "openpoly") { push(); shapes[draft].closed = false; finishDraft(); render(); say("선으로 두었어요."); }
+        else if (act === "skip") finish({ skipped: true });
+        else if (act === "done") { if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); showArea(o); } else render(); }
+        else if (act === "areaskip") finish({ outline: result.outline, area: null });
+      });
+      dlg.addEventListener("keydown", e => {
+        if ((e.key === "Delete" || e.key === "Backspace") && !e.target.matches("input")) { e.preventDefault(); del(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $q('[data-act="undo"]').click(); }
+      });
+      $q('[role="radiogroup"]').addEventListener("keydown", e => {
+        const list = [...dlg.querySelectorAll("[data-tool]")], i = list.findIndex(b => b.dataset.tool === tool);
+        const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!d) return; e.preventDefault(); const nb = list[(i + d + list.length) % list.length]; setTool(nb.dataset.tool); nb.focus();
+      });
+      $q(".yjd-area").addEventListener("submit", e => {
+        e.preventDefault(); const inp = $q("#yjdAreaInput"), v = Number(inp.value), err = $q(".yjd-area-err");
+        if (!inp.value) { err.textContent = "넓이를 적거나 ‘모르면 건너뛰기’를 눌러 주세요."; inp.focus(); return; }
+        if (!Number.isFinite(v) || v < .1 || v > 1000000) { err.textContent = "넓이는 0.1㎡부터 1,000,000㎡까지 적을 수 있어요."; inp.focus(); return; }
+        finish({ outline: result.outline, area: Math.round(v * 10) / 10 });
+      });
+      addEventListener("resize", onResize);
+      if (window.ResizeObserver) { const ro = new ResizeObserver(() => layout()); ro.observe($q(".yjd-stagewrap")); dlg.addEventListener("close", () => ro.disconnect()); }
+      img.onload = () => { W = img.naturalWidth || 1000; H = img.naturalHeight || 750; layout(); };
+      img.src = src;
+      dlg.showModal();
+      setTool(shapes.length ? "select" : "rect");
+      requestAnimationFrame(layout);
+      dlg.querySelector('[aria-checked="true"]').focus();
+    });
+  }
+
+  window.YJ = { mark, photoKey, zone, status, week, fx, POLY, outlineMark, markFor, okOutline, drawOutline, STD };
 
   function soundButton() {
     const b = document.createElement("button");
@@ -114,9 +433,9 @@
   function decoratePhoto(box, f, sw) {
     if (!box || box.querySelector(".yj-mk")) return;
     const img = box.querySelector("img"); if (!img) return;
-    const key = photoKey(img.getAttribute("src"));
+    const m = markFor(f, img, { sw }); if (!m) return;
     box.classList.add("yj-photo");
-    box.append(mark(key || "auto", { sw, flecks: !!key }));
+    box.append(m);
     const z = document.createElement("span"); z.className = "yj-zone"; z.textContent = zone(f); box.append(z);
   }
   function statusLine(f) {
@@ -186,38 +505,64 @@
   function hostAsk() {
     const ask = document.getElementById("yjAsk"), form = document.getElementById("regForm"), step1 = document.getElementById("step1"), purpose = document.getElementById("regPurpose"), again = document.getElementById("yjAskAgain");
     if (!ask || !form || !step1 || !purpose) return;
-    let chosen = false;
+    let chosen = false, customOpen = false;
+    const customBox = document.getElementById("yjAskCustom"), customIn = document.getElementById("askPurposeCustom"), customErr = document.getElementById("askPurposeErr"), regCustom = document.getElementById("regPurposeCustom");
+    function confirmCustom() {
+      const v = (customIn.value || "").replace(/[<>]/g, "").trim();
+      if (!v) { customErr.textContent = "이용 목적을 적어 주세요."; customErr.hidden = false; customIn.setAttribute("aria-invalid", "true"); customIn.setAttribute("aria-describedby", "askPurposeErr"); customIn.focus(); return; }
+      customErr.hidden = true; customIn.removeAttribute("aria-invalid");
+      regCustom.value = v.slice(0, 20); purpose.value = "__custom";
+      purpose.dispatchEvent(new Event("change", { bubbles: true })); regCustom.dispatchEvent(new Event("input", { bubbles: true }));
+      chosen = true; customOpen = false; sync(); fx("tick");
+      requestAnimationFrame(() => document.getElementById("photo")?.closest("label")?.focus?.());
+    }
+    if (customBox) {
+      document.getElementById("askPurposeOk").addEventListener("click", confirmCustom);
+      customIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); confirmCustom(); } });
+      customIn.addEventListener("input", () => { customErr.hidden = true; customIn.removeAttribute("aria-invalid"); });
+    }
     function sync() {
       const show = !step1.hidden && !purpose.value && !chosen;
       ask.hidden = !show; form.classList.toggle("yj-asking", show);
       again.hidden = show || step1.hidden || !purpose.value;
-      if (!again.hidden) again.innerHTML = '<span class="yj-zone">' + ({ 주차: "A", 촬영: "B", 무인판매: "C", "물품 보관": "D" })[purpose.value] + "</span> " + purpose.value + " 자리 · <u>바꾸기</u>";
-      ask.querySelectorAll(".yj-pick").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pick === purpose.value)));
+      if (!again.hidden) {
+        const custom = purpose.value === "__custom", label = custom ? (document.getElementById("regPurposeCustom")?.value.trim() || "직접 입력") : purpose.value;
+        again.replaceChildren();
+        const z = document.createElement("span"); z.className = "yj-zone"; z.textContent = custom ? "E" : ({ 주차: "A", 촬영: "B", 무인판매: "C", "물품 보관": "D" })[purpose.value] || "E";
+        const u = document.createElement("u"); u.textContent = "바꾸기";
+        again.append(z, " " + label + " 자리 · ", u);
+      }
+      ask.querySelectorAll(".yj-pick").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pick === (customOpen ? "__custom" : purpose.value))));
+      if (customBox) customBox.hidden = !(show && customOpen);
     }
     ask.addEventListener("click", e => {
       const b = e.target.closest(".yj-pick"); if (!b) return;
+      if (b.dataset.pick === "__custom") { customOpen = true; sync(); fx("tick"); customIn.value = regCustom.value; customIn.focus(); customBox.scrollIntoView({ block: "nearest" }); return; }
+      customOpen = false;
       purpose.value = b.dataset.pick; purpose.dispatchEvent(new Event("change", { bubbles: true }));
       chosen = true; sync(); fx("tick");
       requestAnimationFrame(() => document.getElementById("photo")?.closest("label")?.focus?.());
     });
-    again.addEventListener("click", () => { chosen = false; purpose.value = ""; purpose.dispatchEvent(new Event("change", { bubbles: true })); sync(); ask.querySelector(".yj-pick")?.focus(); });
-    form.addEventListener("reset", () => { chosen = false; setTimeout(sync); });
+    again.addEventListener("click", () => { chosen = false; customOpen = purpose.value === "__custom"; if (customOpen) customIn.value = regCustom.value; purpose.value = ""; purpose.dispatchEvent(new Event("change", { bubbles: true })); sync(); ask.querySelector(".yj-pick")?.focus(); });
+    form.addEventListener("reset", () => { chosen = false; customOpen = false; if (customIn) customIn.value = ""; setTimeout(sync); });
     new MutationObserver(() => setTimeout(sync)).observe(step1, { attributes: true, attributeFilter: ["hidden"] });
     purpose.addEventListener("change", () => setTimeout(sync));
     document.getElementById("cancelEdit")?.addEventListener("click", () => setTimeout(sync));
     setTimeout(sync, 0);
-    /* 올린 사진에 빈자리 자동 제안 윤곽 (선택 사항, 저장 데이터엔 안 들어감) */
+    /* 올린 사진: 사용자가 직접 그린 윤곽만 표시 (자동 윤곽 없음) */
     const pv = document.getElementById("photoPreview");
     if (pv) {
       const box = pv.closest("label");
       const put = () => {
-        box.querySelector(".yj-mk")?.remove(); box.querySelector(".yj-auto-note")?.remove();
+        box.querySelector(".yj-mk")?.remove(); box.querySelector(".yj-auto-note")?.remove(); box.classList.remove("yj-photo-host");
         if (pv.hidden || !pv.getAttribute("src")) return;
+        let own = null; try { own = JSON.parse(pv.dataset.outline || "null"); } catch {}
+        if (!okOutline(own)) return; /* 직접 그렸을 때만 표시 */
         box.classList.add("yj-photo-host");
-        box.append(mark(photoKey(pv.getAttribute("src")) || "auto", { sw: 7, flecks: true }));
-        const n = document.createElement("span"); n.className = "yj-auto-note"; n.textContent = "빈자리를 자동으로 칠해 봤어요 · 표시는 선택이에요"; box.append(n);
+        box.append(outlineMark(own, pv, { sw: 7 }));
+        const n = document.createElement("span"); n.className = "yj-auto-note"; n.textContent = "직접 그린 빈자리예요"; box.append(n);
       };
-      new MutationObserver(put).observe(pv, { attributes: true, attributeFilter: ["src", "hidden"] });
+      new MutationObserver(put).observe(pv, { attributes: true, attributeFilter: ["src", "hidden", "data-outline"] });
     }
   }
 
