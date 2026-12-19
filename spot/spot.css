@@ -407,6 +407,9 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .yj-dim-txt{fill:#fff;font-weight:800;font-family:inherit}
 .yj-dim-txt.empty{fill:#FF7DB5}
 .yjd-dim-input{position:absolute;transform:translate(-50%,-50%);z-index:3;width:96px;height:38px;border:2px solid #FF2D87;border-radius:10px;background:#141416;color:#fff;font:inherit;font-weight:800;font-size:16px;text-align:center;outline:none;cursor:text!important;box-shadow:0 4px 14px rgba(0,0,0,.35)}
-.road-grip{position:absolute;right:0;bottom:0;width:34px;height:34px;z-index:99999;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#FF2D87 50%);border-top-left-radius:6px;box-shadow:-1px -1px 0 rgba(255,255,255,.6) inset}
-.road-grip::after{content:"";position:absolute;right:5px;bottom:5px;width:10px;height:10px;border-right:2px solid #fff;border-bottom:2px solid #fff}
 #r6RoadCanvas{isolation:isolate;z-index:0}
+.road-grip{position:absolute;width:30px;height:30px;z-index:99999;touch-action:none}
+.road-grip.se{right:0;bottom:0;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#FF2D87 50%)}
+.road-grip.sw{left:0;bottom:0;cursor:nesw-resize;background:linear-gradient(225deg,transparent 50%,#FF2D87 50%)}
+.road-grip.ne{right:0;top:0;cursor:nesw-resize;width:18px;height:18px;background:linear-gradient(45deg,transparent 50%,#FF2D87 50%)}
+.road-grip.nw{left:0;top:0;cursor:nwse-resize;width:18px;height:18px;background:linear-gradient(315deg,transparent 50%,#FF2D87 50%)}

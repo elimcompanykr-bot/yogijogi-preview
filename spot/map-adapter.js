@@ -194,17 +194,26 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       const up=()=>{head.removeEventListener("pointermove",move);head.removeEventListener("pointerup",up);head.removeEventListener("pointercancel",up);};
       head.addEventListener("pointermove",move);head.addEventListener("pointerup",up);head.addEventListener("pointercancel",up);e.preventDefault();});
     // 12/19: 브라우저 기본 크기조절 모서리는 거리뷰 화면에 가려 안 잡혀서, 오른쪽 아래에 직접 손잡이를 둔다(터치도 됨).
-    const grip=document.createElement("div");grip.className="road-grip";grip.title="끌어서 크기 조절";grip.setAttribute("aria-hidden","true");panel.appendChild(grip);
-    grip.addEventListener("pointerdown",e=>{const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;
-      Object.assign(panel.style,{inset:"auto",left:(pb.left-hb.left)+"px",top:(pb.top-hb.top)+"px",width:pb.width+"px",height:pb.height+"px"});grip.setPointerCapture(e.pointerId);
-      const move=ev=>{const w=Math.max(280,Math.min(hb.right-pb.left,pb.width+ev.clientX-sx)),h=Math.max(220,Math.min(hb.bottom-pb.top,pb.height+ev.clientY-sy));panel.style.width=w+"px";panel.style.height=h+"px";};
-      const up=()=>{grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);grip.removeEventListener("pointercancel",up);};
-      grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",up);grip.addEventListener("pointercancel",up);e.preventDefault();e.stopPropagation();});
+    // 네 모서리 모두 끌어서 크기 조절(마우스·터치). 반대쪽 모서리는 고정.
+    for(const c of ["se","sw","ne","nw"]){const grip=document.createElement("div");grip.className="road-grip "+c;grip.title="끌어서 크기 조절";grip.setAttribute("aria-hidden","true");panel.appendChild(grip);
+      grip.addEventListener("pointerdown",e=>{const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,L=pb.left-hb.left,T=pb.top-hb.top;
+        Object.assign(panel.style,{inset:"auto",left:L+"px",top:T+"px",width:pb.width+"px",height:pb.height+"px"});grip.setPointerCapture(e.pointerId);
+        const move=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;let x=L,y=T,w=pb.width,h=pb.height;
+          if(c.includes("e"))w=pb.width+dx;else{w=pb.width-dx;x=L+dx;} if(c.includes("s"))h=pb.height+dy;else{h=pb.height-dy;y=T+dy;}
+          if(w<280){if(!c.includes("e"))x-=280-w;w=280;} if(h<220){if(!c.includes("s"))y-=220-h;h=220;}
+          x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,hb.width-x);h=Math.min(h,hb.height-y);
+          Object.assign(panel.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});};
+        const up=()=>{grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);grip.removeEventListener("pointercancel",up);};
+        grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",up);grip.addEventListener("pointercancel",up);e.preventDefault();e.stopPropagation();});}
     try{new ResizeObserver(()=>{try{const c=$("r6RoadCanvas");if(naverPano&&c)naverPano.setSize(new maps.Size(c.clientWidth,c.clientHeight));}catch{}}).observe(panel);}catch{}
   }
   function showNaverRoad(chosen){
     if(!map||!firstTile||custom)return;
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
+    {const panel=$("r6RoadPanel");if(!panel.dataset.sized){panel.hidden=false;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),mob=hb.width<768;
+      // 12/19 대표: 작게 시작 — 화면을 꽉 채우면 가로로 너무 넓어져 초점이 흐려짐. PC 4:3 작은 창(오른쪽 위), 휴대폰은 아래쪽 절반.
+      const w=mob?hb.width-16:Math.min(520,Math.round(hb.width*.46)),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):Math.round(w*.78);
+      Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w-16)+"px",top:(mob?hb.height-h-12:64)+"px"});panel.dataset.sized="1";}}
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
       naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false,zoomControl:false});try{const old=$("r6RoadZoom");if(old&&!$("r6RoadCanvas").contains(old))old.remove();const zb=($("r6RoadZoom")&&$("r6RoadCanvas").contains($("r6RoadZoom"))?$("r6RoadZoom"):null)||(()=>{const d=document.createElement("div");d.id="r6RoadZoom";d.className="road-zoom";d.innerHTML='<button type="button" aria-label="거리뷰 확대">+</button><button type="button" aria-label="거리뷰 축소">−</button>';const cv=$("r6RoadCanvas");cv.style.position="relative";cv.appendChild(d);return d})();const [zi,zo]=zb.querySelectorAll("button");const step=k=>{try{const v=naverPano.getPov();naverPano.setPov({...v,fov:Math.max(20,Math.min(120,(v.fov||100)*k))})}catch{}};zi.onclick=()=>step(0.75);zo.onclick=()=>step(1/0.75);}catch{}
