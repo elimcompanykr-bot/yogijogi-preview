@@ -34,10 +34,8 @@
 
   /* 구역 번호: 종류 글자 + 넓이 (A 주차 · B 땅 · C 무인판매 · D 창고) */
   function zone(f) {
-    /* 12/20: 형태 기준 (A 주차장 · B 대지 · C 상가 · D 창고 · E 주택·사무실·기타). 예전 데이터는 type에서 형태를 읽음 */
-    const fm = window.Yogi && Yogi.form ? Yogi.form(f) : ({ 나대지: "대지", 상가: "상가", "공장·창고": "창고" })[f.type];
-    /* 12/20(B담당): 글자(A~E)·넓이 대신 한글 짧은 표기 + 건물 안 위치 번호 → '주차-3', 번호 없으면 '주차' */
-    const name = ({ 주차장: "주차", 대지: "땅", 상가: "상가", 창고: "창고", 주택: "주택", 사무실: "사무실" })[fm] || "기타";
+    /* 12/20m: 세부 형태의 한글 짧은 이름 + 건물 안 위치 번호 → '주차-3'. 예전 데이터는 Yogi.zoneName이 변환 */
+    const name = window.Yogi && Yogi.zoneName ? Yogi.zoneName(f) : (({ 나대지: "공터", 상가: "상가", "공장·창고": "창고", 주택: "주택", 사무실: "사무실" })[f.type] || "기타");
     const no = (String(f.spot || "").match(/\d+/g) || []).pop();
     return no ? name + "-" + no : name;
   }

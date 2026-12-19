@@ -208,7 +208,7 @@
   cards.addEventListener("click", e => {
     if (!isM() || body.dataset.view !== "map") return;
     const card = e.target.closest(".space-card"); if (!card) return;
-    if (e.target.closest(".favorite-toggle,.yj-sib-link")) return;
+    if (e.target.closest(".favorite-toggle,.yj-sib-link,.yj-share-ic")) return;
     const act = card.querySelector(".card-action");
     if (!e.target.closest(".card-action")) { e.preventDefault(); act?.click(); return; }
     if (snap === "full") setTimeout(() => $("mapPreview").querySelector(".preview-actions button")?.click(), 0);

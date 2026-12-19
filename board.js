@@ -4,7 +4,13 @@
 (function () {
   'use strict';
   var KEY = 'yogi-wants-v1';
-  var FORMS = ['대지', '상가', '주택', '주차장', '창고', '사무실', '기타'];
+  /* 12/20m 형태 2단(큰 분류 → 세부). common.js와 같은 목록 — board.html은 common.js를 안 불러서 여기 같이 둠. 예전 값은 읽을 때 변환 */
+  var GROUPS = [['땅', ['대지·공터', '농지', '임야']], ['건물 안 공간', ['상가', '사무실', '창고·공장', '주택 일부']], ['주차', ['주차장', '건물 주차 칸']], ['기타', ['기타']]];
+  var FORMS = [].concat.apply([], GROUPS.map(function (g) { return g[1]; }));
+  var OLD_FORM = { '대지': '대지·공터', '주택': '주택 일부', '창고': '창고·공장', '공장·창고': '창고·공장', '나대지': '대지·공터' };
+  function normForm(v) { return FORMS.indexOf(v) > -1 ? v : (OLD_FORM[v] || ''); }
+  function groupOf(v) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i][1].indexOf(v) > -1) return GROUPS[i][0]; return '기타'; }
+  function formMatch(w, f) { return !f || (f.indexOf('g:') === 0 ? groupOf(w.form) === f.slice(2) : w.form === f); }
   var USES = ['주차', '물품 보관', '무인판매', '촬영', '기타'];
   var PERIODS = ['시간', '하루', '월', '1년'];
   /* 지역 → 동 → [위도, 경도] (동 중심 근사) */
@@ -38,9 +44,9 @@
       return { id: id, gu: gu, dong: dong, form: form, use: use, period: period, budget: budget, text: text, created: new Date(now - ago).toISOString(), sample: true };
     }
     return [
-      s('sample-1', 3 * H, '울산 남구', '신정동', '창고', '물품 보관', '월', 100000, '소형 가구 몇 개 둘 1평 남짓 창고 찾아요. 1층이면 좋아요.'),
+      s('sample-1', 3 * H, '울산 남구', '신정동', '창고·공장', '물품 보관', '월', 100000, '소형 가구 몇 개 둘 1평 남짓 창고 찾아요. 1층이면 좋아요.'),
       s('sample-2', 1 * D, '울산 중구', '다운동', '주차장', '주차', '월', 80000, '회사 승합차 1대 세울 자리 구해요. 평일 낮에만 써요.'),
-      s('sample-3', 2 * D, '울산 남구', '옥동', '대지', '무인판매', '1년', 300000, '무인 아이스크림 가게를 열 작은 자리 찾아요.'),
+      s('sample-3', 2 * D, '울산 남구', '옥동', '대지·공터', '무인판매', '1년', 300000, '무인 아이스크림 가게를 열 작은 자리 찾아요.'),
       s('sample-4', 4 * D, '부산 해운대구', '우동', '상가', '촬영', '하루', 200000, '하루 촬영용 빈 상가 구해요. 통창이 크면 좋아요.'),
       s('sample-5', 6 * D, '부산 수영구', '광안동', '주차장', '주차', '시간', null, '주말에 몇 시간씩 승용차 세울 곳 구해요.'),
       s('sample-6', 9 * D, '울산 남구', '삼산동', '사무실', '기타', '월', 500000, '1인 작업실로 쓸 작은 사무실 찾아요. 책상 두 개 정도.')
@@ -48,11 +54,11 @@
   }
   function valid(w) {
     return w && typeof w.id === 'string' && typeof w.text === 'string' && REGIONS[w.gu] && REGIONS[w.gu][w.dong] &&
-      FORMS.indexOf(w.form) > -1 && USES.indexOf(w.use) > -1 && PERIODS.indexOf(w.period) > -1 && !isNaN(Date.parse(w.created));
+      normForm(w.form) && USES.indexOf(w.use) > -1 && PERIODS.indexOf(w.period) > -1 && !isNaN(Date.parse(w.created));
   }
   function loadWants() {
     var u = readUser().filter(valid).map(function (w) {
-      return { id: w.id, gu: w.gu, dong: w.dong, form: w.form, use: w.use, period: w.period,
+      return { id: w.id, gu: w.gu, dong: w.dong, form: normForm(w.form), use: w.use, period: w.period,
         budget: (typeof w.budget === 'number' && w.budget > 0) ? w.budget : null, text: w.text.slice(0, 60), created: w.created, sample: false, mine: true };
     });
     return seeds().concat(u).sort(function (a, b) { return Date.parse(b.created) - Date.parse(a.created); });
@@ -73,7 +79,7 @@
   window.YogiWants = {
     list: function (opt) {
       opt = opt || {};
-      return loadWants().filter(function (w) { return (!opt.gu || w.gu === opt.gu) && (!opt.form || w.form === opt.form); }).map(mapItem);
+      return loadWants().filter(function (w) { return (!opt.gu || w.gu === opt.gu) && formMatch(w, opt.form && normForm(opt.form) || opt.form); }).map(mapItem);
     },
     get: function (id) { var w = loadWants().filter(function (x) { return x.id === id; })[0]; return w ? mapItem(w) : null; },
     regions: function () { return JSON.parse(JSON.stringify(REGIONS)); }
@@ -151,7 +157,7 @@
     if (state.gu && !all.some(function (w) { return w.gu === state.gu; })) { state.gu = ''; state.dong = ''; }
     renderChips(all);
     var rows = all.filter(function (w) {
-      return (!state.gu || w.gu === state.gu) && (!state.dong || w.dong === state.dong) && (!state.form || w.form === state.form) && (!state.period || w.period === state.period);
+      return (!state.gu || w.gu === state.gu) && (!state.dong || w.dong === state.dong) && formMatch(w, state.form) && (!state.period || w.period === state.period);
     });
     var list = $('list'); list.textContent = '';
     rows.forEach(function (w) { list.appendChild(card(w)); });
@@ -169,7 +175,12 @@
     sel.textContent = ''; var o = el('option', '', label); o.value = ''; sel.appendChild(o);
     items.forEach(function (v) { var x = el('option', '', v); x.value = v; sel.appendChild(x); });
   }
-  fillSel($('fForm'), '전체', FORMS); fillSel($('fPeriod'), '전체', PERIODS);
+  fillSel($('fForm'), '전체', []); GROUPS.forEach(function (g) {
+    var og = document.createElement('optgroup'); og.label = g[0];
+    if (g[1].length > 1) { var a = el('option', '', g[0] + ' 전체'); a.value = 'g:' + g[0]; og.appendChild(a); }
+    g[1].forEach(function (v) { var x = el('option', '', v); x.value = v; og.appendChild(x); }); $('fForm').appendChild(og);
+  });
+  fillSel($('fPeriod'), '전체', PERIODS);
   $('fForm').addEventListener('change', function () { state.form = this.value; render(); });
   $('fPeriod').addEventListener('change', function () { state.period = this.value; render(); });
 
@@ -181,7 +192,9 @@
       l.appendChild(r); l.appendChild(el('span', '', v)); box.appendChild(l);
     });
   }
-  radios($('wForm'), 'wForm', FORMS); radios($('wUse'), 'wUse', USES); radios($('wPeriod'), 'wPeriod', PERIODS);
+  /* 형태는 큰 분류 줄마다 세부 칩 */
+  (function () { var box = $('wForm'); box.textContent = ''; GROUPS.forEach(function (g) { var row = el('div', 'bd-optrow'); row.appendChild(el('span', 'bd-optcap', g[0])); var inner = el('div', 'bd-opts'); radios(inner, 'wForm', g[1]); row.appendChild(inner); box.appendChild(row); }); })();
+  radios($('wUse'), 'wUse', USES); radios($('wPeriod'), 'wPeriod', PERIODS);
   fillSel($('wGu'), '시·구 선택', Object.keys(REGIONS));
   function fillDong() {
     var g = $('wGu').value; fillSel($('wDong'), g ? '동 선택' : '먼저 시·구', g ? Object.keys(REGIONS[g]) : []); $('wDong').disabled = !g;

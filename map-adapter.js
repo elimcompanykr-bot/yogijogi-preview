@@ -806,9 +806,10 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (renderFrame != null) {cancelAnimationFrame(renderFrame); renderFrame = null;}
     if (resizeFrame != null) {cancelAnimationFrame(resizeFrame); resizeFrame = null;}
     clearMarkers();
-    for (const detach of mapListeners) detach();
+    /* 12/20m: 인증 실패 직후엔 지도 SDK가 반쯤 만들어진 상태라 해제가 오류를 낼 수 있음 — 무시하고 목록으로 */
+    for (const detach of mapListeners) { try { detach(); } catch {} }
     mapListeners = [];
-    if (map && !isKakao) map.destroy();
+    if (map && !isKakao) { try { map.destroy(); } catch {} }
     map = null; firstTile = false; fitted = false; cameraDirty = false;fitAttempts=0;
     icons.clear(); host.replaceChildren();
   }

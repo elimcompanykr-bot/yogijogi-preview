@@ -222,3 +222,33 @@
 
 /* 12/20 PM: 등록 2단계부터는 하단 탭 바 숨김(에어비앤비 등록 흐름처럼 집중) */
 @media (max-width:767px){body.yj-host.yj-reg-going .m-tabs{display:none!important}body.yj-host.yj-reg-going{--m-tab:0px!important}}
+
+/* 12/20m 공유 아이콘 — 상세와 같은 아이콘·동작. 지도 목록의 고른 카드 + 고른 공간 카드(바텀시트) */
+.yj-share-ic{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--con-hi,#F6F4EF);border:2px solid var(--asp,#141416);color:var(--asp,#141416);cursor:pointer;flex:none;box-shadow:none}
+.yj-share-ic:hover{background:var(--con,#ECE8E1)}
+.yj-share-ic:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
+.space-card>.card-share{display:none}
+body[data-view=map] .space-card[data-selected=true]>.card-share{display:grid;position:absolute;top:8px;right:8px;z-index:3}
+#mapPreview{position:relative}
+#mapPreview .yj-pv-icons{position:absolute;top:8px;right:8px;display:flex;gap:8px;z-index:4}
+#mapPreview .yj-pv-icons .favorite-toggle{position:static;margin:0}
+#mapPreview[hidden] .yj-pv-icons{display:none}
+@media(min-width:768px){#mapPreview .yj-pv-icons{display:none}}
+/* 12/20m 휴대폰 필터 시트 — 형태 2단 */
+@media(max-width:767px){
+  body.m-app .m-sec .option-list.yj-types2{display:grid!important;gap:10px}
+  body.m-app .m-sec .yj-types2 .yj-type-groups,body.m-app .m-sec .yj-types2 .yj-type-sub{display:flex;flex-wrap:wrap;gap:8px;padding:0;border:0}
+  body.m-app .m-sec .yj-types2 .yj-type-sub{padding:10px;border-radius:14px;background:#F6F4EF}
+  body.m-app .m-sec .yj-types2 .yj-type-sub[hidden]{display:none!important}
+  body.m-app .m-sec .yj-types2 .yj-type-g[aria-expanded]::after{margin-left:2px}
+  body.m-app .m-sec .yj-types2 .yj-type-on:not([aria-pressed=true]){border-color:#141416;background:#FFE1EE}
+}
+/* 12/20m 홈 범례: 큰 분류 4개 아이콘(PC·휴대폰 같이) */
+.h-kinds .m-kind-ic{display:inline-grid!important;place-items:center;width:34px;height:34px;margin-right:6px;vertical-align:middle;flex:none}
+.h-kinds .m-kind-ic svg{width:28px;height:28px;fill:none;stroke:#141416;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.h-kinds .m-kind-ic .a{stroke:#E0136E}
+.h-kinds .m-kind-ic .f{fill:#FF2D87}
+.h-kinds .m-kind-ic .dot{fill:#141416;stroke:none}
+.h-kinds .h-kind-tx{display:grid;line-height:1.25}
+.h-kinds .h-kind-tx small{font-size:12px;font-weight:600;color:#5E5A52}
+.h-tools .h-share{flex:none}
