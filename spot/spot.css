@@ -45,7 +45,7 @@ button,input,select,textarea{font-family:inherit}
 
 /* 사진·스프레이 */
 .yj-photo{position:relative;overflow:hidden;background:#333}
-.yj-photo>img{filter:grayscale(1) contrast(1.18) brightness(.96)}
+.yj-photo>img{filter:saturate(1.12) contrast(1.05) brightness(1.02)}
 .yj-mk{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
 .yj-spray{fill:none;stroke:var(--pink);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;filter:url(#yjRough) drop-shadow(0 0 5px rgba(255,45,135,.55))}
 .yj-draw{stroke-dasharray:1;stroke-dashoffset:0;animation:yjDraw .62s var(--ease-spray) both}
@@ -286,15 +286,15 @@ html body.yj-host .field-error::before{content:"!";flex:none;display:grid;place-
 html body.yj-host #regForm [aria-invalid=true]{border-color:var(--pink-deep)!important;box-shadow:0 0 0 3px rgba(255,45,135,.3)}
 html body.yj-host #regError{color:var(--pink-deep);font-weight:800}
 html body.yj-host .draft-image{background:var(--con);border-radius:4px}
-html body.yj-host .draft-image img{filter:grayscale(1) contrast(1.18) brightness(.96)}
-html body.yj-host .host-listing img{border-radius:4px;filter:grayscale(1) contrast(1.18) brightness(.96)}
+html body.yj-host .draft-image img{filter:saturate(1.12) contrast(1.05) brightness(1.02)}
+html body.yj-host .host-listing img{border-radius:4px;filter:saturate(1.12) contrast(1.05) brightness(1.02)}
 html body.yj-host .host-listing{border-top:2px solid var(--con2)}
 html body.yj-host .toast{background:var(--asp);color:var(--con);border-radius:6px}
 html body.yj-host .optional-details summary:before{color:var(--pink-deep)}
 html body.yj-host #addressNote.verified{color:var(--asp);font-weight:700}
 html body.yj-host #addressNote.pending{color:#7a5200}
 .yj-host footer .yj-brand .yj-word{width:110px!important}
-.yj-photo-host>img{filter:grayscale(1) contrast(1.18) brightness(.96)}
+.yj-photo-host>img{filter:saturate(1.12) contrast(1.05) brightness(1.02)}
 .yj-auto-note{position:absolute;left:8px;top:8px;z-index:2;padding:4px 8px;border-radius:3px;background:rgba(20,20,22,.85);color:var(--con);font-size:12px;font-weight:700}
 /* 한 질문 화면 */
 #regForm.yj-asking #step1>:not(#yjAsk),#regForm.yj-asking .modal-actions{display:none!important}
