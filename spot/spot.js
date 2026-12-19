@@ -320,7 +320,7 @@
         el.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); closeLabel(true); say("길이를 적었어요. 화살표 끝점은 ‘점 고치기’로 옮길 수 있어요."); } if (e.key === "Escape") { e.preventDefault(); closeLabel(true); } });
         el.addEventListener("pointerdown", e => e.stopPropagation());
         el.addEventListener("blur", () => closeLabel(true));
-        setTimeout(() => el.focus(), 0); say("길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)");
+        el.focus(); setTimeout(() => el.focus(), 60); /* 클릭 직후 바로 타자 쳐도 들어가게 */ say("길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)");
       }
       function segDist(p, a, b) {
         const P = px(p), A = px(a), B = px(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
@@ -429,7 +429,7 @@
         drag = null; render();
       };
       stage.addEventListener("pointerleave", () => { if (ghost) { ghost = null; render(); } });
-      stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end); stage.addEventListener("lostpointercapture", end);
+      stage.addEventListener("pointerup", e => { end(e); if (labelBox) labelBox.el.focus(); }); stage.addEventListener("pointercancel", end); stage.addEventListener("lostpointercapture", end);
       function cleaned() {
         const r = n => Math.round(clamp(n) * 10000) / 10000;
         return shapes.filter(s => s.pts.length >= 2).map(s => {
