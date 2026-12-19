@@ -66,7 +66,7 @@ window.Yogi = (() => {
     if(!f.mine){
       const ask=el('button','문의하기 →','sd-ask yj-ask'), note=el('p','','ask-note sd-asknote');
       ask.type='button';note.setAttribute('aria-live','polite');
-      ask.onclick=()=>{if(ask.getAttribute('aria-disabled')==='true')return;ask.setAttribute('aria-disabled','true');note.textContent='예시 공간이라 문의는 전달되지 않았어요.'};
+      ask.onclick=()=>{if(ask.getAttribute('aria-disabled')==='true')return;ask.setAttribute('aria-disabled','true');note.textContent='예시 공간이라 문의는 전달되지 않았어요.';ask.textContent='예시 공간 · 전송 안 됨';/* 12/20 평가: 안내가 화면 밖에 떠서 버튼 자체에 표시 */};
       bar.append(ask);info.append(note);
     }else bar.append(el('a','내 공간에서 고치기','sd-edit')),bar.lastChild.href='host.html';
     body.replaceChildren(photo,info,bar);dialog.dataset.id=f.id;dialog.classList.add('space-detail','sd');dialog.showModal();dialog.scrollTop=0;

@@ -118,7 +118,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       host.dataset.parcel = f.properties.pnu || "";
       try { const b = f.bbox || d.response.result.featureCollection.bbox; if (b) { map.fitBounds(new maps.LatLngBounds(new maps.LatLng(b[1], b[0]), new maps.LatLng(b[3], b[2])), { top: 90, right: 90, bottom: 90, left: 90 }); const z = map.getZoom(); if (z > 19) map.setZoom(19); if (z < 17) map.setZoom(17); } } catch {}
       notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
-    }).catch(() => { if (seq === parcelSeq) notice("필지 경계를 불러오지 못했어요. 주변 지적도만 표시했어요."); });
+    }).catch(() => { if (seq === parcelSeq) notice("정확한 땅 경계는 지금 못 그렸어요. 위치 핀으로 확인해 주세요."); });
   }
   // R19: every listing in view shows its own lot (VWorld 연속지적도), selected one stronger. Cached per listing.
   const parcelGeo = new Map(), listingShapes = new Map();
@@ -187,7 +187,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   }
   function showSearchParcel(place) {
     clearSearchParcel();
-    if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
+    if (!/-geocoder$/.test(place.source||"") || isKakao || custom) { notice(""); return; } /* 12/20: 이전 검색의 필지 실패 문구가 남던 문제 */
     // R17: no circle — it read as a parcel. The searched lot is outlined from VWorld (drawParcel).
     // R19: the lot is outlined on the ordinary map too; the cadastral layer stays a user choice (지도 설정 > 지적도).
     notice("검색한 필지를 불러오는 중…");
@@ -214,7 +214,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     head.style.cursor="move";head.style.touchAction="none";head.title="끌어서 옮기기";
     head.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),dx=e.clientX-pb.left,dy=e.clientY-pb.top;
       Object.assign(panel.style,{inset:"auto",left:(pb.left-hb.left)+"px",top:(pb.top-hb.top)+"px",width:pb.width+"px",height:pb.height+"px"});head.setPointerCapture(e.pointerId);
-      const move=ev=>{const x=Math.max(0,Math.min(hb.width-80,ev.clientX-hb.left-dx)),y=Math.max(0,Math.min(hb.height-48,ev.clientY-hb.top-dy));panel.style.left=x+"px";panel.style.top=y+"px";};
+      const move=ev=>{const x=Math.max(0,Math.min(hb.width-Math.min(pb.width,hb.width),ev.clientX-hb.left-dx)),y=Math.max(0,Math.min(hb.height-Math.min(pb.height,hb.height),ev.clientY-hb.top-dy));/* 12/20: 창이 지도 밖으로 못 나가게 */panel.style.left=x+"px";panel.style.top=y+"px";};
       const up=()=>{head.removeEventListener("pointermove",move);head.removeEventListener("pointerup",up);head.removeEventListener("pointercancel",up);};
       head.addEventListener("pointermove",move);head.addEventListener("pointerup",up);head.addEventListener("pointercancel",up);e.preventDefault();});
     // 12/19: 브라우저 기본 크기조절 모서리는 거리뷰 화면에 가려 안 잡혀서, 오른쪽 아래에 직접 손잡이를 둔다(터치도 됨).
