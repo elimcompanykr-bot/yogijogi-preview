@@ -681,3 +681,6 @@ body.yj-preview .results-layout{display:block!important}
 body.yj-preview #cards{display:grid!important;grid-template-columns:minmax(0,360px)!important;justify-content:center;gap:0!important}
 body.yj-preview #detail.space-detail.sd{max-height:calc(100dvh - 16px)}
 @media(prefers-reduced-motion:reduce){.yj-step.yj-in-f,.yj-step.yj-in-b,.yj-pulse,.yj-bump,.yj-shake,.yj-bld[open]{animation:none!important}.yj-tip,.yj-pv-frame,html body.yj-host .host-panel .stepbar.yj-stepbar5 span::after{transition:none!important}}
+
+/* 12/20 재평가: 지도 화면 눌림 상태도 먹색(옛 벽돌빨강 제거), 선택은 먹색+흰 글자 */
+html body.yj-explore #r6Naver button[aria-pressed=true],html body.yj-explore #r6Naver button[aria-expanded=true],html body.yj-explore #r11Road[aria-pressed=true],html body.yj-explore #r8Field[aria-pressed=true]{background:#141416!important;color:#fff!important;border-color:#141416!important}
