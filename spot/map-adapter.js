@@ -222,7 +222,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
     {const panel=$("r6RoadPanel");if(!panel.dataset.sized){panel.hidden=false;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),mob=hb.width<768;
       // 12/19 대표: 작게 시작 — 화면을 꽉 채우면 가로로 너무 넓어져 초점이 흐려짐. PC 4:3 작은 창(오른쪽 위), 휴대폰은 아래쪽 절반.
-      const w=mob?hb.width-16:Math.min(520,Math.round(hb.width*.46)),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):Math.round(w*.78);
+      const w=mob?hb.width-16:Math.min(520,Math.round(hb.width*.46)),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):Math.max(300,hb.height-64-12);/* 12/19 대표: PC는 세로 최대가 기본 */
       Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w-16)+"px",top:(mob?hb.height-h-12:64)+"px"});panel.dataset.sized="1";}}
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
