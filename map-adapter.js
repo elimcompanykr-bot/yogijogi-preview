@@ -374,7 +374,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
             };
             waitForMap();
           };
-          script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + new URLSearchParams({ncpKeyId:key,callback,submodules:custom?"gl,geocoder":"panorama,geocoder"});
+          script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + new URLSearchParams({ncpKeyId:key,callback}) + "&submodules=" + (custom?"gl,geocoder":"panorama,geocoder") /* commas must stay literal: the SDK reads %2C as one module name */;
         }
         document.head.append(script);
       } catch (e) {finish(e);}
