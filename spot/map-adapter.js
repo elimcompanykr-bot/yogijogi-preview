@@ -50,7 +50,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(!map||!firstTile)return;
     if(roadPick){closeRoad();return;}
     const tgt=roadTarget();
-    if(!isKakao&&!custom&&tgt){closeRoad();mapMessage("");fieldOpen(false);showNaverRoad(pos(tgt.coords));return;}
+    if(!isKakao&&!custom&&tgt&&!forcePick){closeRoad();mapMessage("");fieldOpen(false);showNaverRoad(pos(tgt.coords));return;}
     clearNearby();notice("");mapMessage("");fieldOpen(false);kakaoSettings(false);
     if(!isKakao&&custom){switchNaver("roadpick");return;}
     closeRoad();roadPick=true;host.dataset.roadPick="true";document.body.dataset.roadPick="true";host.style.cursor="crosshair";
@@ -61,7 +61,9 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     roadPickDetach=addListener(map,"click",e=>chooseRoadPoint(isKakao?e.latLng:e.coord));
     scheduleRender();
   }
-  function pickAgain(){if(!roadPick)return;resetRoadViewer();$("r12RoadPickBar").hidden=false;press("r11Road",true);if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}}
+  let forcePick=false;
+  // 12/19: 공간을 골라 바로 열린 거리뷰에서는 고르기 모드가 아니라 '다른 지점'이 아무 일도 안 했음 → 지도에서 다른 도로를 누르는 모드로 전환
+  function pickAgain(){if(!roadPick){forcePick=true;try{beginRoadPick();}finally{forcePick=false;}return;}resetRoadViewer();$("r12RoadPickBar").hidden=false;press("r11Road",true);if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}}
   function layer(id,type){if(!map||!firstTile)return; if(overlays.has(type)){map.removeOverlayMapTypeId(type);overlays.delete(type);press(id,false);}else{map.addOverlayMapTypeId(type);overlays.add(type);press(id,true);}notice(overlays.has(maps.MapTypeId.USE_DISTRICT)?"지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요.":"");}
   function naverLayer(id,Class){
     if(!map||!firstTile||custom)return;
