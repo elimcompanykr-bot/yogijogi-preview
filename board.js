@@ -56,17 +56,21 @@
     return w && typeof w.id === 'string' && typeof w.text === 'string' && REGIONS[w.gu] && REGIONS[w.gu][w.dong] &&
       normForm(w.form) && USES.indexOf(w.use) > -1 && PERIODS.indexOf(w.period) > -1 && !isNaN(Date.parse(w.created));
   }
+  /* 12/20s 서버 모드(data-store.js)면 서버 글도 함께 — 예시 글은 그대로 '예시' */
+  function srv() { return window.YogiData && window.YogiData.enabled ? window.YogiData : null; }
   function loadWants() {
+    var sv = srv() ? srv().wants().filter(valid) : [];
     var u = readUser().filter(valid).map(function (w) {
       return { id: w.id, gu: w.gu, dong: w.dong, form: normForm(w.form), use: w.use, period: w.period,
         budget: (typeof w.budget === 'number' && w.budget > 0) ? w.budget : null, text: w.text.slice(0, 60), created: w.created, sample: false, mine: true };
     });
-    return seeds().concat(u).sort(function (a, b) { return Date.parse(b.created) - Date.parse(a.created); });
+    return seeds().concat(u, sv).sort(function (a, b) { return Date.parse(b.created) - Date.parse(a.created); });
   }
   function saveWant(w) {
     var u = readUser(); u.push(w); writeUser(u); return w;
   }
   function removeWant(id) {
+    if (/^sw-/.test(id) && srv()) return srv().removeWant(id);
     writeUser(readUser().filter(function (w) { return w.id !== id; }));
   }
 
@@ -143,9 +147,10 @@
     var t = el('time', 'bd-ago', ago(w.created)); t.dateTime = w.created; foot.appendChild(t);
     if (w.mine) {
       var del = el('button', 'bd-del', '삭제'); del.type = 'button';
-      del.addEventListener('click', function () { if (window.confirm('이 글을 지울까요?')) { removeWant(w.id); render(); toast('지웠어요'); } });
+      del.addEventListener('click', function () { if (window.confirm('이 글을 지울까요?')) { Promise.resolve(removeWant(w.id)).then(function () { render(); toast('지웠어요'); }, function () { toast('지우지 못했어요. 잠시 후 다시 눌러 주세요.'); }); } });
       foot.appendChild(del);
     }
+    if (!w.mine && window.YogiUI) window.YogiUI.wantCard(w, foot);
     a.appendChild(foot);
     var go = el('a', 'bd-offer', '이 글에 내 공간 제안하기'); go.href = 'host.html?want=' + encodeURIComponent(w.id);
     a.appendChild(go);
@@ -251,13 +256,32 @@
     var err = $('formError');
     if (msg) { err.textContent = msg; err.hidden = false; return; }
     var b = parseInt($('wBudget').value, 10);
-    var w = saveWant({ id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gu: gu, dong: dong, form: form, use: use, period: period,
-      budget: b > 0 ? b : null, text: text.slice(0, 60), created: new Date().toISOString() });
+    var draft = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gu: gu, dong: dong, form: form, use: use, period: period,
+      budget: b > 0 ? b : null, text: text.slice(0, 60), created: new Date().toISOString() };
+    var ui = window.YogiUI, submit = $('sheet').querySelector('.bd-submit');
+    /* 12/20s 서버 모드: 올리기 때만 로그인 요구 → 서버에 저장. 설정 전이면 지금처럼 이 기기에 저장 */
+    if (ui && srv()) {
+      submit.disabled = true;
+      ui.requireLogin('want').then(function (ok) {
+        if (!ok) { submit.disabled = false; return; }
+        if (!srv().online) { submit.disabled = false; posted(saveWant(draft), true); return; }
+        return srv().addWant(draft).then(function (w) { submit.disabled = false; posted(w, false); }, function () {
+          submit.disabled = false; err.textContent = '올리지 못했어요. 잠시 후 다시 눌러 주세요.'; err.hidden = false;
+        });
+      });
+      return;
+    }
+    posted(saveWant(draft), true);
+  });
+  function posted(w, local) {
+    var gu = w.gu, dong = w.dong;
     state.gu = gu; state.dong = dong; state.form = ''; state.period = ''; $('fForm').value = ''; $('fPeriod').value = '';
     $('sheet').reset(); fillDong(); $('textCount').textContent = '0';
-    closeSheet(); render(); toast('올렸어요. 이 기기에만 저장돼요.');
+    closeSheet(); render(); toast(local ? '올렸어요. 이 기기에만 저장돼요.' : '올렸어요. 이제 모두에게 보여요.');
     var c = document.getElementById(w.id); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
-  });
+  }
+  /* 서버 글을 받아 오거나 로그인 상태가 바뀌면 다시 그림 */
+  window.addEventListener('yogi-data', function (e) { if (e.detail && (e.detail.what === 'wants' || e.detail.what === 'auth')) render(); });
 
   render();
   if (location.hash.length > 1) { var tgt = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (tgt) tgt.scrollIntoView({ block: 'center' }); }

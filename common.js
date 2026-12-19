@@ -164,10 +164,10 @@ window.Yogi = (() => {
       wk.append(h,row);if(f.time==='협의')wk.append(el('p','요일은 문의해서 정해요.','sd-week-note'));parts.push(wk)}
     /* 사장님 한마디 + 응답 시간 */
     if(!f.mine){const hc=el('div','','sd-host');const av=el('span',(f.address.split(' ').pop()||'요기').slice(0,2),'sd-avatar');av.setAttribute('aria-hidden','true');
-      const tx=el('div');tx.append(el('strong',f.host||'공간 주인'),el('p',f.note||'편하게 물어보세요.','sd-note'),el('span',(f.reply||'답이 오면 알려 드려요')+' (예시)','sd-reply'));hc.append(av,tx);parts.push(hc)}
+      const tx=el('div');tx.append(el('strong',f.host||'공간 주인'),el('p',f.note||'편하게 물어보세요.','sd-note'),el('span',(f.reply||'문의하면 공간 주인에게 바로 전달돼요')+(f.server?'':' (예시)'),'sd-reply'));hc.append(av,tx);parts.push(hc)}
     const sib=Array.isArray(opts.siblings)?opts.siblings.filter(x=>x.id!==f.id):[];
     if(sib.length){const sec=el('section','','yj-sibs');sec.append(el('h3','이 건물 다른 공간 '+sib.length+'곳'));for(const s of sib){const b=el('button','','yj-sib');b.type='button';const t=el('img');t.src=photosOf(s)[0]||'';t.alt='';const tx=el('span');tx.append(el('b',spot(s)||s.title),el('small',price(s)));b.append(t,tx);b.onclick=()=>opts.openSibling&&opts.openSibling(s.id);sec.append(b)}parts.push(sec)}
-    if(f.mine)parts.push(el('p','이 기기에만 저장된 내 공간이에요.'+(located(f)?'':' 지도에 표시하려면 내 공간에서 주소를 검색해 골라 주세요.'),'sd-mine'));
+    if(f.mine)parts.push(el('p',(window.YogiData&&YogiData.enabled&&YogiData.user?'내가 올린 공간이에요.':'이 기기에만 저장된 내 공간이에요.')+(located(f)?'':' 지도에 표시하려면 내 공간에서 주소를 검색해 골라 주세요.'),'sd-mine'));
     const actions=el('div','','sd-actions');
     const go=el('button',located(f)?'지도에서 보기':'주소로 검색','sd-go'), fav=el('button','','sd-fav');go.type=fav.type='button';
     go.onclick=()=>{dialog.close();focus()};
@@ -182,9 +182,10 @@ window.Yogi = (() => {
     if(!f.mine){
       const ask=el('button','문의하기 →','sd-ask yj-ask'), note=el('p','','ask-note sd-asknote');
       ask.type='button';note.setAttribute('aria-live','polite');
-      ask.onclick=()=>{if(ask.getAttribute('aria-disabled')==='true')return;ask.setAttribute('aria-disabled','true');note.textContent='예시 공간이라 문의는 전달되지 않았어요.';ask.textContent='예시 공간 · 전송 안 됨';/* 12/20 평가: 안내가 화면 밖에 떠서 버튼 자체에 표시 */};
+      ask.onclick=()=>{/* 12/20s 서버 공간이면 문의 보내기 시트(data-ui.js) */if(window.YogiUI&&YogiUI.ask(f))return;if(ask.getAttribute('aria-disabled')==='true')return;ask.setAttribute('aria-disabled','true');note.textContent='예시 공간이라 문의는 전달되지 않았어요.';ask.textContent='예시 공간 · 전송 안 됨';/* 12/20 평가: 안내가 화면 밖에 떠서 버튼 자체에 표시 */};
       bar.append(ask);info.append(note);
     }else bar.append(el('a','내 공간에서 고치기','sd-edit')),bar.lastChild.href='host.html';
+    /* 12/20s 연결 고지·신고 버튼·예시 표시(data-ui.js) */if(window.YogiUI)YogiUI.detail(f,info);
     body.replaceChildren(...(strip?[photo,strip,info,bar]:[photo,info,bar]));dialog.dataset.id=f.id;dialog.classList.add('space-detail','sd');if(opts.inline){if(!dialog.open)dialog.show()}else if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
   }
   const favoritesKey='yogijogi-r15-favorites';

@@ -7,3 +7,5 @@ window.YogiSpaces=[
 /* 12/20 같은 건물 여러 공간 예시: a와 같은 신정동 상가 건물(같은 좌표·groupId) */
 {id:'e',groupId:'a',spot:'지하 창고',form:'창고·공장',uses:['물품 보관'],outline:[{kind:'poly',closed:true,pts:[[0.18,0.62],[0.82,0.6],[0.9,0.95],[0.1,0.96]]}],area:12,coords:[35.539,129.311],title:'신정동 상가 건물 아래 보관 공간',address:'울산 남구 신정동',type:'공장·창고',purpose:'물품 보관',time:'상시',prices:[{unit:'day',price:8000},{unit:'month',price:120000}],mode:'fixed',photo:'assets/storage.webp',x:22,y:35,hero:'같은 건물, 남는 지하.',perks:['비 안 맞아요','CCTV 있어요'],host:'신정동 상가 1층 사장님',note:'1층 주차 자리와 같은 건물 지하예요. 박스 짐 보관에 좋아요.',reply:'보통 1시간 안에 답해요'}
 ];
+/* 12/20s 예시 표시: 서버 공간과 함께 보여도 '예시'로 구분 */
+window.YogiSpaces.forEach(s=>{s.sample=true});
