@@ -4,44 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="주차·물품 보관·무인판매·촬영까지. 남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰는 요기조기.">
+<meta name="theme-color" content="#141416">
 <title>요기조기 | 남는 공간을 필요한 시간만큼</title>
-<link rel="stylesheet" href="intro.css?rev=26">
 <script>
 /* Preserve existing deep links and saved browsing/registration journeys. */
 const p=new URLSearchParams(location.search);
 if(p.get("register")==="1")location.replace("host.html");
 else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.html"+location.search+location.hash);
 </script>
-<link rel="stylesheet" href="ui.css?rev=14"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"></head>
-<body>
-<header class="intro-header">
-  <div class="shell mast">
-    <a href="index.html" aria-label="요기조기 첫 페이지" class="brand"><img src="assets/logo-yogijogi.png?v=2" width="374" height="60" alt="YOGIJOGI"></a>
-    <a class="map-link" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23"><span class="map-symbol" aria-hidden="true"></span> 지도에서 찾기</a>
-  </div>
-</header>
-<main class="shell intro-main">
-  <section class="intro-title" aria-labelledby="introTitle">
-    <h1 id="introTitle">비어 있는 곳,<br><span>필요한 곳으로.</span></h1>
-    <div class="intro-description"><p>남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰세요.</p></div>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="spot.css?rev=4r">
+<link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script src="spot.js?rev=3m"></script>
+</head>
+<body class="yj-home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="yjRough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
+<div class="h-top">
+  <header class="h-head">
+    <a href="index.html" class="yj-brand" aria-label="요기조기 첫 페이지"><img class="yj-sym" src="assets/spot-mark.svg" width="30" height="30" alt=""><img class="yj-word" src="assets/logo-con.png" width="600" height="94" alt="YOGIJOGI"></a>
+    <div class="h-tools"><span data-yj-sound></span><a class="h-maplink" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23">지도에서 찾기</a></div>
+  </header>
+  <section class="h-hero" aria-labelledby="introTitle">
+    <h1 id="introTitle" class="yj-kr"><span class="yj-rise">비어 있는 곳,</span><br><span class="yj-rise d1"><em>필요한 곳</em>으로.</span></h1>
+    <p class="yj-rise d2">남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰세요.</p>
+    <p class="yj-rise d2 yj-slogan">올리는 사람도 <mark>설레게.</mark> 찾는 사람도 <mark>설레게.</mark></p>
   </section>
-  <section class="choices" aria-label="공간 빌려주기 또는 찾기">
-    <a class="choice offer" href="host.html" aria-label="공간이 남아요. 공간 등록하기">
-      <div class="choice-photo"><img src="assets/land.webp" width="800" height="600" alt="" fetchpriority="high"><span class="photo-tag">나대지 · 상가 · 주택</span></div>
-      <div class="choice-content">
-        <div class="choice-text"><h2>공간이 남아요.</h2><p>비는 시간을 수익으로 바꿔 보세요.</p></div>
-        <span class="choice-action">공간 등록하기<span class="action-symbol" aria-hidden="true">+</span></span>
+  <div class="h-road" aria-hidden="true"><span class="yj-roadword">빈자리</span></div>
+</div>
+<main class="h-main">
+  <section class="h-choices" aria-label="공간 빌려주기 또는 찾기">
+    <a class="h-choice find yj-paste d3" href="map.html" aria-label="공간이 필요해요. 근처 빈자리 찾기">
+      <div class="h-photo yj-photo" data-respray>
+        <img src="assets/parking.webp" width="800" height="600" alt="" fetchpriority="high">
+        <svg class="yj-mk" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="yj-spray yj-draw" pathLength="1" style="animation-delay:.45s" d="M190 350 L420 344 L656 464 L150 504 Z"/><path class="yj-spray yj-draw" pathLength="1" style="animation-delay:.8s" d="M224 82 Q334 72 374 272"/><path class="yj-spray yj-draw" pathLength="1" style="animation-delay:1s" d="M336 242 L374 272 L390 228"/><circle class="yj-fleck" cx="190" cy="350" r="9"/><circle class="yj-fleck" cx="420" cy="344" r="9"/><circle class="yj-fleck" cx="656" cy="464" r="9"/><circle class="yj-fleck" cx="150" cy="504" r="9"/></svg>
+        <span class="yj-yogi yj-slam d6" aria-hidden="true">요기!</span>
+        <span class="yj-zone big">A-18</span>
+      </div>
+      <div class="h-text">
+        <h2 class="yj-kr">공간이 필요해요.</h2>
+        <p>가까운 곳에서, 필요한 시간만큼.</p>
+        <span class="h-action">근처 빈자리 찾기 <b aria-hidden="true">→</b></span>
       </div>
     </a>
-    <a class="choice find" href="map.html" aria-label="공간이 필요해요. 공간 찾아보기">
-      <div class="choice-photo"><img src="assets/parking.webp" width="800" height="600" alt="" fetchpriority="high"><span class="photo-tag">주차 · 보관 · 촬영</span></div>
-      <div class="choice-content">
-        <div class="choice-text"><h2>공간이 필요해요.</h2><p>가까운 곳에서, 필요한 시간만큼.</p></div>
-        <span class="choice-action">공간 찾아보기<span class="action-symbol search-symbol" aria-hidden="true"></span></span>
+    <a class="h-choice offer yj-paste d4" href="host.html" aria-label="공간이 남아요. 빈자리 올리기">
+      <div class="h-photo yj-photo" data-respray>
+        <img src="assets/land.webp" width="800" height="600" alt="">
+        <svg class="yj-mk" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="yj-spray yj-draw" pathLength="1" style="animation-delay:.6s" d="M70 345 L480 330 L505 505 L45 515 Z"/><circle class="yj-fleck" cx="70" cy="345" r="9"/><circle class="yj-fleck" cx="480" cy="330" r="9"/><circle class="yj-fleck" cx="505" cy="505" r="9"/><circle class="yj-fleck" cx="45" cy="515" r="9"/></svg>
+        <span class="yj-zone big">B-120</span>
+      </div>
+      <div class="h-text">
+        <h2 class="yj-kr">공간이 남아요.</h2>
+        <p>비는 시간을 수익으로 바꿔 보세요.</p>
+        <span class="h-action">빈자리 올리기 <b aria-hidden="true">+</b></span>
       </div>
     </a>
   </section>
-  <footer class="intro-footer"><span>여기저기 남는 공간, 요기조기.</span><span>사진과 공간 정보는 예시예요.</span></footer>
+  <ul class="h-kinds" aria-label="이런 자리를 빌려요">
+    <li><span class="yj-zone">A</span>주차</li><li><span class="yj-zone">B</span>땅·촬영</li><li><span class="yj-zone">C</span>무인판매</li><li><span class="yj-zone">D</span>창고·보관</li>
+  </ul>
+  <footer class="h-foot"><span>여기저기 남는 공간, 요기조기.</span><span>사진과 공간 정보는 예시예요.</span></footer>
 </main>
+<div class="yj-band" aria-hidden="true"><div class="yj-ticker"><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span></div></div>
 </body>
 </html>

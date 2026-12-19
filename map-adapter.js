@@ -3,7 +3,7 @@
    Official Naver JS v3 docs: Getting Started, Map, MapSystemProjection, Marker.
    Kakao Maps Web API: Map, MapProjection, Marker, events. */
 "use strict";
-window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => {}, formatPrice}) => {
+window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => {}, formatPrice, formatGroup}) => {
   const $ = id => document.getElementById(id);
   const host = $("liveMap"), mock = $("mapCanvas"), status = $("mapStatus");
   const tools = $("mapTools"), retry = $("mapRetry"), chooser = $("providerSelect");
@@ -26,7 +26,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function clearNearby(){closePlace();querySeq++;nearbyMarkers.forEach(m=>m.setMap(null));nearbyMarkers=[];press("r6Nearby",false);press("r8Nearby",false);press("r9KakaoPoi",false);$("r8Poi").hidden=true;document.body.dataset.poiOpen="false";press(isKakao?"r11KakaoExplore":"r6Default",true);}
   let searchPlace=null,roadPick=false,roadPickDetach=null,roadLayer=null,roadTargetMarker=null;
   function resetRoadViewer(){
-    roadSeq++;$("r6RoadPanel").hidden=true;
+    roadSeq++;$("r6RoadPanel").hidden=true;try{document.body.removeAttribute("data-road-dock");}catch{}
     if(roadListener){roadListener();roadListener=null;}if(naverPano){naverPano.destroy?.();naverPano=null;}roadview=null;$("r6RoadCanvas").replaceChildren();
   }
   function roadTarget(){if(searchPlace)return{coords:searchPlace.coords,label:"검색한 위치"};const r=byId.get(selected);return r?{coords:r.coords,label:"이 공간"}:null;}
@@ -50,18 +50,30 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(!map||!firstTile)return;
     if(roadPick){closeRoad();return;}
     const tgt=roadTarget();
-    if(!isKakao&&!custom&&tgt){closeRoad();mapMessage("");fieldOpen(false);showNaverRoad(pos(tgt.coords));return;}
+    if(!isKakao&&!custom&&tgt&&!forcePick){closeRoad();mapMessage("");fieldOpen(false);showNaverRoad(pos(tgt.coords));return;}
     clearNearby();notice("");mapMessage("");fieldOpen(false);kakaoSettings(false);
     if(!isKakao&&custom){switchNaver("roadpick");return;}
     closeRoad();roadPick=true;host.dataset.roadPick="true";document.body.dataset.roadPick="true";host.style.cursor="crosshair";
     press("r11Road",true);$("r12RoadPickBar").hidden=false;
     const row=byId.get(selected);
     if(isKakao){if(map.getLevel()>5){if(row)map.setCenter(pos(row.coords));map.setLevel(4);}map.addOverlayMapTypeId(maps.MapTypeId.ROADVIEW);roadLayer=true;}
-    else{if(map.getZoom()<15){if(row)map.setCenter(pos(row.coords));map.setZoom(16);}try{roadLayer=new maps.StreetLayer();roadLayer.setMap(map);}catch(e){roadLayer=null;}}
+    else{if(map.getZoom()<15){if(row)map.setCenter(pos(row.coords));map.setZoom(16);}roadLayer=pinkStreetLayer();}
     roadPickDetach=addListener(map,"click",e=>chooseRoadPoint(isKakao?e.latLng:e.coord));
     scheduleRender();
   }
-  function pickAgain(){if(!roadPick)return;resetRoadViewer();$("r12RoadPickBar").hidden=false;press("r11Road",true);if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}}
+  let forcePick=false;
+  // 12/20 대표: 거리뷰 도로 파란 선이 안 보임 → 거리뷰 도로만 따로 받아 굵은 핑크로 칠하고, 고르는 동안 바탕 지도는 흐리게.
+  // 네이버 기본 거리뷰 층이 막히면 원래 파란 층으로 돌아간다.
+  function pinkStreetLayer(){
+    try{const t=[...document.querySelectorAll('img[src*="nrbe.pstatic.net/styles/"]')].map(i=>i.src).find(Boolean),m=t&&t.match(/nrbe\.pstatic\.net\/styles\/([^/]+)\/(\d+)\//);
+      if(!m||typeof maps.ImageMapType!=="function"||typeof maps.Layer!=="function")throw Error("fallback");
+      const mt=new maps.ImageMapType({name:"yj-street",minZoom:6,maxZoom:21,tileSize:new maps.Size(256,256),getTileUrl:(x,y,z)=>"https://nrbe.pstatic.net/styles/"+m[1]+"/"+m[2]+"/"+z+"/"+x+"/"+y+".png?mt=ps"});
+      const l=new maps.Layer("yj-street",mt);l.setMap(map);host.classList.add("road-picking");
+      return{setMap(v){l.setMap(v);if(!v)host.classList.remove("road-picking");}};
+    }catch(e){try{const l=new maps.StreetLayer();l.setMap(map);return l;}catch{return null;}}
+  }
+  // 12/19: 공간을 골라 바로 열린 거리뷰에서는 고르기 모드가 아니라 '다른 지점'이 아무 일도 안 했음 → 지도에서 다른 도로를 누르는 모드로 전환
+  function pickAgain(){if(!roadPick){forcePick=true;try{beginRoadPick();}finally{forcePick=false;}return;}resetRoadViewer();$("r12RoadPickBar").hidden=false;press("r11Road",true);if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}}
   function layer(id,type){if(!map||!firstTile)return; if(overlays.has(type)){map.removeOverlayMapTypeId(type);overlays.delete(type);press(id,false);}else{map.addOverlayMapTypeId(type);overlays.add(type);press(id,true);}notice(overlays.has(maps.MapTypeId.USE_DISTRICT)?"지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요.":"");}
   function naverLayer(id,Class){
     if(!map||!firstTile||custom)return;
@@ -79,16 +91,17 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   // R17: the searched lot itself, from VWorld 2D data (연속지적도, key bound to the site's domain).
   // One key per registered site address: yogijogi.kr (정식) and the github.io preview.
   const VWORLD_KEY = (typeof location !== "undefined" && /(^|\.)yogijogi\.kr$/.test(location.hostname)) ? "E758E1E9-2FDC-4088-AE9F-9137B72B4EDD" : "90055F4F-341C-4758-8321-38F8B0331703";
-  function fetchParcel(lat, lng) {
+  function fetchParcel(lat, lng) { return fetchVw("POINT(" + lng + " " + lat + ")", 1); }
+  function fetchVw(geom, size) {
     return new Promise((resolve, reject) => {
       const cb = "yogiVw" + Date.now() + Math.floor(Math.random()*1e4), el = document.createElement("script");
       const done = v => { clearTimeout(t); delete window[cb]; el.remove(); v instanceof Error ? reject(v) : resolve(v); };
       const t = setTimeout(() => done(Error("timeout")), 8000);
       window[cb] = d => done(d);
       el.onerror = () => done(Error("network"));
-      el.src = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&size=1"
+      el.src = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&size=" + size
         + "&key=" + VWORLD_KEY + "&domain=" + encodeURIComponent(location.origin)
-        + "&geomFilter=" + encodeURIComponent("POINT(" + lng + " " + lat + ")") + "&callback=" + cb;
+        + "&geomFilter=" + encodeURIComponent(geom) + "&callback=" + cb;
       document.head.appendChild(el);
     });
   }
@@ -100,36 +113,142 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       if (!f) { notice("이 위치의 필지 경계를 찾지 못했어요. 주변 지적도만 표시했어요."); return; }
       const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates)
         .map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
-      parcelShape = new maps.Polygon({ map, paths: rings, fillColor: "#BD493A", fillOpacity: 0.22, strokeColor: "#BD493A", strokeOpacity: 1, strokeWeight: 3, strokeStyle: "shortdash", clickable: false, zIndex: 5 });
+      parcelShape = new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.22, strokeColor: "#FF2D87", strokeOpacity: 1, strokeWeight: 3, strokeStyle: "shortdash", clickable: false, zIndex: 5 });
+      styleSearchParcel();
       host.dataset.parcel = f.properties.pnu || "";
       try { const b = f.bbox || d.response.result.featureCollection.bbox; if (b) { map.fitBounds(new maps.LatLngBounds(new maps.LatLng(b[1], b[0]), new maps.LatLng(b[3], b[2])), { top: 90, right: 90, bottom: 90, left: 90 }); const z = map.getZoom(); if (z > 19) map.setZoom(19); if (z < 17) map.setZoom(17); } } catch {}
       notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
-    }).catch(() => { if (seq === parcelSeq) notice("필지 경계를 불러오지 못했어요. 주변 지적도만 표시했어요."); });
+    }).catch(() => { if (seq === parcelSeq) notice("정확한 땅 경계는 지금 못 그렸어요. 위치 핀으로 확인해 주세요."); });
+  }
+  // R19: every listing in view shows its own lot (VWorld 연속지적도), selected one stronger. Cached per listing.
+  const parcelGeo = new Map(), listingShapes = new Map();
+  // R19c: every lot in view gets a thin outline (VWorld 연속지적도), independent of the 지적도 layer.
+  // Zoom ≥17 only (lots are unreadable further out); hairline so it reads as a base layer under the pink highlights.
+  const lotLines = new Map(); let lotSeq = 0, lotBox = "";
+  function lotStyle() { const z = map ? map.getZoom() : 17; return { strokeColor: sky ? "#FFFFFF" : "#FF2D87", strokeOpacity: sky ? 0.55 : 0.45, strokeWeight: z >= 19 ? 1.5 : 1 }; }
+  function clearLotLines() { lotSeq++; lotBox = ""; for (const l of lotLines.values()) l.setMap(null); lotLines.clear(); }
+  function refreshLotLines() {
+    if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol) || /^(localhost|127\.)/.test(location.hostname)) return;
+    if (map.getZoom() < 17) { clearLotLines(); return; }
+    const b = map.getBounds(), sw = b.getSW ? b.getSW() : b.getMin(), ne = b.getNE ? b.getNE() : b.getMax();
+    const key = [sw.lng(), sw.lat(), ne.lng(), ne.lat()].map(v => v.toFixed(4)).join(",");
+    if (key === lotBox) { const st = lotStyle(); for (const l of lotLines.values()) l.setOptions(st); return; }
+    lotBox = key; const seq = ++lotSeq;
+    fetchVw("BOX(" + sw.lng() + "," + sw.lat() + "," + ne.lng() + "," + ne.lat() + ")", 1000).then(d => {
+      if (seq !== lotSeq || !map) return;
+      const fs = (d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features) || [];
+      const keep = new Set(), st = lotStyle();
+      for (const f of fs) {
+        const id = (f.properties && f.properties.pnu) || f.id; keep.add(id);
+        if (lotLines.has(id)) { lotLines.get(id).setOptions(st); continue; }
+        const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates);
+        const paths = rings.map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
+        lotLines.set(id, new maps.Polygon(Object.assign({ map, paths, fillOpacity: 0, clickable: false, zIndex: 1 }, st)));
+      }
+      for (const [id, l] of lotLines) if (!keep.has(id)) { l.setMap(null); lotLines.delete(id); }
+    }).catch(() => {});
+  }
+  function clearListingParcels() { for (const s of listingShapes.values()) s.setMap(null); listingShapes.clear(); }
+  function styleListingParcel(id) {
+    const s = listingShapes.get(id); if (!s) return;
+    const on = id === selected;
+    // R19b: on 위성 the pink is lost on dark aerial photos — brighter fill, heavier line.
+    s.setOptions(sky ? { fillColor: "#FF2D87", fillOpacity: on ? 0.42 : 0.3, strokeColor: on ? "#FFFFFF" : "#FF5FA8", strokeWeight: on ? 4 : 3, strokeOpacity: 1, zIndex: on ? 6 : 3 }
+                     : { fillColor: "#FF2D87", fillOpacity: on ? 0.28 : 0.12, strokeColor: "#FF2D87", strokeWeight: on ? 3 : 2, strokeOpacity: on ? 1 : 0.85, zIndex: on ? 6 : 3 });
+  }
+  function styleSearchParcel() {
+    if (!parcelShape) return;
+    parcelShape.setOptions(sky ? { fillOpacity: 0.42, strokeColor: "#FFFFFF", strokeWeight: 4 } : { fillOpacity: 0.22, strokeColor: "#FF2D87", strokeWeight: 3 });
+  }
+  function restyleParcels() { styleSearchParcel(); lotBox = ""; try { refreshLotLines(); } catch {} for (const id of listingShapes.keys()) styleListingParcel(id); }
+  function refreshListingParcels() {
+    if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
+    const zm = map.getZoom();
+    if (zm < 13) { clearListingParcels(); return; }
+    /* 12/20 시안1: 고른 공간의 필지는 멀리서도(13+) 늘 핑크, 나머지는 16+ */
+    if (zm < 16) for (const [id, s] of listingShapes) if (id !== selected) { s.setMap(null); listingShapes.delete(id); }
+    const b = map.getBounds();
+    for (const [id, s] of listingShapes) if (!byId.has(id)) { s.setMap(null); listingShapes.delete(id); }
+    for (const row of rows) {
+      if (!row.coords || listingShapes.has(row.id) || (zm < 16 && row.id !== selected)) continue;
+      const p = pos(row.coords); if (b && b.hasLatLng && !b.hasLatLng(p)) continue;
+      const draw = rings => {
+        if (!map || listingShapes.has(row.id) || !byId.has(row.id)) return;
+        listingShapes.set(row.id, new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.12, strokeColor: "#FF2D87", strokeOpacity: 0.85, strokeWeight: 2, clickable: false, zIndex: 3 }));
+        styleListingParcel(row.id);
+      };
+      const key = row.coords.join(",");
+      if (parcelGeo.has(key)) { const g = parcelGeo.get(key); if (g) draw(g); continue; }
+      parcelGeo.set(key, null);
+      fetchParcel(row.coords[0], row.coords[1]).then(d => {
+        const f = d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features[0];
+        if (!f) return;
+        const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates).map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
+        parcelGeo.set(key, rings); draw(rings);
+      }).catch(() => parcelGeo.delete(key));
+    }
   }
   function showSearchParcel(place) {
     clearSearchParcel();
-    if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
+    if (!/-geocoder$/.test(place.source||"") || isKakao || custom) { notice(""); return; } /* 12/20: 이전 검색의 필지 실패 문구가 남던 문제 */
     // R17: no circle — it read as a parcel. The searched lot is outlined from VWorld (drawParcel).
-    try {
-      if (!naverLayers.has("r7Parcel")) {
-        searchParcelLayer = new maps.CadastralLayer();
-        searchParcelLayer.setMap(map);
-      }
-      notice("주변 필지 경계 · 네이버 지적도 참고용");
-    } catch {
-      searchParcelLayer = null;
-      notice("지적도를 불러오지 못해 검색 위치만 표시했어요.");
-    }
+    // R19: the lot is outlined on the ordinary map too; the cadastral layer stays a user choice (지도 설정 > 지적도).
+    notice("검색한 필지를 불러오는 중…");
+    // 12/19 대표: 주소를 검색하면 기본은 위성 지도(땅 모양이 바로 보이게). 다시 '일반'을 누르면 그대로 둠.
+    try { if (!sky) setType(true); } catch {}
     try { if (typeof location !== "undefined" && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) drawParcel(place); } catch {}
+  }
+  let roadTilt=-6;
+  // 12/19: 창 크기를 바꾸면 거리뷰 사진도 같이 커지고 작아지게. 네이버 setSize가 캔버스에 고정 px를 박아 넣으므로
+  // 캔버스가 아니라 창(패널)에서 남는 자리를 재서 맞춘다.
+  function fitRoad(){try{const panel=$("r6RoadPanel"),c=$("r6RoadCanvas");if(!naverPano||!panel||!c||panel.hidden)return;
+    let other=0;for(const k of panel.children)if(k!==c&&!k.classList.contains("road-grip")&&getComputedStyle(k).position!=="absolute")other+=k.offsetHeight;
+    const w=panel.clientWidth,h=Math.max(120,panel.clientHeight-other);c.style.width=w+"px";c.style.height=h+"px";naverPano.setSize(new maps.Size(w,h));roadDockVar();}catch{}}
+  // 12/20 QA: 오른쪽에 붙은 거리뷰 창이 지도 버튼(거리뷰·내 위치·확대/축소·전체 보기)을 가림 → 창 너비만큼 왼쪽으로 비켜 줌
+  function roadDockVar(){try{const pn=$("r6RoadPanel"),hb=(pn.offsetParent||document.body).getBoundingClientRect(),pb=pn.getBoundingClientRect(),on=!pn.hidden&&pb.width&&hb.right-pb.right<40&&innerWidth>=768;document.body.toggleAttribute("data-road-dock",!!on);document.body.style.setProperty("--road-w",(on?Math.round(hb.right-pb.left):0)+"px");}catch{}}
+  // R19d: 거리뷰 창 — 머리줄을 잡고 옮기고, 오른쪽 아래 모서리로 크기 조절(PC). 창 크기가 바뀌면 파노라마도 맞춰 다시 그림.
+  function roadDrag(){
+    const panel=$("r6RoadPanel"),head=panel&&panel.firstElementChild;if(!panel||!head||panel.dataset.drag)return;panel.dataset.drag="1";
+    // 12/19 대표: "더 멀리서 보기" — 카메라를 목표 반대쪽으로 약 15m씩 물려 다음 촬영 지점으로 옮김(방향은 다시 목표를 향함).
+    try{const bb=document.createElement("button");bb.type="button";bb.id="r19RoadBack";bb.textContent="뒤로 물러서기";const box=head.querySelector(".r12-road-buttons")||head;box.insertBefore(bb,box.firstChild);
+      bb.addEventListener("click",()=>{try{const cam=naverPano.getPosition(),tg0=roadTarget(),tg=tg0?pos(tg0.coords):null;if(!tg)return;
+        let dy=cam.lat()-tg.lat(),dx=cam.lng()-tg.lng();const L=Math.hypot(dy,dx*Math.cos(cam.lat()*Math.PI/180))*111320||1;const k=15/L;
+        if(L<1){dy=0.00009;dx=0;}naverPano.setPosition(new maps.LatLng(cam.lat()+dy*k,cam.lng()+dx*k));}catch{}});}catch{}
+    head.style.cursor="move";head.style.touchAction="none";head.title="끌어서 옮기기";
+    head.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),dx=e.clientX-pb.left,dy=e.clientY-pb.top;
+      Object.assign(panel.style,{inset:"auto",left:(pb.left-hb.left)+"px",top:(pb.top-hb.top)+"px",width:pb.width+"px",height:pb.height+"px"});head.setPointerCapture(e.pointerId);
+      const move=ev=>{const x=Math.max(0,Math.min(hb.width-Math.min(pb.width,hb.width),ev.clientX-hb.left-dx)),y=Math.max(0,Math.min(hb.height-Math.min(pb.height,hb.height),ev.clientY-hb.top-dy));/* 12/20: 창이 지도 밖으로 못 나가게 */panel.style.left=x+"px";panel.style.top=y+"px";};
+      const up=()=>{head.removeEventListener("pointermove",move);head.removeEventListener("pointerup",up);head.removeEventListener("pointercancel",up);};
+      head.addEventListener("pointermove",move);head.addEventListener("pointerup",up);head.addEventListener("pointercancel",up);e.preventDefault();});
+    // 12/19: 브라우저 기본 크기조절 모서리는 거리뷰 화면에 가려 안 잡혀서, 오른쪽 아래에 직접 손잡이를 둔다(터치도 됨).
+    // 네 모서리 모두 끌어서 크기 조절(마우스·터치). 반대쪽 모서리는 고정.
+    for(const c of ["se","sw","ne","nw"]){const grip=document.createElement("div");grip.className="road-grip "+c;grip.title="끌어서 크기 조절";grip.setAttribute("aria-hidden","true");panel.appendChild(grip);
+      grip.addEventListener("pointerdown",e=>{const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,L=pb.left-hb.left,T=pb.top-hb.top;
+        Object.assign(panel.style,{inset:"auto",left:L+"px",top:T+"px",width:pb.width+"px",height:pb.height+"px"});grip.setPointerCapture(e.pointerId);
+        const move=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;let x=L,y=T,w=pb.width,h=pb.height;
+          if(c.includes("e"))w=pb.width+dx;else{w=pb.width-dx;x=L+dx;} if(c.includes("s"))h=pb.height+dy;else{h=pb.height-dy;y=T+dy;}
+          if(w<280){if(!c.includes("e"))x-=280-w;w=280;} if(h<220){if(!c.includes("s"))y-=220-h;h=220;}
+          x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,hb.width-x);h=Math.min(h,hb.height-y);
+          Object.assign(panel.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});};
+        const up=()=>{grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);grip.removeEventListener("pointercancel",up);};
+        grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",up);grip.addEventListener("pointercancel",up);e.preventDefault();e.stopPropagation();});}
+    try{new ResizeObserver(()=>fitRoad()).observe(panel);}catch{}
   }
   function showNaverRoad(chosen){
     if(!map||!firstTile||custom)return;
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
+    {const panel=$("r6RoadPanel");if(!panel.dataset.sized){panel.hidden=false;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),mob=hb.width<768;
+      // 12/19 대표: 작게 시작 — 화면을 꽉 채우면 가로로 너무 넓어져 초점이 흐려짐. PC 4:3 작은 창(오른쪽 위), 휴대폰은 아래쪽 절반.
+      const w=mob?hb.width-16:Math.min(460,Math.max(360,Math.round(hb.width*.28))),h=mob?Math.max(300,Math.round(hb.height*.8)):hb.height;/* 12/20 대표 캡처 기준: 지도 오른쪽에 위아래 꽉, 오른쪽 끝에 붙여 정돈 *//* 12/19 대표: PC는 세로 최대가 기본 */
+      if(!mob)panel.classList.add("docked");Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w)+"px",top:(mob?8:0)+"px"});panel.dataset.sized="1";}}
+    /* 창이 지도를 덮어 목표가 가려지지 않게: 목표를 남은 지도 영역 가운데로(지점을 직접 고른 경우는 지도를 움직이지 않음) */
+    try{const pn=$("r6RoadPanel");const tg=roadTarget();if(pn.classList.contains("docked")&&tg&&(!chosen||Math.abs(chosen.lat()-tg.coords[0])+Math.abs(chosen.lng()-tg.coords[1])<1e-6)){{map.setCenter(pos(tg.coords));map.panBy(new maps.Point(Math.round(pn.offsetWidth/2),0));}}}catch{}
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
       naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false,zoomControl:false});try{const old=$("r6RoadZoom");if(old&&!$("r6RoadCanvas").contains(old))old.remove();const zb=($("r6RoadZoom")&&$("r6RoadCanvas").contains($("r6RoadZoom"))?$("r6RoadZoom"):null)||(()=>{const d=document.createElement("div");d.id="r6RoadZoom";d.className="road-zoom";d.innerHTML='<button type="button" aria-label="거리뷰 확대">+</button><button type="button" aria-label="거리뷰 축소">−</button>';const cv=$("r6RoadCanvas");cv.style.position="relative";cv.appendChild(d);return d})();const [zi,zo]=zb.querySelectorAll("button");const step=k=>{try{const v=naverPano.getPov();naverPano.setPov({...v,fov:Math.max(20,Math.min(120,(v.fov||100)*k))})}catch{}};zi.onclick=()=>step(0.75);zo.onclick=()=>step(1/0.75);}catch{}
-      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,tgo=roadTarget(),tg=tgo?pos(tgo.coords):p,la2=tg.lat()*Math.PI/180,dl=(tg.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-4,fov:80});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((roadTarget()||{}).label||"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+50*Math.tan(d*Math.PI/180)/Math.tan(fov*Math.PI/360))+"%";const bx=box.getBoundingClientRect(),vt=Math.tan(fov*Math.PI/360)*(bx.height/(bx.width||1)),y=56+50*Math.tan(((v.tilt||0)+4)*Math.PI/180)/(vt||1);if(y<4||y>100){roadPin.hidden=true;return}roadPin.style.top=y+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
+      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,tgo=roadTarget(),tg=tgo?pos(tgo.coords):p,la2=tg.lat()*Math.PI/180,dl=(tg.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;const R=6371000,dist=Math.max(4,R*Math.acos(Math.min(1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(dl))));roadTilt=Math.atan2(-1.5,dist)*180/Math.PI;naverPano.setPov({pan,tilt:roadTilt-7,fov:100});/* 12/19: 살짝 내려다보게 시작 → 바닥의 이동 화살표가 아래 끝에서 위로 올라옴. 목표 핀은 roadTilt 기준이라 제자리 */fitRoad();}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((roadTarget()||{}).label||"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+50*Math.tan(d*Math.PI/180)/Math.tan(fov*Math.PI/360))+"%";const bx=box.getBoundingClientRect(),vt=Math.tan(fov*Math.PI/360)*(bx.height/(bx.width||1)),y=50-50*Math.tan((roadTilt-(v.tilt||0))*Math.PI/180)/(vt||1);if(y<4||y>100){roadPin.hidden=true;return}roadPin.style.top=y+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
       roadListener=()=>maps.Event.removeListener(token);
+      try{roadDrag();}catch{}
       setTimeout(()=>{if(seq===roadSeq&&$("r6RoadStatus").textContent.includes("확인 중"))$("r6RoadStatus").textContent="거리뷰가 늦어지고 있어요. 다시 눌러 주세요.";},12000);
     }catch(e){$("r6RoadStatus").textContent="거리뷰를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.";}
   }
@@ -217,10 +336,10 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(placeMarker)placeMarker.setMap(null);
     $("r10PlaceResults").querySelectorAll("button.r10-place-result").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
     if(isKakao){
-      const canvas=document.createElement("canvas");canvas.width=canvas.height=88;const ctx=canvas.getContext("2d");ctx.fillStyle="#BD493A";ctx.beginPath();ctx.arc(44,44,39,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=6;ctx.stroke();ctx.fillStyle="white";ctx.beginPath();ctx.arc(44,44,11,0,Math.PI*2);ctx.fill();
+      const canvas=document.createElement("canvas");canvas.width=canvas.height=88;const ctx=canvas.getContext("2d");ctx.fillStyle="#FF2D87";ctx.beginPath();ctx.arc(44,44,39,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=6;ctx.stroke();ctx.fillStyle="white";ctx.beginPath();ctx.arc(44,44,11,0,Math.PI*2);ctx.fill();
       placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,image:new maps.MarkerImage(canvas.toDataURL(),new maps.Size(44,44),{offset:new maps.Point(22,22)})});map.setLevel(3);
     }else{
-      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<svg class="search-pin" width="22" height="30" viewBox="0 0 22 30" aria-hidden="true"><path d="M11 29C11 29 2 18.6 2 11a9 9 0 0 1 18 0c0 7.6-9 18-9 18z" fill="#BD493A" stroke="#fff" stroke-width="2"/><circle cx="11" cy="11" r="3.4" fill="#fff"/></svg>',anchor:new maps.Point(11,29)}});
+      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<svg class="search-pin" width="22" height="30" viewBox="0 0 22 30" aria-hidden="true"><path d="M11 29C11 29 2 18.6 2 11a9 9 0 0 1 18 0c0 7.6-9 18-9 18z" fill="#FF2D87" stroke="#fff" stroke-width="2"/><circle cx="11" cy="11" r="3.4" fill="#fff"/></svg>',anchor:new maps.Point(11,29)}});
       map.setZoom(Math.max(map.getZoom(),/-geocoder$/.test(p.source||"")?17:16));
     }
     map.setCenter(pos(p.coords));
@@ -477,6 +596,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if ($( "skyMap")) $("skyMap").setAttribute("aria-pressed", String(sky));
     if (!map) return;
     map.setMapTypeId(sky ? maps.MapTypeId.HYBRID : isKakao ? maps.MapTypeId.ROADMAP : maps.MapTypeId.NORMAL);
+    try { host.classList.toggle("map-calm", !sky && !isKakao); } catch {}
+    try { restyleParcels(); } catch {}
     scheduleRender();
   }
   function zoom(inward, anchor) {
@@ -515,12 +636,12 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     });
   }
   // R16: far away (zoom < 13) a space is a small dot, its price pill appears when you come closer or select it.
-  const farZoom = () => { try { return isKakao ? map.getLevel() > 6 : map.getZoom() < 13; } catch { return false; } };
+  const farZoom = () => { try { return isKakao ? map.getLevel() > 9 : map.getZoom() < 9; } catch { return false; } };
   function dotIcon() {
     const k = "__dot"; if (icons.has(k)) return icons.get(k);
     const c = document.createElement("canvas"), ctx = c.getContext("2d"), w = 18, h = 18; c.width = w*2; c.height = h*2; ctx.scale(2,2);
-    ctx.shadowColor = "rgba(41,41,36,.25)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
-    ctx.beginPath(); ctx.arc(9, 9, 6.5, 0, Math.PI*2); ctx.fillStyle = "#BD493A"; ctx.fill();
+    ctx.shadowColor = "rgba(20,20,22,.25)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+    ctx.beginPath(); ctx.arc(9, 9, 6.5, 0, Math.PI*2); ctx.fillStyle = "#FF2D87"; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
     const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(9,9);
     const image = isKakao ? new maps.MarkerImage(url,size,{offset:anchor}) : {url,size,scaledSize:size,anchor};
@@ -536,16 +657,16 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const w = Math.max(52, Math.min(168, Math.ceil(ctx.measureText(text).width) + 22)), ph = active ? 30 : 27, tail = 6, h = ph + tail + 6;
     c.width = w*2; c.height = h*2;
     ctx.scale(2,2);
-    const fill = active ? "#BD493A" : cluster ? "#292924" : "#fff", line = active || cluster ? "#fff" : "rgba(41,41,36,.28)";
+    const fill = active ? "#141416" : cluster ? "#141416" : "#fff", line = active ? "#FF2D87" : cluster ? "#fff" : "#FF2D87";/* 12/20 시안1: 기본=흰 바탕+핑크 테두리, 선택=먹색+핑크 테두리 */
     const x0 = 2, y0 = 2, x1 = w-2, y1 = y0+ph, r = ph/2, cx = w/2;
     ctx.beginPath();
     ctx.moveTo(x0+r, y0); ctx.lineTo(x1-r, y0); ctx.arc(x1-r, y0+r, r, -Math.PI/2, Math.PI/2);
     ctx.lineTo(cx+tail, y1); ctx.lineTo(cx, y1+tail); ctx.lineTo(cx-tail, y1);
     ctx.lineTo(x0+r, y1); ctx.arc(x0+r, y0+r, r, Math.PI/2, Math.PI*1.5); ctx.closePath();
-    ctx.shadowColor = "rgba(41,41,36,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+    ctx.shadowColor = "rgba(20,20,22,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
     ctx.fillStyle = fill; ctx.fill();
-    ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active || cluster ? 1.5 : 1; ctx.stroke();
-    ctx.fillStyle = active || cluster ? "#fff" : "#292924";
+    ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active ? 3 : cluster ? 1.5 : 2; ctx.stroke();
+    ctx.fillStyle = active ? "#fff" : cluster ? "#fff" : "#141416";
     ctx.font = "700 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(text, cx, y0 + ph/2 + 0.5, w-14);
     const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(w/2,h-4);
@@ -583,7 +704,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       gs.reduce((n,g) => n+g.coords[0],0)/gs.length,
       gs.reduce((n,g) => n+g.coords[1],0)/gs.length
     ] : gs[0].coords;
-    const title = ids.length > 1 ? ids.length+"개 공간" : formatPrice(gs[0].rows[0].price);
+    /* 12/20 같은 건물(같은 좌표) 여러 공간: "2,000원~ · 3곳" 핀 하나. 근처 묶음(cluster)은 그대로 "N개 공간" */
+    const title = ids.length > 1 ? (!cluster && formatGroup ? formatGroup(gs[0].rows) : ids.length+"개 공간") : formatPrice(gs[0].rows[0].price);
     const key = gs.map(g=>g.key).sort().join("|");
     return {key, coords, ids, title, cluster, active:ids.includes(selected)};
   }
@@ -653,7 +775,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     renderFrame = requestAnimationFrame(() => {renderFrame = null; paint();});
   }
   function destroyMap() {
-    clearSearchParcel();
+    clearSearchParcel(); try { clearListingParcels(); clearLotLines(); } catch {}
     locateSeq++;if(locationMarker){locationMarker.setMap(null);locationMarker=null;}mapMessage("");clearNearby(); closeRoad(); for(const v of naverLayers.values())v.setMap(null);naverLayers.clear();press("r7Parcel",false);press("r7Traffic",false);overlays.clear(); press("r6Parcel",false);press("r6Traffic",false);$("r6Bar").hidden=true;
     clearTimeout(tileTimer);
     if (renderFrame != null) {cancelAnimationFrame(renderFrame); renderFrame = null;}
@@ -707,6 +829,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         host.hidden = false; mock.hidden = true;
         const restored=savedCamera;savedCamera=null;
         const center = pos(restored?.coords||[35.539,129.311]);
+        try { host.classList.toggle("map-calm", !isKakao && !sky); } catch {}
         map = isKakao ? new maps.Map(host,{center,level:8,keyboardShortcuts:{speed:5}})
           : new maps.Map(host,{center,zoom:restored?.zoom||10,minZoom:6,maxZoom:21,keyboardShortcuts:true,...(custom?{gl:true,customStyleId}:{})});
         const created = map;
@@ -719,7 +842,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
           mapListeners.push(addListener(map,event,invalidate));
         mapListeners.push(addListener(map,"idle",() => {
           if (map !== created) return;
-          cameraDirty = false; scheduleRender();
+          cameraDirty = false; scheduleRender(); try { refreshListingParcels(); } catch {} try { refreshLotLines(); } catch {}
         }));
         mapListeners.push(addListener(map,"tilesloaded",() => {
           if (map !== created) return;
@@ -777,12 +900,13 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       groups = groupRows();
       if (open) publishViewport(null,true);
       if (open && map && groups.length && (!fitted || (opts.refit!==false && fittedKey!==null && groupKey()!==fittedKey))) fit();
-      if (open && state === "live") scheduleRender();
+      if (open && state === "live") { scheduleRender(); try { refreshListingParcels(); } catch {} }
     },
     select(id) {
       const next = byId.has(id) ? id : null;
       if (selected === next) return;
-      selected = next;
+      const prev = selected; selected = next;
+      try { styleListingParcel(prev); styleListingParcel(next); } catch {}
       if (open && state === "live") scheduleRender();
     },
     focus,
