@@ -167,13 +167,11 @@
      결과: Promise<{outline, area}|{skipped:true}|null(닫기)> */
   function drawOutline({ src, outline = null, area = null } = {}) {
     return new Promise(resolve => {
+      /* 12/19 대표: 전부 면적 기준 → 클릭으로 꼭짓점을 찍어 면을 만든다(끌기 없음). */
       const TOOLS = [
-        ["select", "선택", '<path d="M5 3l14 8-6 1.6L10 19z"/>'],
-        ["rect", "사각형", '<rect x="3.5" y="6" width="17" height="12" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
-        ["ellipse", "타원", '<ellipse cx="12" cy="12" rx="9" ry="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
-        ["line", "선", '<path d="M4 19 20 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'],
-        ["arrow", "화살표", '<path d="M4 19 19 6M11 5.5h8.5V14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'],
-        ["poly", "자유형", '<path d="M4 18 8 6l8 3 4 9z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>']
+        ["poly", "면 그리기", '<path d="M4 18 8 6l8 3 4 9z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>'],
+        ["rect", "네모 면", '<rect x="3.5" y="6" width="17" height="12" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2.2"/><circle cx="3.5" cy="6" r="2.3"/><circle cx="20.5" cy="18" r="2.3"/>'],
+        ["select", "점 고치기", '<path d="M5 3l14 8-6 1.6L10 19z"/>']
       ];
       const dlg = document.createElement("dialog");
       dlg.className = "yj-draw-dlg"; dlg.setAttribute("aria-labelledby", "yjDrawTitle");
@@ -185,7 +183,7 @@
           '</div>' +
           '<p class="yjd-hint" aria-live="polite"></p>' +
           '<div class="yjd-stagewrap"><div class="yjd-stage"><img alt="" draggable="false"><svg class="yjd-svg" aria-hidden="true"></svg></div></div>' +
-          '<div class="yjd-poly off"><button type="button" data-act="closepoly">면으로 닫기</button><button type="button" data-act="openpoly">선으로 두기</button></div>' +
+          '<div class="yjd-poly off"><button type="button" data-act="closepoly">면으로 닫기</button></div>' +
           '<div class="yjd-bar">' +
             '<button type="button" data-act="delete">삭제</button>' +
             '<button type="button" data-act="undo">되돌리기</button>' +
@@ -205,28 +203,25 @@
       const $q = s => dlg.querySelector(s);
       const stage = $q(".yjd-stage"), img = $q(".yjd-stage img"), svg = $q(".yjd-svg"), hint = $q(".yjd-hint");
       const clone = a => JSON.parse(JSON.stringify(a));
-      let shapes = okOutline(outline) ? clone(outline) : [], sel = -1, draft = -1, tool = "select", drag = null, undo = [], W = 1000, H = 750;
+      let shapes = okOutline(outline) ? clone(outline) : [], sel = -1, draft = -1, tool = "select", drag = null, ghost = null, rectA = null, undo = [], W = 1000, H = 750;
       const MAX = 10, MAXPTS = 200;
       const totalPts = () => shapes.reduce((n, s) => n + s.pts.length, 0);
       const push = () => { undo.push({ shapes: clone(shapes), sel, draft }); if (undo.length > 40) undo.shift(); };
       const HINT = {
-        select: "도형을 눌러 고르고, 끌어서 옮기거나 모서리 점으로 크기를 바꿔요.",
-        rect: "사진 위를 대각선으로 끌어 네모를 그려요.",
-        ellipse: "사진 위를 대각선으로 끌어 타원을 그려요.",
-        line: "시작점에서 끝점까지 끌어 선을 그어요.",
-        arrow: "시작점에서 가리킬 곳까지 끌어 화살표를 그려요.",
-        poly: "사진을 톡톡 찍으면 점이 선으로 이어져요. 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요."
+        select: "면을 눌러 고르고, 꼭짓점을 끌어 모양을 고치거나 면을 끌어 옮겨요.",
+        rect: "네모의 한쪽 모서리를 클릭하고, 맞은편 모서리를 클릭하면 면이 돼요.",
+        poly: "꼭짓점을 차례로 클릭하세요. 점이 자동으로 선으로 이어지고, 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요."
       };
       const clamp = v => Math.min(1, Math.max(0, v));
       function say(t) { hint.textContent = t; }
       function finishDraft() {
         if (draft < 0) return;
         const d = shapes[draft];
-        if (d.pts.length < 2) shapes.splice(draft, 1); else { if (d.pts.length >= 3 && !d.closed && d._autoClose) d.closed = true; delete d._autoClose; sel = draft; }
+        if (d.pts.length < 3) { shapes.splice(draft, 1); sel = -1; } else { d.closed = true; delete d._autoClose; sel = draft; }
         draft = -1;
       }
       function setTool(t) {
-        if (draft >= 0 && t !== "poly") finishDraft();
+        if (draft >= 0 && t !== "poly") finishDraft(); if (rectA && t !== "rect") { shapes.pop(); rectA = null; } ghost = null;
         tool = t; stage.dataset.tool = t;
         dlg.querySelectorAll("[data-tool]").forEach(b => { const on = b.dataset.tool === t; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
         say(HINT[t]); render();
@@ -258,15 +253,20 @@
             html += '<circle class="yjd-h' + (first ? " first" : "") + '" cx="' + f1(x * 1000) + '" cy="' + f1(y * vh) + '" r="' + f1((first ? 13 : 10) * kk) + '" style="stroke-width:' + f1(3 * kk) + '"/>';
           });
         }
+        if (draft >= 0 && ghost && shapes[draft].pts.length) {
+          const P = shapes[draft].pts, a = P[P.length - 1], st = 'style="stroke-width:' + f1(3 * kk) + ";stroke-dasharray:" + f1(8 * kk) + " " + f1(6 * kk) + '"';
+          html += '<line class="yjd-ghost" x1="' + f1(a[0] * 1000) + '" y1="' + f1(a[1] * vh) + '" x2="' + f1(ghost[0] * 1000) + '" y2="' + f1(ghost[1] * vh) + '" ' + st + '/>';
+          if (P.length >= 2) html += '<line class="yjd-ghost back" x1="' + f1(ghost[0] * 1000) + '" y1="' + f1(ghost[1] * vh) + '" x2="' + f1(P[0][0] * 1000) + '" y2="' + f1(P[0][1] * vh) + '" ' + st + ' opacity=".45"/>';
+        }
         svg.innerHTML = html;
         const d = shapes[draft];
         $q(".yjd-poly").classList.toggle("off", !d); /* 자리는 늘 차지 → 그리는 중 사진이 밀리지 않음 */
         $q(".yjd-poly").setAttribute("aria-hidden", String(!d)); $q(".yjd-poly").querySelectorAll("button").forEach(b => b.tabIndex = d ? 0 : -1);
-        if (d) { $q('[data-act="closepoly"]').disabled = d.pts.length < 3; $q('[data-act="openpoly"]').disabled = d.pts.length < 2; }
+        if (d) $q('[data-act="closepoly"]').disabled = d.pts.length < 3;
         $q('[data-act="delete"]').disabled = sel < 0 && draft < 0;
         $q('[data-act="undo"]').disabled = !undo.length;
         $q('[data-act="clear"]').disabled = !shapes.length;
-        $q('[data-act="done"]').disabled = !shapes.some(s => s.pts.length >= 2);
+        $q('[data-act="done"]').disabled = !shapes.some((s, i) => i === draft ? s.pts.length >= 3 : s.pts.length >= 2) || !!rectA;
       }
       const norm = e => { const r = stage.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
       const px = p => { const r = stage.getBoundingClientRect(); return [p[0] * r.width, p[1] * r.height]; };
@@ -327,12 +327,25 @@
           if (i >= 0) { push(); drag = { kind: "move", s: i, from: p, orig: clone(shapes[i].pts), moved: false }; } else drag = { kind: "noop" };
           render(); return;
         }
-        if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
-        push(); shapes.push({ kind: tool, closed: tool === "rect" || tool === "ellipse", pts: [p, p.slice()] }); sel = shapes.length - 1;
-        drag = { kind: "create", s: sel, from: p }; render();
+        if (tool === "rect") {
+          drag = { kind: "noop" };
+          if (!rectA) {
+            if (shapes.length >= MAX) { say("면은 10개까지 그릴 수 있어요."); return; }
+            push(); rectA = p; shapes.push({ kind: "poly", closed: true, pts: [p, p.slice(), p.slice(), p.slice()] }); sel = shapes.length - 1;
+            say("맞은편 모서리를 클릭하세요."); fx("tick"); render(); return;
+          }
+          const s2 = shapes[shapes.length - 1]; rectA = null;
+          if (dist(s2.pts[0], p) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
+          sel = shapes.length - 1; fx("tick"); say("네모 면을 만들었어요. 더 그리거나 ‘완료’를 눌러 주세요. 꼭짓점은 ‘점 고치기’로 옮길 수 있어요."); render(); return;
+        }
       });
       stage.addEventListener("pointermove", e => {
-        if (!drag || drag.kind === "noop") return; const p = norm(e);
+        if (!drag || drag.kind === "noop") {
+          if (draft >= 0) { ghost = norm(e); render(); }
+          else if (rectA) { const b = norm(e), a = rectA; shapes[shapes.length - 1].pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; render(); }
+          return;
+        }
+        const p = norm(e);
         if (drag.kind === "handle") { moveHandle(shapes[drag.s], drag.i, p); drag.moved = true; }
         else if (drag.kind === "create") shapes[drag.s].pts[1] = p;
         else if (drag.kind === "move") {
@@ -353,14 +366,16 @@
         if ((drag.kind === "move" || drag.kind === "handle") && !drag.moved) undo.pop();
         drag = null; render();
       };
+      stage.addEventListener("pointerleave", () => { if (ghost) { ghost = null; render(); } });
       stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end); stage.addEventListener("lostpointercapture", end);
       function cleaned() {
         const r = n => Math.round(clamp(n) * 10000) / 10000;
         return shapes.filter(s => s.pts.length >= 2).map(s => {
           let pts = s.pts.map(([x, y]) => [r(x), r(y)]);
+          if (s.kind === "poly" && pts.length < 3) return null;
           if (s.kind === "rect" || s.kind === "ellipse") pts = [[Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1])], [Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])]];
           return { kind: s.kind, closed: s.kind === "poly" ? !!s.closed && pts.length >= 3 : s.kind === "rect" || s.kind === "ellipse", pts };
-        }).slice(0, MAX);
+        }).filter(Boolean).slice(0, MAX);
       }
       let result = null;
       function finish(r) { result = r; dlg.close(); }
@@ -383,9 +398,8 @@
         else if (act === "undo") { const s = undo.pop(); if (s) { shapes = s.shapes; sel = s.sel; draft = s.draft; render(); } }
         else if (act === "clear") { push(); shapes = []; sel = draft = -1; render(); }
         else if (act === "closepoly") { push(); shapes[draft].closed = true; finishDraft(); render(); fx("tick"); say("면으로 닫았어요."); }
-        else if (act === "openpoly") { push(); shapes[draft].closed = false; finishDraft(); render(); say("선으로 두었어요."); }
         else if (act === "skip") finish({ skipped: true });
-        else if (act === "done") { if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); showArea(o); } else render(); }
+        else if (act === "done") { if (rectA) { shapes.pop(); rectA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); showArea(o); } else render(); }
         else if (act === "areaskip") finish({ outline: result.outline, area: null });
       });
       dlg.addEventListener("keydown", e => {
@@ -408,7 +422,7 @@
       img.onload = () => { W = img.naturalWidth || 1000; H = img.naturalHeight || 750; layout(); };
       img.src = src;
       dlg.showModal();
-      setTool(shapes.length ? "select" : "rect");
+      setTool(shapes.length ? "select" : "poly");
       requestAnimationFrame(layout);
       dlg.querySelector('[aria-checked="true"]').focus();
     });

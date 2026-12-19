@@ -400,3 +400,5 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 @media(max-width:600px){.yj-draw-dlg{width:100vw;height:100dvh;border-radius:0;border:0}.yjd-bar button{flex:1 1 auto;padding:0 8px}.yjd-bar .yjd-skip{margin-left:0;order:9;flex-basis:100%}}
 .yj-draw-dlg:has(.yjd-area:not([hidden])){height:fit-content;width:min(520px,calc(100vw - 24px));border:2px solid var(--asp);border-radius:8px}
 .yjd-poly.off{visibility:hidden}
+.yjd-ghost{stroke:var(--pink);fill:none;stroke-linecap:round;pointer-events:none}
+.yjd-stage[data-tool="poly"],.yjd-stage[data-tool="rect"]{cursor:crosshair}
