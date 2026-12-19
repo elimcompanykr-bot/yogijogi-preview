@@ -565,6 +565,12 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     let best=null;for(const g of gs){const near=gs.filter(h=>km(g.coords,h.coords)<=25),n=near.reduce((t,h)=>t+h.rows.length,0);if(!best||n>best.n)best={n,near};}
     return best&&best.near.length<gs.length?best.near:gs;
   }
+  /* 1220w_C: 휴대폰은 지도 위에 검색줄·오른쪽 버튼·아래 시트가 떠 있음 → 핀이 가리지 않게 보이는 영역 기준으로 맞춤 */
+  function insets(){try{return (!isKakao&&window.YJInsets&&window.YJInsets())||null}catch{return null}}
+  function centerIn(lat,lng,ins){if(!ins){map.setCenter(new maps.LatLng(lat,lng));return}
+    const merc=v=>Math.log(Math.tan(Math.PI/4+v*Math.PI/360))/(2*Math.PI);const W=256*Math.pow(2,map.getZoom());
+    const dx=(ins.r-ins.l)/2,dy=(ins.b-ins.t)/2;const my=merc(lat)-dy/W,mx=lng+dx/W*360;
+    map.setCenter(new maps.LatLng(180/Math.PI*(2*Math.atan(Math.exp(2*Math.PI*my))-Math.PI/2),mx))}
   function fit(all) {
     if (!map || !groups.length) return;
     if(!firstTile){fitPending=true;return;}
@@ -575,7 +581,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (groups.length === 1) {
       map.setCenter(pos(groups[0].coords));
       if (isKakao) map.setLevel(3);
-      else map.setZoom(16);
+      else {map.setZoom(16); const ins=insets(); if(ins) centerIn(groups[0].coords[0],groups[0].coords[1],ins);}
     } else {
       const first = pos(groups[0].coords);
       const b = isKakao ? new maps.LatLngBounds() : new maps.LatLngBounds(first,first);
@@ -590,10 +596,13 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         const xspan=(Math.max(...lng)-Math.min(...lng))/360;
         const yspan=y1-y0;
         const padX=Math.min(300,Math.max(150,host.clientWidth*.28)),padY=Math.min(260,Math.max(150,host.clientHeight*.3));/* 1220w: 핀 글자(가로 ~120px)가 가장자리·버튼에 걸리지 않게 여백 넉넉히 */
-        const z=Math.min(Math.log2(Math.max(32,host.clientWidth-padX)/(256*Math.max(xspan,1e-9))),Math.log2(Math.max(32,host.clientHeight-padY)/(256*Math.max(yspan,1e-9))));
+        const ins=insets();
+        const z=ins?Math.min(Math.log2(Math.max(32,host.clientWidth-ins.l-ins.r-150)/(256*Math.max(xspan,1e-9))),Math.log2(Math.max(32,host.clientHeight-ins.t-ins.b-80)/(256*Math.max(yspan,1e-9))))
+          :Math.min(Math.log2(Math.max(32,host.clientWidth-padX)/(256*Math.max(xspan,1e-9))),Math.log2(Math.max(32,host.clientHeight-padY)/(256*Math.max(yspan,1e-9))));
         const cy=180/Math.PI*(2*Math.atan(Math.exp(2*Math.PI*(y0+y1)/2))-Math.PI/2);
         map.setCenter(new maps.LatLng(cy,(Math.min(...lng)+Math.max(...lng))/2));
         map.setZoom(Math.max(6,Math.min(16,Math.floor(z))));
+        if(ins) centerIn(cy,(Math.min(...lng)+Math.max(...lng))/2,ins);
         fitAttempts=useGroups===groupsAll?3:0;
       }
     }
@@ -637,6 +646,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   bind("fitMap", ()=>fit(true));
   if (chooser) {
     chooser.value = provider;
+    /* 1220w_C: 지도사가 하나뿐이면 선택 칸 자체를 숨김(빈칸 방지) */
+    if (chooser.options.length < 2) { const l = chooser.closest("label"); if (l) l.hidden = true; if ($("mapAlternate")) $("mapAlternate").dataset.single = "1"; }
     chooser.addEventListener("change", () => {
       const next = chooser.value === "naver" ? "naver" : "kakao";
       if (next === provider) return;
@@ -806,9 +817,11 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     host.hidden = true; mock.hidden = true; tools.hidden = true; retry.hidden = false;
     setStatus(providerName+"를 불러오지 못했어요 · 잠시 후 다시 연결해 주세요","fallback");
     publishViewport(null, true);
+    try { if ($("mapAlternate") && $("mapAlternate").dataset.single) $("mapAlternate").hidden = true; document.dispatchEvent(new CustomEvent("yj-map-fail")); } catch {}
   }
   function live() {
     if (!open || !map) return;
+    try { document.dispatchEvent(new CustomEvent("yj-map-live")); } catch {}
     setStatus(providerName+" · 예시 공간","live");
     if(custom){
       const vector=!!host.querySelector("canvas");
@@ -846,7 +859,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         try { host.classList.toggle("map-calm", !isKakao && !sky); } catch {}
         map = isKakao ? new maps.Map(host,{center,level:8,keyboardShortcuts:{speed:5}})
           : new maps.Map(host,{center,zoom:restored?.zoom||10,minZoom:6,maxZoom:21,keyboardShortcuts:true,...(custom?{gl:true,customStyleId}:{})});
-        const created = map;
+        const created = map; window.YJMapRef = { map, maps, isKakao, focus: id => focus(id) };
         mapListeners.push(addListener(map,"dragstart",()=>{if($("r6Nearby").getAttribute("aria-pressed")==="true"||$("r8Nearby").getAttribute("aria-pressed")==="true"||$("r9KakaoPoi").getAttribute("aria-pressed")==="true"){clearNearby();notice("지도를 옮겼어요. 주변 시설을 다시 눌러 찾아 주세요.");}}));
         const invalidate = () => {
           if (map !== created || !open) return;
@@ -885,7 +898,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     // Centering here makes a card-selected pin visible within the actual map.
     if (isKakao && map.getLevel()>5) map.setLevel(5);
     if (!isKakao && map.getZoom()<13) map.setZoom(13);
-    map.setCenter(pos(r.coords));
+    const ins=insets(); if(ins) centerIn(r.coords[0],r.coords[1],ins); else map.setCenter(pos(r.coords));
     scheduleRender();
   }
   retry.onclick = start;
