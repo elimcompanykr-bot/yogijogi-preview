@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="주차·물품 보관·무인판매·촬영까지. 남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰는 요기조기.">
+<title>요기조기 | 남는 공간을 필요한 시간만큼</title>
+<link rel="stylesheet" href="intro.css?rev=26">
+<script>
+/* Preserve existing deep links and saved browsing/registration journeys. */
+const p=new URLSearchParams(location.search);
+if(p.get("register")==="1")location.replace("host.html");
+else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.html"+location.search+location.hash);
+</script>
+<link rel="stylesheet" href="ui.css?rev=12d"></head>
+<body>
+<header class="intro-header">
+  <div class="shell mast">
+    <a href="index.html" aria-label="요기조기 첫 페이지" class="brand"><img src="assets/logo.png" width="600" height="94" alt="YOGIJOGI"></a>
+    <a class="map-link" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23"><span class="map-symbol" aria-hidden="true"></span> 지도에서 찾기</a>
+  </div>
+</header>
+<main class="shell intro-main">
+  <section class="intro-title" aria-labelledby="introTitle">
+    <h1 id="introTitle">비어 있는 곳,<br><span>필요한 곳으로.</span></h1>
+    <div class="intro-description"><p>남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰세요.</p></div>
+  </section>
+  <section class="choices" aria-label="공간 빌려주기 또는 찾기">
+    <a class="choice offer" href="host.html" aria-label="공간이 남아요. 공간 등록하기">
+      <div class="choice-photo"><img src="assets/land.webp" width="800" height="600" alt="" fetchpriority="high"><span class="photo-tag">나대지 · 상가 · 주택</span></div>
+      <div class="choice-content">
+        <div class="choice-text"><h2>공간이 남아요.</h2><p>비는 시간을 수익으로 바꿔 보세요.</p></div>
+        <span class="choice-action">공간 등록하기<span class="action-symbol" aria-hidden="true">+</span></span>
+      </div>
+    </a>
+    <a class="choice find" href="map.html" aria-label="공간이 필요해요. 공간 찾아보기">
+      <div class="choice-photo"><img src="assets/parking.webp" width="800" height="600" alt="" fetchpriority="high"><span class="photo-tag">주차 · 보관 · 촬영</span></div>
+      <div class="choice-content">
+        <div class="choice-text"><h2>공간이 필요해요.</h2><p>가까운 곳에서, 필요한 시간만큼.</p></div>
+        <span class="choice-action">공간 찾아보기<span class="action-symbol search-symbol" aria-hidden="true"></span></span>
+      </div>
+    </a>
+  </section>
+  <footer class="intro-footer"><span>여기저기 남는 공간, 요기조기.</span><span>사진과 공간 정보는 예시예요.</span></footer>
+</main>
+</body>
+</html>
