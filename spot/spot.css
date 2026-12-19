@@ -518,3 +518,166 @@ html body.yj-host #regForm .modal-actions .yj-back[hidden]{display:none}
 .sd-rates thead th{font-size:12px;color:var(--cem-d);font-weight:700}
 .sd-rates td{text-align:right;font-weight:800}
 .sd-rates thead th:last-child{text-align:right}
+
+/* ───── 12/20 같은 건물 여러 공간 · 사진 여러 장 · 안내 모션 · 실제 미리보기 · 주소 결과 ───── */
+/* 사진 틀: 고정 비율 + cover, 내용(세로·초대형·파노라마)이 틀을 키우지 못하게 사진은 틀 안에 절대 배치. 윤곽 SVG도 같은 틀(inset:0, slice=cover) */
+html body.yj-host .host-panel .photo-select,html body.yj-host .host-panel .photo-select:has(#photoPreview:not([hidden])){height:auto!important;aspect-ratio:4/3;min-height:0;max-width:100%;overflow:hidden;position:relative;display:grid;place-items:center}
+html body.yj-host .host-panel .photo-select #photoPreview,html body.yj-host .draft-image>img,.yj-thumb>img,.card-photo>img,.sd .sd-photo>img,.yj-shot>img,.yj-bld-ph>img,.yj-sib img{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%;object-fit:cover;object-position:50% 50%;display:block}
+html body.yj-host .draft-image{height:auto!important;aspect-ratio:4/3;min-height:0;position:relative;overflow:hidden}
+.card-photo,.sd .sd-photo,.yj-thumb{min-height:0;max-width:100%}
+.card-photo{position:relative;overflow:hidden}
+.yj-thumb{flex:none}
+.preview-card img{max-width:100%}
+/* 건물 안 위치 */
+.yj-spot{display:inline-block;vertical-align:.12em;margin-left:4px;padding:1px 7px;border-radius:3px;background:var(--pink);color:var(--asp);font:800 12px/1.5 var(--sans)!important;letter-spacing:0!important;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#detailTitle .yj-spot{font-size:13px!important;vertical-align:.2em}
+.sd-tag.yj-spot-tag{background:var(--asp)!important;color:var(--con)!important}
+.yj-spot-field{margin-top:16px}
+.yj-spot-field label{font-weight:800}.yj-spot-field label small{color:var(--cem-d);font-weight:600}
+.yj-spot-help{margin:4px 0 0;font-size:13px}
+.yj-same{margin:-6px 0 14px;padding:10px 12px;border:2px solid var(--asp);border-radius:6px;background:var(--pink);font-weight:800;font-size:14px}
+.yj-same[hidden]{display:none}
+.yj-pending{position:absolute;right:6px;bottom:6px;z-index:2;padding:2px 7px;border-radius:3px;background:var(--asp);color:var(--con);font:800 11px/1.5 var(--sans)}
+/* 목록 카드: 같은 건물 다른 공간 */
+.yj-sib-link{position:relative;z-index:2;display:inline-flex;align-items:center;min-height:32px;margin:4px 0 0;padding:0 10px;border:2px solid var(--asp);border-radius:999px;background:var(--con-hi);color:var(--asp);font:800 12.5px/1 var(--sans);cursor:pointer}
+.yj-sib-link:hover{background:var(--pink)}
+/* 같은 건물 공간 고르기 시트 */
+.yj-bld{width:min(440px,calc(100vw - 24px));max-height:min(80dvh,640px);padding:0;border:2px solid var(--asp);border-radius:8px;background:var(--con);color:var(--asp);overflow:auto}
+.yj-bld::backdrop{background:rgba(20,20,22,.6)}
+.yj-bld-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 4px 18px}
+.yj-bld-head h2{margin:0;font:400 22px/1.2 "BHS",var(--sans)}
+.yj-bld-x{width:44px;height:44px;border:0;background:transparent;font-size:28px;cursor:pointer;color:var(--asp)}
+.yj-bld-addr{margin:0 18px 10px;color:var(--cem-d);font-weight:700;font-size:14px}
+.yj-bld-list{display:grid;gap:8px;padding:0 12px 14px}
+.yj-bld-item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:72px;padding:8px;border:2px solid var(--asp);border-radius:6px;background:var(--con-hi);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.yj-bld-item:hover,.yj-bld-item:focus-visible{background:var(--pink)}
+.yj-bld-item:hover .yj-bld-tx span,.yj-bld-item:focus-visible .yj-bld-tx span{color:var(--asp)}
+.yj-bld-ph{position:relative;display:block;width:72px;height:54px;overflow:hidden;border-radius:4px;background:#333}
+.yj-bld-tx{display:grid;gap:2px;min-width:0}
+.yj-bld-tx b{font-size:16px;font-weight:900}
+.yj-bld-tx span{font-size:13px;color:var(--cem-d);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yj-bld-tx strong{font-size:14px;font-weight:900}
+.yj-bld-go{font-style:normal;font-size:26px;font-weight:900}
+@media(max-width:700px){.yj-bld{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:14px 14px 0 0;border-width:2px 0 0;max-height:78dvh}.yj-bld[open]{animation:yjSheet .32s var(--ease-paste) both}}
+@keyframes yjSheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+/* 상세: 사진 여러 장 · 이 건물 다른 공간 */
+.yj-strip{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;background:var(--con)}
+.yj-strip-b{position:relative;flex:none;width:64px;height:48px;padding:0;border:2px solid transparent;border-radius:4px;overflow:hidden;background:#333;cursor:pointer}
+.yj-strip-b[aria-pressed=true]{border-color:var(--pink)}
+.yj-strip-b img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.yj-sibs{margin:14px 0 0}.yj-sibs h3{margin:0 0 6px;font-size:15px;font-weight:900}
+.yj-sib{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:0 0 6px;padding:6px;border:2px solid var(--asp);border-radius:6px;background:var(--con-hi);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.yj-sib img{position:relative!important;width:56px!important;height:42px!important;border-radius:3px;flex:none}
+.yj-sib span{display:grid}.yj-sib b{font-weight:900}.yj-sib small{color:var(--cem-d);font-weight:700}
+/* 내 공간: 같은 주소 묶음 */
+.yj-bldg{border-top:2px solid var(--con2);padding:10px 0}
+.yj-bldg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.yj-bldg-toggle{display:flex;align-items:center;gap:10px;flex:1 1 280px;min-height:56px;padding:6px 10px;border:2px solid var(--asp);border-radius:6px;background:var(--con);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.yj-bldg-toggle[aria-expanded=true]{background:var(--pink)}
+.yj-bldg-ic{width:12px;height:12px;border-radius:50%;background:var(--pink);border:2px solid var(--asp);flex:none}
+.yj-bldg-tx{display:grid;gap:2px;min-width:0;flex:1}
+.yj-bldg-addr{font-weight:900;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yj-bldg-sum{font-size:13px;font-weight:700;color:var(--cem-d)}
+.yj-bldg-toggle[aria-expanded=true] .yj-bldg-sum{color:var(--asp)}
+.yj-bldg-chev{transition:transform .25s var(--ease-paste)}
+.yj-bldg-toggle[aria-expanded=true] .yj-bldg-chev{transform:rotate(180deg)}
+.yj-bldg-add{min-height:44px}
+.yj-bldg-list{padding-left:14px;border-left:3px solid var(--pink);margin:8px 0 0 6px}
+.yj-bldg-list[hidden]{display:none}
+.yj-bldg-list .host-listing:first-child{border-top:0}
+@media(max-width:800px){.yj-bldg-list{padding-left:8px;margin-left:0}.yj-bldg-list .host-actions{flex-wrap:wrap}.yj-bldg-list .host-listing{grid-template-columns:72px minmax(0,1fr)}}
+.yj-photo-tip{margin:6px 0 0;font-size:13px;font-weight:800;color:var(--asp)}
+.yj-photo-add{min-height:36px!important;padding:0 12px!important;font-size:13px!important}
+.yj-saved{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 12px;padding:12px 14px;border:2px solid var(--asp);border-radius:6px;background:var(--pink)}
+.yj-saved[hidden]{display:none}
+.yj-saved .btn{background:var(--asp)!important;color:var(--con)!important;border-color:var(--asp)!important;min-height:44px}
+/* 사진 단계: 지금 찍기 / 앨범 / 여러 장 */
+.yj-shot-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0 4px}
+.yj-shot-main{flex:1 1 220px;min-height:56px;border:2px solid var(--asp);border-radius:6px;background:var(--pink);color:var(--asp);font:900 17px/1 var(--sans);box-shadow:4px 4px 0 var(--asp);cursor:pointer}
+.yj-shot-main:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.yj-shot-alt{min-height:44px}.yj-shot-alt[hidden]{display:none}
+.yj-shot-count{margin:2px 0 6px;font-size:13px}
+.yj-shots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 0}
+.yj-shots[hidden]{display:none}
+.yj-shot{position:relative;aspect-ratio:1;overflow:hidden;border:2px solid var(--asp);border-radius:4px;background:#333}
+.yj-shot:first-child{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.yj-shot-main-tag{position:absolute;left:3px;top:3px;z-index:1;padding:0 5px;border-radius:3px;background:var(--pink);color:var(--asp);font:900 11px/1.6 var(--sans)}
+.yj-shot-tools{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;justify-content:space-between;background:rgba(20,20,22,.7)}
+.yj-shot-tools button{flex:1;min-height:30px;border:0;background:transparent;color:#fff;font:900 16px/1 var(--sans);cursor:pointer}
+.yj-shot-tools button:disabled{opacity:.3}
+@media(max-width:480px){.yj-shots{grid-template-columns:repeat(3,minmax(0,1fr))}.yj-shot-tools button{min-height:36px}}
+.yj-nophoto{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 0}
+.yj-nophoto .text-link[hidden]{display:none}
+html body.yj-host #noPhoto{color:var(--cem-d);font-weight:700;font-size:13px;text-decoration:underline}
+/* 안내 모션: 단계 슬라이드 · 진행 막대 · 맥박 · 말풍선 · 주 버튼 */
+.yj-step.yj-in-f{animation:yjInF .36s var(--ease-paste) both}
+.yj-step.yj-in-b{animation:yjInB .36s var(--ease-paste) both}
+@keyframes yjInF{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes yjInB{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span{position:relative;border-bottom-color:var(--con2)!important}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:var(--pink);transform:scaleX(0);transform-origin:left;transition:transform .36s var(--ease-paste)}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span.done::after,html body.yj-host .host-panel .stepbar.yj-stepbar5 span.active::after{transform:scaleX(1)}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span.active::after{transition-delay:.12s}
+#registerDialog{position:relative}
+.yj-pulse{animation:yjPulse .6s ease-out 1;border-color:var(--pink)!important}
+@keyframes yjPulse{0%{box-shadow:0 0 0 0 rgba(255,45,135,.85)}70%{box-shadow:0 0 0 10px rgba(255,45,135,0)}100%{box-shadow:0 0 0 0 rgba(255,45,135,0)}}
+.yj-tip{position:absolute;z-index:20;max-width:min(300px,calc(100% - 24px));padding:8px 12px;border-radius:6px;background:var(--asp);color:var(--con);font:800 14px/1.35 var(--sans);box-shadow:3px 3px 0 var(--pink);opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s var(--ease-paste);pointer-events:none}
+.yj-tip::before{content:"";position:absolute;left:18px;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:var(--asp)}
+.yj-tip.on{opacity:1;transform:none}
+html body.yj-host #regForm .modal-actions .yj-main{transition:background .3s,color .3s,box-shadow .3s,opacity .3s,transform .2s}
+html body.yj-host #regForm .modal-actions .yj-main.is-off{background:var(--con2)!important;color:var(--cem-d)!important;box-shadow:none!important;border-color:var(--cem)!important}
+.yj-bump{animation:yjBump .4s var(--ease-slam) 1}
+@keyframes yjBump{0%{transform:scale(1)}45%{transform:scale(1.05)}100%{transform:scale(1)}}
+.yj-shake{animation:yjShake .45s ease-in-out 1}
+@keyframes yjShake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+/* 주소 결과: 흰 카드, 2줄, 핀, 선택 화살표 */
+html body.yj-host #postcodePanel:has(.address-results){margin-top:6px;border:2px solid var(--asp);border-radius:6px;background:#fff;box-shadow:0 6px 18px rgba(20,20,22,.12);overflow:hidden}
+html body.yj-host #postcodePanel:has(.address-results) .postcode-head{display:none}
+html body.yj-host #postcodeEmbed.address-results{padding:0;gap:0;max-height:min(420px,60dvh);background:#fff;color:var(--asp);font-size:15px}
+.yj-addr-list{display:grid}
+html body.yj-host .yj-addr.address-result{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:10px 14px;border:0;border-bottom:1px solid var(--con2);border-left:4px solid transparent;border-radius:0;background:#fff;color:var(--asp);text-align:left;font:inherit;cursor:pointer}
+html body.yj-host .yj-addr.address-result:hover,html body.yj-host .yj-addr.is-active,html body.yj-host .yj-addr:focus-visible{border-left-color:var(--pink);background:#FFF1F7}
+.yj-addr-tx{display:grid;gap:3px;min-width:0}
+.yj-addr-main{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.yj-addr-main strong,.yj-addr-sub strong{font-weight:900}
+.yj-addr-sub{font-size:13.5px;color:var(--cem-d);font-weight:500;overflow-wrap:anywhere}
+.yj-addr-sub em{font-style:normal;font-size:11px;font-weight:800;margin-right:6px;padding:0 5px;border:1px solid var(--cem);border-radius:3px}
+.yj-addr-go{font-size:13px;font-weight:900;color:var(--asp);white-space:nowrap}
+.yj-addr-empty{padding:16px 14px}.yj-addr-empty strong{display:block;font-size:17px}.yj-addr-empty p{margin:4px 0 0;color:var(--cem-d);font-weight:600}
+.yj-addr-foot{margin:0;padding:10px 14px;background:var(--con-hi);font-size:12.5px;color:var(--cem-d)}
+.yj-addr-foot .text-link{font-size:12.5px!important;font-weight:700!important;color:var(--cem-d)!important;text-decoration:underline;min-height:32px;display:inline}
+.yj-addr-foot .yj-manual{display:inline!important;margin:0}
+/* 확인 단계: 실제 화면 미리보기 */
+.yj-pv{margin:4px 0 8px}
+.yj-pv-tabs{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--asp);border-radius:6px;overflow:hidden}
+.yj-pv-tabs button{min-height:44px;border:0;background:var(--con);color:var(--asp);font:800 15px/1 var(--sans);cursor:pointer}
+.yj-pv-tabs button+button{border-left:2px solid var(--asp)}
+.yj-pv-tabs button[aria-selected=true]{background:var(--asp);color:var(--con)}
+.yj-pv-pin{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.yj-pv-pin>span{font-size:13px;font-weight:800;color:var(--cem-d)}
+.yj-pin{display:inline-block;position:relative;padding:5px 12px;border:2px solid var(--pink);border-radius:999px;background:#fff;color:var(--asp);font:700 12.5px/1.2 sans-serif;box-shadow:0 1px 4px rgba(20,20,22,.18)}
+.yj-pin::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--pink)}
+.yj-pin[hidden]{display:none}
+.yj-pv-frame{display:block;width:100%;height:540px;border:2px solid var(--asp);border-radius:6px;background:var(--con);transition:height .3s var(--ease-paste)}
+.yj-pv-frame.is-detail{height:min(760px,82dvh)}
+.yj-pv-fix{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}
+.yj-pv-fix-h{font-weight:900;margin-right:4px}
+.yj-pv-fix button{min-height:40px;padding:0 12px;border:2px solid var(--asp);border-radius:999px;background:var(--con-hi);font:800 13px/1 var(--sans);color:var(--asp);cursor:pointer}
+.yj-pv-fix button:hover{background:var(--pink)}
+.yj-pv-note p{margin:0!important;font-size:13px}
+.yj-more-link{display:block;margin:10px 0 0;min-height:44px}
+.yj-more-link[hidden]{display:none}
+.yj-pv-side{display:block;width:100%;height:600px;border:0;border-radius:4px;background:var(--con)}
+.host-guide.yj-has-pv .draft-image,.host-guide.yj-has-pv .draft-info{display:none}
+/* 5단계 기준: 확인(5단계)만 넓게, 사진(3단계)도 오른쪽 미리보기 보임 */
+@media(min-width:801px){.host-grid[data-step="3"] .host-guide{display:block}.host-grid[data-step="3"] #registerDialog{grid-column:auto}.host-grid[data-step="5"] .host-guide{display:none}.host-grid[data-step="5"] #registerDialog{grid-column:1/-1}}
+html body.yj-host .host-panel .photo-select{width:100%;max-width:560px}
+.host-grid[data-step="5"] .yj-pv{max-width:760px}
+/* 미리보기 iframe 안(map.html?preview=1): 카드·상세만 */
+body.yj-preview .masthead,body.yj-preview .intro,body.yj-preview #filters,body.yj-preview .results-header,body.yj-preview #mapPanel,body.yj-preview #favoriteToast,body.yj-preview footer{display:none!important}
+body.yj-preview{min-height:0;background:var(--con)}
+body.yj-preview .shell{padding:10px!important;max-width:none!important}
+body.yj-preview .results-layout{display:block!important}
+body.yj-preview #cards{display:grid!important;grid-template-columns:minmax(0,360px)!important;justify-content:center;gap:0!important}
+body.yj-preview #detail.space-detail.sd{max-height:calc(100dvh - 16px)}
+@media(prefers-reduced-motion:reduce){.yj-step.yj-in-f,.yj-step.yj-in-b,.yj-pulse,.yj-bump,.yj-shake,.yj-bld[open]{animation:none!important}.yj-tip,.yj-pv-frame,html body.yj-host .host-panel .stepbar.yj-stepbar5 span::after{transition:none!important}}

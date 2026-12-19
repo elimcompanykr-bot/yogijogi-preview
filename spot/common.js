@@ -34,11 +34,18 @@ window.Yogi = (() => {
   /* 공공 데이터(브이월드)로 불러와 사장님이 확인한 기본 정보: 글자·숫자만 남김 */
   function cleanLand(l){if(!l||typeof l!=='object'||l.confirmed!==true)return null;const n=Number(l.landArea);
     return {pnu:/^\d{19}$/.test(l.pnu)?l.pnu:null,jibunAddress:cleanText(l.jibunAddress,80),jimok:cleanText(l.jimok,10),landArea:Number.isFinite(n)&&n>0&&n<1e9?n:null,buildingUse:cleanText(l.buildingUse,30)||null,edited:l.edited===true,source:'vworld',confirmed:true}}
+  /* 12/20 같은 건물 여러 공간: spot=건물 안 위치(선택 20자), groupId=같은 주소 첫 공간 id. 사진 여러 장(최대 5) */
+  const okPhotos=a=>Array.isArray(a)&&a.length>=1&&a.length<=5&&a.every(s=>typeof s==='string'&&s.length>0);
+  const spot=f=>cleanText(f&&f.spot,20);
+  const titleSpot=f=>f.title+(spot(f)?' · '+spot(f):'');
+  const photosOf=f=>f&&okPhotos(f.photos)?f.photos:(f&&f.photo?[f.photo]:[]);
+  const sameCoords=(a,b)=>located(a)&&located(b)&&a.coords[0]===b.coords[0]&&a.coords[1]===b.coords[1];
+  const sameBuilding=(a,b)=>!!a&&!!b&&((a.groupId||a.id)===(b.groupId||b.id)||sameCoords(a,b)||(!!a.address&&a.address===b.address&&!!a.mine&&!!b.mine));
   function listings(){
     try {
       const rows=JSON.parse(localStorage.getItem(key));
       /* 이용 목적: 기본 4개 또는 직접 입력 1~20자(<,> 제거). outline: 선택, 0~1 숫자 배열만 */
-      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
+      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null,spot:cleanText(f.spot,20)||null,groupId:/^own-\d+$/.test(f.groupId)&&f.groupId!==f.id?f.groupId:null,photos:okPhotos(f.photos)?f.photos:null,photoPending:f.photoPending===true})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
         ['나대지','상가','주택','사무실','공장·창고','기타 공간'].includes(f.type)&&
         (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20)||(f.purpose===''&&Array.isArray(f.uses)))&&okUses(f.uses)&&(f.form===undefined||FORMS.includes(f.form))&&Object.hasOwn(times,f.time)&&
         ['fixed','free','negotiable'].includes(f.mode)&&(f.mode!=='fixed'||okPrices(prices(f)))).map(f=>({...f,prices:prices(f),mine:true,coords:located(f)?f.coords:null}));
@@ -52,9 +59,10 @@ window.Yogi = (() => {
   const priceAll=f=>{const p=prices(f);return f.mode==='fixed'&&p.length?p.map(rateText).join(' · '):price(f)};
   const unitsText=f=>prices(f).map(r=>UNIT_KR[r.unit]).join('·');
   const matches=(f,q)=>[f.title,f.address,f.type,formLabel(f),usesText(f)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
-  function detail(f, saved, toggle, focus){
+  function detail(f, saved, toggle, focus, opts){
     const dialog=document.getElementById('detail'), body=document.getElementById('detailBody'), YJ=window.YJ;
-    document.getElementById('detailTitle').textContent=f.title;
+    const dt=document.getElementById('detailTitle');dt.textContent=f.title;if(spot(f)){const sp=document.createElement('span');sp.className='yj-spot';sp.textContent=spot(f);dt.append(' ',sp)}
+    opts=opts||{};
     const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
     /* 사진: 상세는 컬러 기본 + 빈자리 핑크 윤곽 + 구역 번호 */
     const photo=el('div','','sd-photo');photo.dataset.respray='';
@@ -62,12 +70,16 @@ window.Yogi = (() => {
     /* 핑크 윤곽은 저장된 outline이 있을 때만 (자동 윤곽 없음) */
     if(YJ){const mk=YJ.markFor(f,img,{sw:7});if(mk){photo.append(mk);photo.append(el('span',YJ.zone(f),'sd-zone'))}
       if(f.area){const a=el('span',f.area+'㎡','sd-area');photo.append(a)}}
+    if(f.photoPending)photo.append(el('span','사진 준비 중','yj-pending'));
+    const gallery=photosOf(f);let strip=null;
+    if(gallery.length>1){strip=el('div','','yj-strip');strip.setAttribute('aria-label','사진 '+gallery.length+'장');gallery.forEach((src,i)=>{const b=el('button','','yj-strip-b');b.type='button';b.setAttribute('aria-label',(i+1)+'번째 사진 보기');b.setAttribute('aria-pressed',String(i===0));const t=el('img');t.src=src;t.alt='';b.append(t);
+      b.onclick=()=>{img.src=src;photo.querySelector('.yj-mk')?.toggleAttribute('hidden',i!==0);for(const x of strip.children)x.setAttribute('aria-pressed',String(x===b))};strip.append(b)})}
     const info=el('div','','sd-info');
     const tags=el('div','','sd-tags');tags.append(el('span',formLabel(f),'sd-tag pk'));for(const u of uses(f))tags.append(el('span',u,'sd-tag'));tags.append(el('span',f.time,'sd-tag'));
     const addr=el('p',f.address+(f.mine?'':' · 정확한 자리는 문의 후 알려 드려요'),'sd-addr');
     /* 상단 대표 가격(가장 짧은 단위) + 외 N개 요금 */
     const top=el('p','','sd-top-price');top.append(el('b',price(f)));if(moreRates(f))top.append(el('small',moreText(f),'yj-more'));
-    const parts=[top,tags,addr];
+    const parts=[top,tags,addr];if(spot(f))tags.prepend(el('span','건물 안 · '+spot(f),'sd-tag yj-spot-tag'));
     if(YJ){const st=el('p','','sd-status');st.innerHTML='<i aria-hidden="true"></i>';st.append(YJ.status(f));parts.push(st)}
     /* 조건 칸 */
     const facts=el('dl','','sd-facts');
@@ -87,6 +99,8 @@ window.Yogi = (() => {
     /* 사장님 한마디 + 응답 시간 */
     if(!f.mine){const hc=el('div','','sd-host');const av=el('span',(f.address.split(' ').pop()||'요기').slice(0,2),'sd-avatar');av.setAttribute('aria-hidden','true');
       const tx=el('div');tx.append(el('strong',f.host||'공간 주인'),el('p',f.note||'편하게 물어보세요.','sd-note'),el('span',(f.reply||'답이 오면 알려 드려요')+' (예시)','sd-reply'));hc.append(av,tx);parts.push(hc)}
+    const sib=Array.isArray(opts.siblings)?opts.siblings.filter(x=>x.id!==f.id):[];
+    if(sib.length){const sec=el('section','','yj-sibs');sec.append(el('h3','이 건물 다른 공간 '+sib.length+'곳'));for(const s of sib){const b=el('button','','yj-sib');b.type='button';const t=el('img');t.src=photosOf(s)[0]||'';t.alt='';const tx=el('span');tx.append(el('b',spot(s)||s.title),el('small',price(s)));b.append(t,tx);b.onclick=()=>opts.openSibling&&opts.openSibling(s.id);sec.append(b)}parts.push(sec)}
     if(f.mine)parts.push(el('p','이 기기에만 저장된 내 공간이에요.'+(located(f)?'':' 지도에 표시하려면 내 공간에서 주소를 검색해 골라 주세요.'),'sd-mine'));
     const actions=el('div','','sd-actions');
     const go=el('button',located(f)?'지도에서 보기':'주소로 검색','sd-go'), fav=el('button','','sd-fav');go.type=fav.type='button';
@@ -105,12 +119,12 @@ window.Yogi = (() => {
       ask.onclick=()=>{if(ask.getAttribute('aria-disabled')==='true')return;ask.setAttribute('aria-disabled','true');note.textContent='예시 공간이라 문의는 전달되지 않았어요.';ask.textContent='예시 공간 · 전송 안 됨';/* 12/20 평가: 안내가 화면 밖에 떠서 버튼 자체에 표시 */};
       bar.append(ask);info.append(note);
     }else bar.append(el('a','내 공간에서 고치기','sd-edit')),bar.lastChild.href='host.html';
-    body.replaceChildren(photo,info,bar);dialog.dataset.id=f.id;dialog.classList.add('space-detail','sd');dialog.showModal();dialog.scrollTop=0;
+    body.replaceChildren(...(strip?[photo,strip,info,bar]:[photo,info,bar]));dialog.dataset.id=f.id;dialog.classList.add('space-detail','sd');if(opts.inline){if(!dialog.open)dialog.show()}else if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
   }
   const favoritesKey='yogijogi-r15-favorites';
   // Other tabs write the same localStorage keys; always merge against the latest saved copy.
   function update(change){const next=change(listings());localStorage.setItem(key,JSON.stringify(next));return next}
   function onChange(cb){window.addEventListener('storage',e=>{if(e.key===null||e.key===key||e.key===favoritesKey)cb({listings:e.key!==favoritesKey,favorites:e.key!==key})})}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
+  return {spot,titleSpot,photosOf,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
 })();

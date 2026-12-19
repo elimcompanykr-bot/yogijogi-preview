@@ -3,7 +3,7 @@
    Official Naver JS v3 docs: Getting Started, Map, MapSystemProjection, Marker.
    Kakao Maps Web API: Map, MapProjection, Marker, events. */
 "use strict";
-window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => {}, formatPrice}) => {
+window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => {}, formatPrice, formatGroup}) => {
   const $ = id => document.getElementById(id);
   const host = $("liveMap"), mock = $("mapCanvas"), status = $("mapStatus");
   const tools = $("mapTools"), retry = $("mapRetry"), chooser = $("providerSelect");
@@ -704,7 +704,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       gs.reduce((n,g) => n+g.coords[0],0)/gs.length,
       gs.reduce((n,g) => n+g.coords[1],0)/gs.length
     ] : gs[0].coords;
-    const title = ids.length > 1 ? ids.length+"개 공간" : formatPrice(gs[0].rows[0].price);
+    /* 12/20 같은 건물(같은 좌표) 여러 공간: "2,000원~ · 3곳" 핀 하나. 근처 묶음(cluster)은 그대로 "N개 공간" */
+    const title = ids.length > 1 ? (!cluster && formatGroup ? formatGroup(gs[0].rows) : ids.length+"개 공간") : formatPrice(gs[0].rows[0].price);
     const key = gs.map(g=>g.key).sort().join("|");
     return {key, coords, ids, title, cluster, active:ids.includes(selected)};
   }

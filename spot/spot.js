@@ -606,7 +606,7 @@
 
   /* 목록 카드·지도 미리보기 꾸미기: 흑백 사진 + 핑크 윤곽 + 구역 번호 + 한 줄 상태 */
   function spaceById(id) {
-    const all = [...((window.Yogi && Yogi.listings && Yogi.listings()) || []), ...(window.YogiSpaces || [])];
+    const all = [...(window.YogiPreviewSpaces || []), ...((window.Yogi && Yogi.listings && Yogi.listings()) || []), ...(window.YogiSpaces || [])];
     return all.find(f => f.id === id);
   }
   function decoratePhoto(box, f, sw) {
@@ -743,7 +743,7 @@
         if (!okOutline(own)) return; /* 직접 그렸을 때만 표시 */
         box.classList.add("yj-photo-host");
         box.append(outlineMark(own, pv, { sw: 7 }));
-        const n = document.createElement("span"); n.className = "yj-auto-note"; n.textContent = "직접 그린 빈자리예요"; box.append(n);
+        const n = document.createElement("span"); n.className = "yj-auto-note"; n.textContent = (typeof photoPending !== "undefined" && photoPending) ? "땅 경계 · 공공 데이터" : "직접 그린 빈자리예요"; box.append(n);
       };
       new MutationObserver(put).observe(pv, { attributes: true, attributeFilter: ["src", "hidden", "data-outline"] }); put();
     }
