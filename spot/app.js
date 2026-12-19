@@ -6,7 +6,9 @@ const toFixture=f=>{const rs=Yogi.prices(f),r=rs[0];return {...f,original:f,regi
 const PREVIEW=new URLSearchParams(location.search).get("preview")==="1"&&window.parent!==window;
 function previewRows(){try{const d=parent.YogiPreviewDraft&&parent.YogiPreviewDraft();if(d){window.YogiPreviewSpaces=[d];return [d]}}catch{}return []}
 if(PREVIEW)document.body.classList.add("yj-preview");
-let fixtures=(PREVIEW?previewRows():[...Yogi.listings(),...window.YogiSpaces]).map(toFixture);
+/* 12/20s 서버 공간(data-store.js) — 받아 오면 refreshOwn에서 합침. 예시 공간은 계속 함께 보임 */
+const serverSpaces=()=>window.YogiData&&YogiData.enabled?YogiData.spaces():[];
+let fixtures=(PREVIEW?previewRows():[...Yogi.listings(),...serverSpaces(),...window.YogiSpaces]).map(toFixture);
 /* 카드·목록은 대표 가격만(외 N개는 작은 글씨로 따로), 지도 핀·읽기용은 "외 N개"까지 한 줄 */
 const formatPrice=p=>p&&p.label?p.label:window.YogiOffer.formatPrice(p);
 /* 1220w: 핀은 짧게 — "30만원/월~", "2,000원/시간~" (요금 여러 개면 ~) */
@@ -17,7 +19,7 @@ const priceEl=(tag,cls,p)=>{const e=create(tag,cls);e.append(create("span","yj-a
 const $=id=>document.getElementById(id);
 let type="전체 형태",purpose="전체",period="all",timeFilter="all",query="",selected=null,compose=false,timer=null,shown=fixtures;
 const cards=new Map(),pins=new Map();
-let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null;
+let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null, pendingSpace=null;
 const favoriteKey="yogijogi-r15-favorites";
 try{const stored=JSON.parse(localStorage.getItem(favoriteKey)||"[]");if(Array.isArray(stored))savedIds=new Set(stored.filter(id=>typeof id==="string"));}catch{}
 function favoriteButton(f,cls="favorite-toggle"){const b=create("button",cls);b.type="button";b.dataset.favorite=f.id;b.setAttribute("aria-label",f.title+" 관심 저장");b.addEventListener("click",()=>toggleFavorite(f.id));updateFavorite(b);return b}
@@ -125,7 +127,7 @@ window.addEventListener("popstate",()=>{const d=$("detail");if(d.open&&!(history
 function createCard(f,i){
  const c=create("article","space-card");c.dataset.id=f.id;c.dataset.selected="false";
  const photo=create("div","card-photo"),img=makeImage(f);img.loading=i?"lazy":"eager";photo.append(img);
- const info=create("div","card-info"),top=create("div","card-top"),price=priceEl("p","card-price",f.price),kind=create("span","card-badge",Yogi.formLabel(f));
+ const info=create("div","card-info"),top=create("div","card-top"),price=priceEl("p","card-price",f.price),kind=create("span","card-badge",(f.sample&&window.YogiData&&YogiData.enabled?"예시 · ":"")+Yogi.formLabel(f));
  photo.append(kind);top.append(price);
  const b=create("button","btn outline card-action");b.type="button";b.append(create("span","","공간 보기"));b.setAttribute("aria-label",f.title+" 공간 보기");b.addEventListener("click",()=>{if(document.body.dataset.view==="map"){select(f.id);if(Yogi.located(f))map.focus(f.id);else openDetail(f)}else openDetail(f)});
  const title=create("h2","card-title",f.title);if(Yogi.spot(f))title.append(" ",create("span","yj-spot",Yogi.spot(f)));
@@ -218,11 +220,16 @@ $("mapFilterToggle").onclick=()=>{const b=$("mapFilterToggle"),next=b.getAttribu
 $("closeDetail").onclick=()=>$("detail").close();
 // Another tab saved, edited or deleted own spaces, or changed favorites: rebuild only what changed.
 function refreshOwn(){
- const own=Yogi.listings().map(toFixture),next=[...own,...fixtures.filter(f=>!f.mine)],ids=new Set(next.map(f=>f.id));
+ if(PREVIEW)return;
+ const own=Yogi.listings().map(toFixture),others=[...serverSpaces(),...window.YogiSpaces].map(toFixture),next=[...own,...others],ids=new Set(next.map(f=>f.id));
  for(const [id,c] of cards)if(!ids.has(id)){c.remove();cards.delete(id);delete availability[id];delete demoLocations[id]}
  fixtures=next;
  for(const f of own){availability[f.id]=Yogi.times[f.time];demoLocations[f.id]=f.coords;const c=createCard(f,1),old=cards.get(f.id);if(old)old.replaceWith(c);cards.set(f.id,c)}
  $("cards").prepend(...own.map(f=>cards.get(f.id)));
+ /* 12/20s 서버 공간: 새로 온 것만 카드 만들고, 바뀐 건 다시 그림 */
+ for(const f of others){availability[f.id]=Yogi.times[f.time];demoLocations[f.id]=f.coords;const old=cards.get(f.id);if(old&&!f.server)continue;const c=createCard(f,1);if(old)old.replaceWith(c);else $("cards").append(c);cards.set(f.id,c)}
+ if(serverSpaces().length)$("cards").append(...next.map(f=>cards.get(f.id)).filter(Boolean));/* 순서: 내 공간 → 실제(서버) 공간 → 예시 */
+ if(pendingSpace){const g=fixtures.find(x=>x.id===pendingSpace);if(g){pendingSpace=null;setTimeout(()=>openDetail(g),0)}}
  if(areaIds)areaIds=new Set([...areaIds].filter(id=>ids.has(id)));
  $("mapPreview").dataset.id="";
 }
@@ -244,7 +251,7 @@ if(initialSpace&&Yogi.located(initialSpace)){map.focus(initialSpace.id)}else if(
 }else if(query.trim()&&!shown.length&&!areaIds){locationMode=true;render();map.searchLocation(query);}
 
 // R13: explore.html merged here — ?space=ID opens that detail, ?saved=1 shows favorites only.
-{const q=new URLSearchParams(location.search);if(q.get("saved")==="1"&&!onlyFavorites)$("favoritesOnly").click();const want=q.get("space"),f=want&&fixtures.find(x=>x.id===want);if(f)openDetail(f)}
+{const q=new URLSearchParams(location.search);if(q.get("saved")==="1"&&!onlyFavorites)$("favoritesOnly").click();const want=q.get("space"),f=want&&fixtures.find(x=>x.id===want);if(f)openDetail(f);else if(want&&/^sv-/.test(want))pendingSpace=want/* 서버 공간 공유 링크: 목록을 받아 오면 열림 */}
 if(PREVIEW){
  /* 등록 화면이 고칠 때마다 불러 실제 카드·상세를 다시 그림 */
  window.YogiPreviewUpdate=d=>{window.YogiPreviewSpaces=d?[d]:[];for(const c of cards.values())c.remove();cards.clear();fixtures=(d?[d]:[]).map(toFixture);for(const g of fixtures){availability[g.id]=Yogi.times[g.time];demoLocations[g.id]=g.coords;const c=createCard(g,0);cards.set(g.id,c);$("cards").append(c)}render();const dd=$("detail");if(dd.open&&fixtures[0])openDetail(fixtures[0])};

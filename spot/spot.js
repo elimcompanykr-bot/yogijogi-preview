@@ -608,7 +608,7 @@
 
   /* 목록 카드·지도 미리보기 꾸미기: 흑백 사진 + 핑크 윤곽 + 구역 번호 + 한 줄 상태 */
   function spaceById(id) {
-    const all = [...(window.YogiPreviewSpaces || []), ...((window.Yogi && Yogi.listings && Yogi.listings()) || []), ...(window.YogiSpaces || [])];
+    const all = [...(window.YogiPreviewSpaces || []), ...((window.Yogi && Yogi.listings && Yogi.listings()) || []), ...((window.YogiData && YogiData.enabled && YogiData.spaces()) || []), ...(window.YogiSpaces || [])];
     return all.find(f => f.id === id);
   }
   function decoratePhoto(box, f, sw) {

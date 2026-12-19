@@ -1,0 +1,368 @@
+/* 요기조기 공통 저장 계층 — data-store.js (12/20s)
+   - config.js의 window.YOGI_SUPABASE에 url·anonKey가 있으면 Supabase(서버) 모드, 비어 있으면 지금처럼 이 기기(localStorage·IndexedDB) 모드.
+   - 서버 모드여도 화면 코드는 그대로 동기 함수(Yogi.listings, YogiWants.list)를 쓰고, 서버 데이터는 여기서 받아 두었다가
+     'storage'(Yogi.onChange)·'yogi-data' 이벤트로 화면을 다시 그리게 함.
+   - 내 공간: 지금처럼 기기에 먼저 저장 → 로그인돼 있으면 서버로 올림(사진은 긴 변 1280px·품질 0.75로 줄여 space-photos 버킷에).
+   - 어떤 오류가 나도 화면은 기기 모드처럼 계속 동작(서버 오류는 console.warn만).
+   - <script src="data-store.js" data-lite> 처럼 data-lite가 붙으면(홈) 서버 '깨우기' 가벼운 읽기 1회와 운영자 정보 채우기만 함. */
+(() => {
+"use strict";
+if (window.YogiData) return;
+const ME = document.currentScript;
+const LITE = !!(ME && ME.hasAttribute("data-lite"));
+const CFG = window.YOGI_SUPABASE || {};
+const URL_OK = typeof CFG.url === "string" && /^https:\/\/[^\s/]+/.test(CFG.url.trim());
+const enabled = URL_OK && typeof CFG.anonKey === "string" && CFG.anonKey.trim().length > 20;
+const BASE = enabled ? CFG.url.trim().replace(/\/+$/, "") : "";
+const KEY = enabled ? CFG.anonKey.trim() : "";
+const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+const BUCKET = "space-photos";
+const SYNC_KEY = "yogijogi-sync-v1";            // { own-N: { uid, sid, sig, paths:{ref:path} } }
+const PHOTO_MAX = 1280, PHOTO_Q = 0.75;
+const warn = (...a) => { try { console.warn("[요기조기 서버]", ...a); } catch {} };
+const emit = (what) => { try { dispatchEvent(new CustomEvent("yogi-data", { detail: { what } })); } catch {} };
+
+/* ── 운영자 정보 채우기(config.js의 YOGI_OPERATOR, 비어 있으면 '추후 기재' 그대로) ── */
+function fillOperator() {
+  const op = window.YOGI_OPERATOR || {};
+  for (const el of document.querySelectorAll("[data-op]")) {
+    const v = op[el.dataset.op];
+    if (typeof v === "string" && v.trim()) el.textContent = v.trim();
+  }
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillOperator); else fillOperator();
+
+/* ── 서버 깨우기: 방문 때마다 아주 가벼운 읽기 1회(무료 플랜 '일주일 무활동 멈춤' 방지) ── */
+let pinged = false;
+function ping() {
+  if (!enabled || pinged) return; pinged = true;
+  fetch(BASE + "/rest/v1/spaces?select=id&limit=1", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } }).catch(() => {});
+}
+
+if (LITE) ping();
+
+/* ── supabase-js 불러오기(서버 모드일 때만) ── */
+let sdkP = null;
+function loadSdk() {
+  if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+  if (sdkP) return sdkP;
+  sdkP = new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = SDK; s.async = true; s.crossOrigin = "anonymous";
+    s.onload = () => window.supabase && window.supabase.createClient ? res(window.supabase) : rej(Error("sdk"));
+    s.onerror = () => rej(Error("sdk load")); document.head.append(s);
+  });
+  return sdkP;
+}
+
+let client = null, user = null, nickname = "";
+let spaceRows = [], wantRows = [], inboxRows = [];
+const cleanText = (v, n) => typeof v === "string" ? v.replace(/[<>]/g, "").trim().slice(0, n) : "";
+
+/* ── 공간: 서버 행 → 화면용(예시 공간과 같은 모양) ── */
+const PLACEHOLDER = "assets/spot-mark.svg";
+function photoUrl(p) {
+  if (typeof p !== "string" || !p) return "";
+  if (/^https?:\/\//.test(p)) return p;
+  return BASE + "/storage/v1/object/public/" + BUCKET + "/" + p.split("/").map(encodeURIComponent).join("/");
+}
+function fromServerSpace(r, names) {
+  const Y = window.Yogi || {};
+  const photos = (Array.isArray(r.space_photos) ? r.space_photos : []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).map(x => photoUrl(x.path)).filter(Boolean).slice(0, 5);
+  const form = Y.normForm ? (Y.normForm(r.form) || "기타") : r.form;
+  const uses = Array.isArray(r.uses) ? r.uses.map(u => cleanText(u, 20)).filter(Boolean).slice(0, 6) : [];
+  const located = Number.isFinite(r.lat) && Number.isFinite(r.lng);
+  return {
+    id: "sv-" + r.id, sid: r.id, server: true, ownerId: r.owner,
+    title: cleanText(r.title, 60) || "빈자리", form, formCustom: cleanText(r.form_custom, 20) || null, uses, purpose: uses[0] || "",
+    type: (Y.FORM_TYPE && Y.FORM_TYPE[form]) || "기타 공간",
+    address: cleanText(r.address, 100), spot: cleanText(r.spot, 20) || null,
+    coords: located ? [r.lat, r.lng] : null, area: Number(r.area) > 0 ? Number(r.area) : null,
+    mode: ["fixed", "free", "negotiable"].includes(r.price_mode) ? r.price_mode : "negotiable",
+    prices: Array.isArray(r.prices) ? r.prices.filter(p => p && Y.UNITS && Y.UNITS.includes(p.unit) && Number.isInteger(p.price) && p.price > 0) : [],
+    time: ["평일", "주말", "상시", "협의"].includes(r.time_kind) ? r.time_kind : "협의",
+    start: r.start_time || "", end: r.end_time || "",
+    outline: Y.okOutline ? (Y.okOutline(r.outline) ? r.outline : null) : (Array.isArray(r.outline) ? r.outline : null),
+    photo: photos[0] || PLACEHOLDER, photos: photos.length ? photos : null,
+    host: (names && names[r.owner]) || "공간 주인", note: cleanText(r.description, 300) || "편하게 물어보세요.", reply: "",
+    created: r.created_at
+  };
+}
+const SPACE_COLS = "id,owner,title,form_group,form,form_custom,uses,address,spot,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,land,group_key,local_id,status,created_at,space_photos(path,sort)";
+async function nicknames(ids) {
+  const out = {}; ids = [...new Set(ids.filter(Boolean))];
+  if (!ids.length) return out;
+  try {
+    const { data } = await client.from("public_profiles").select("id,nickname").in("id", ids.slice(0, 200));
+    for (const p of data || []) out[p.id] = cleanText(p.nickname, 20);
+  } catch {}
+  return out;
+}
+async function refreshSpaces() {
+  if (!client || !window.Yogi) return;     // 구해요 화면처럼 공간 목록을 안 쓰는 화면은 안 읽음
+  const { data, error } = await client.from("spaces").select(SPACE_COLS).eq("status", "open").order("created_at", { ascending: false }).limit(300);
+  if (error) { warn("공간 목록", error.message); return; }
+  const others = (data || []).filter(r => !user || r.owner !== user.id);
+  const names = await nicknames(others.map(r => r.owner));
+  spaceRows = others.map(r => fromServerSpace(r, names));
+  pokeListings(); emit("spaces");
+}
+/* 다른 화면(app.js·host.js)은 Yogi.onChange(storage 이벤트)로 다시 그림 */
+function pokeListings() { try { if (window.Yogi) dispatchEvent(new StorageEvent("storage", { key: window.Yogi.key })); } catch {} }
+
+/* ── 내 공간 → 서버로 올리기(기기 저장 후 자동) ── */
+function readSync() { try { const m = JSON.parse(localStorage.getItem(SYNC_KEY)); return m && typeof m === "object" ? m : {}; } catch { return {}; } }
+function writeSync(m) { try { localStorage.setItem(SYNC_KEY, JSON.stringify(m)); } catch {} }
+const refsOf = f => Array.isArray(f.photoKeys) && f.photoKeys.length ? f.photoKeys.slice(0, 5) : (window.Yogi ? Yogi.photosOf(f).slice(0, 5) : []);
+const refSig = r => typeof r === "string" && r.startsWith("data:") ? "d" + r.length + ":" + r.slice(-48) : String(r);
+function sigOf(f) {
+  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.outline, f.land, f.groupId, refsOf(f).map(refSig)]);
+}
+function toRow(f) {
+  const Y = window.Yogi, form = Y.form(f);
+  return {
+    title: cleanText(f.title, 60) || "빈자리", form_group: Y.groupOf(form), form, form_custom: cleanText(f.formCustom, 20) || null,
+    uses: Y.uses(f).map(u => cleanText(u, 20)).filter(Boolean).slice(0, 6),
+    address: cleanText(f.address, 100) || "주소 미정", spot: cleanText(f.spot, 20) || null,
+    lat: Y.located(f) ? f.coords[0] : null, lng: Y.located(f) ? f.coords[1] : null,
+    area: Number(f.area) > 0 ? Number(f.area) : null,
+    price_mode: f.mode, prices: f.mode === "fixed" ? Y.prices(f) : [],
+    time_kind: f.time, start_time: /^\d\d:\d\d$/.test(f.start || "") ? f.start : null, end_time: /^\d\d:\d\d$/.test(f.end || "") ? f.end : null,
+    outline: f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: "open"
+  };
+}
+/* 사진 줄이기: 긴 변 1280px, JPEG 품질 0.75 (기존 등록 화면과 같은 기준) */
+async function shrink(src) {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode();
+  const s = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(Error("toBlob")), "image/jpeg", PHOTO_Q));
+}
+async function srcOfRef(ref) {
+  const P = window.YogiPhotos;
+  if (P && P.isKey(ref)) { await P.load([ref]); const h = P.hydrate({ photoKeys: [ref] }); return h.photo || null; }
+  return typeof ref === "string" ? ref : null;
+}
+async function uploadPhoto(src, sid, i) {
+  const blob = await shrink(src);
+  const path = user.id + "/" + sid + "/" + Date.now().toString(36) + "-" + i + ".jpg";
+  const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
+  if (error) throw error;
+  return path;
+}
+async function pushSpace(f, prev) {
+  const row = toRow(f);
+  let sid = prev && prev.sid;
+  if (sid) {
+    const { data, error } = await client.from("spaces").update(row).eq("id", sid).select("id");
+    if (error) throw error;
+    if (!data || !data.length) sid = null;     // 서버에서 지워졌으면 새로 만듦
+  }
+  if (!sid) {
+    const { data, error } = await client.from("spaces").insert({ ...row, owner: user.id }).select("id").single();
+    if (error) throw error;
+    sid = data.id;
+  }
+  /* 사진: 이미 올린 건 다시 안 올림 */
+  const oldPaths = (prev && prev.sid === sid && prev.paths) || {}, paths = {}, list = [];
+  const refs = refsOf(f);
+  for (let i = 0; i < refs.length; i++) {
+    const ref = refs[i];
+    if (oldPaths[refSig(ref)]) { paths[refSig(ref)] = oldPaths[refSig(ref)]; list.push(oldPaths[refSig(ref)]); continue; }
+    if (typeof ref === "string" && /^https?:\/\//.test(ref)) { paths[refSig(ref)] = ref; list.push(ref); continue; }   // 이미 서버 사진
+    try {
+      const src = await srcOfRef(ref); if (!src) continue;
+      const p = await uploadPhoto(src, sid, i); paths[refSig(ref)] = p; list.push(p);
+    } catch (e) { warn("사진 올리기", e && e.message || e); }
+  }
+  await client.from("space_photos").delete().eq("space_id", sid);
+  if (list.length) {
+    const { error } = await client.from("space_photos").insert(list.map((p, i) => ({ space_id: sid, owner: user.id, path: p, sort: i })));
+    if (error) warn("사진 목록", error.message);
+  }
+  const gone = Object.values(oldPaths).filter(p => !list.includes(p) && !/^https?:/.test(p));
+  if (gone.length) client.storage.from(BUCKET).remove(gone).catch(() => {});
+  return { sid, paths };
+}
+let syncing = false, again = false, syncT = null;
+function scheduleSync(ms = 1500) { if (!enabled) return; clearTimeout(syncT); syncT = setTimeout(syncAll, ms); }
+async function syncAll() {
+  if (!client || !user || !window.Yogi) return;
+  if (syncing) { again = true; return; }
+  syncing = true;
+  try {
+    if (window.YogiPhotos) await window.YogiPhotos.ready;
+    /* 기기 목록을 못 읽으면(깨진 저장값) 아무것도 지우지 않음 */
+    let rawOk = true; try { const r = localStorage.getItem(Yogi.key); if (r !== null && !Array.isArray(JSON.parse(r))) rawOk = false; } catch { rawOk = false; }
+    if (!rawOk) return;
+    const rows = (Yogi.listingsRaw || Yogi.listings)(), map = readSync(), seen = new Set();
+    for (const f of rows) {
+      seen.add(f.id);
+      const sig = sigOf(f), m = map[f.id];
+      if (m && m.uid === user.id && m.sig === sig) continue;
+      if (m && m.uid !== user.id) continue;      // 다른 계정이 올린 기기 공간은 건드리지 않음
+      try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths }; writeSync(map); }
+      catch (e) { warn("공간 올리기", e && e.message || e); }
+    }
+    for (const id of Object.keys(map)) {
+      if (seen.has(id) || map[id].uid !== user.id) continue;
+      try {
+        const paths = Object.values(map[id].paths || {}).filter(p => !/^https?:/.test(p));
+        const { error } = await client.from("spaces").delete().eq("id", map[id].sid);
+        if (error) throw error;
+        if (paths.length) client.storage.from(BUCKET).remove(paths).catch(() => {});
+        delete map[id]; writeSync(map);
+      } catch (e) { warn("공간 지우기", e && e.message || e); }
+    }
+  } finally {
+    syncing = false;
+    if (again) { again = false; scheduleSync(300); }
+  }
+}
+/* 다른 기기에서 올린 내 공간을 이 기기 목록으로 가져오기 */
+async function pullMine() {
+  if (!client || !user || !window.Yogi) return;
+  const { data, error } = await client.from("spaces").select(SPACE_COLS).eq("owner", user.id).order("created_at", { ascending: true }).limit(100);
+  if (error || !data) return;
+  const map = readSync(), known = new Set(Object.values(map).filter(m => m.uid === user.id).map(m => m.sid));
+  const add = data.filter(r => !known.has(r.id));
+  if (!add.length) return;
+  const made = [];
+  Yogi.update(cur => {
+    let n = Math.max(0, ...cur.map(x => Number(String(x.id).slice(4)) || 0));
+    const rows = add.map(r => {
+      const v = fromServerSpace(r, {}), id = "own-" + (++n), urls = v.photos || [];
+      made.push({ id, sid: r.id, paths: Object.fromEntries(urls.map(u => [u, u])) });
+      return { id, title: v.title, address: v.address || "주소 미정", form: v.form, formCustom: v.formCustom, uses: v.uses, purpose: "", type: v.type, spot: v.spot,
+        coords: v.coords, area: v.area, mode: v.mode, prices: v.prices, time: v.time, start: v.start, end: v.end, outline: v.outline,
+        land: r.land && r.land.confirmed ? r.land : null, photo: urls[0] || PLACEHOLDER, photoKeys: urls.length ? urls : undefined };
+    });
+    return [...cur, ...rows];
+  });
+  const raw = (Yogi.listingsRaw || Yogi.listings)(), m2 = readSync();
+  for (const x of made) { const f = raw.find(r => r.id === x.id); if (f) m2[x.id] = { uid: user.id, sid: x.sid, sig: sigOf(f), paths: x.paths }; }
+  writeSync(m2);
+}
+
+/* ── 구해요 ── */
+function fromServerWant(r) {
+  return { id: "sw-" + r.id, sid: r.id, server: true, gu: r.gu, dong: r.dong, form: r.form, use: r.use_type, period: r.period,
+    budget: Number.isInteger(r.budget) && r.budget > 0 ? r.budget : null, text: cleanText(r.body, 60), created: r.created_at, sample: false, mine: !!user && r.author === user.id };
+}
+async function refreshWants() {
+  if (!client) return;
+  const { data, error } = await client.from("wants").select("id,author,gu,dong,form,use_type,period,budget,body,created_at").eq("status", "open").order("created_at", { ascending: false }).limit(200);
+  if (error) { warn("구해요 목록", error.message); return; }
+  wantRows = (data || []).map(fromServerWant); emit("wants");
+}
+
+/* ── 받은 문의 ── */
+async function refreshInbox() {
+  if (!client || !user) { inboxRows = []; emit("inbox"); return; }
+  const { data, error } = await client.from("inquiries").select("id,space_id,from_user,to_user,body,period,contact_method,contact,is_read,created_at,spaces(title)")
+    .eq("to_user", user.id).order("created_at", { ascending: false }).limit(100);
+  if (error) { warn("받은 문의", error.message); return; }
+  const names = await nicknames((data || []).map(r => r.from_user));
+  inboxRows = (data || []).map(r => ({ id: r.id, spaceId: r.space_id, spaceTitle: cleanText(r.spaces && r.spaces.title, 60) || "내 공간", from: names[r.from_user] || "요기조기 회원",
+    body: cleanText(r.body, 500), period: cleanText(r.period, 40), method: r.contact_method, contact: cleanText(r.contact, 60), read: !!r.is_read, created: r.created_at }));
+  emit("inbox");
+}
+
+/* ── 로그인 ── */
+async function loadNick() {
+  nickname = "";
+  if (!user) return;
+  try { const { data } = await client.from("profiles").select("nickname").eq("id", user.id).maybeSingle(); nickname = cleanText(data && data.nickname, 20); } catch {}
+  if (!nickname) { const m = user.user_metadata || {}; nickname = cleanText(m.nickname || m.name || m.full_name || "", 20) || "요기조기 회원"; }
+}
+async function afterLogin() {
+  await loadNick(); emit("auth");
+  await Promise.allSettled([pullMine(), refreshInbox(), refreshSpaces(), refreshWants()]);
+  scheduleSync(200);
+}
+const ready = !enabled || LITE ? Promise.resolve(false) : (async () => {
+  const sb = await loadSdk();
+  client = sb.createClient(BASE, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" } });
+  try { const { data } = await client.auth.getSession(); user = data && data.session ? data.session.user : null; } catch { user = null; }
+  client.auth.onAuthStateChange((ev, s) => {
+    const nu = s && s.user || null;
+    if ((nu && nu.id) === (user && user.id)) return;
+    user = nu;
+    if (user) afterLogin(); else { nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); refreshSpaces(); refreshWants(); }
+  });
+  pinged = true;   // 아래 목록 읽기가 '깨우기' 역할
+  await Promise.allSettled([refreshSpaces(), refreshWants()]);
+  if (user) afterLogin(); else emit("auth");
+  return true;
+})().catch(e => { warn("연결 실패 — 이 기기 모드로 계속", e && e.message || e); client = null; return false; });
+
+/* 기기 저장(Yogi.update)이 일어나면 서버로도 올림 */
+function hookYogi() {
+  const Y = window.Yogi; if (!Y || Y.__yjHooked || !enabled || LITE) return;
+  Y.__yjHooked = true;
+  const orig = Y.update;
+  Y.update = change => { const r = orig(change); scheduleSync(); return r; };
+}
+hookYogi();
+
+const need = () => { if (!client) throw Object.assign(Error("서버에 연결되지 않았어요."), { code: "offline" }); if (!user) throw Object.assign(Error("로그인이 필요해요."), { code: "login" }); };
+window.YogiData = {
+  enabled: enabled && !LITE,
+  configured: enabled,
+  ready,
+  get online() { return !!client; },
+  get user() { return user ? { id: user.id, nickname: nickname || "요기조기 회원" } : null; },
+  spaces: () => spaceRows.slice(),
+  wants: () => wantRows.slice(),
+  inbox: () => inboxRows.slice(),
+  unread: () => inboxRows.filter(x => !x.read).length,
+  refresh: () => Promise.allSettled([refreshSpaces(), refreshWants(), refreshInbox()]),
+  sync: () => syncAll(),
+  photoUrl, shrink,
+  async signIn(provider) {
+    await ready; if (!client) throw Error("서버에 연결되지 않았어요.");
+    const redirectTo = location.href.split("#")[0];
+    const opt = { redirectTo };
+    const { error } = await client.auth.signInWithOAuth({ provider, options: opt });
+    if (error) throw error;
+  },
+  async signOut() { await ready; if (client) await client.auth.signOut(); },
+  async sendInquiry(space, { body, period, method, contact }) {
+    await ready; need();
+    const sid = space && (space.sid || String(space.id || "").replace(/^sv-/, ""));
+    if (!sid) throw Error("문의할 수 없는 공간이에요.");
+    const { error } = await client.from("inquiries").insert({ space_id: sid, from_user: user.id, body: cleanText(body, 500), period: cleanText(period, 40) || null,
+      contact_method: method, contact: cleanText(contact, 60) || null });
+    if (error) throw error;
+    return true;
+  },
+  async markRead(id) {
+    await ready; need();
+    const { error } = await client.from("inquiries").update({ is_read: true }).eq("id", id);
+    if (error) throw error;
+    inboxRows = inboxRows.map(x => x.id === id ? { ...x, read: true } : x); emit("inbox");
+  },
+  refreshInbox,
+  async addWant(w) {
+    await ready; need();
+    const { data, error } = await client.from("wants").insert({ author: user.id, gu: w.gu, dong: w.dong, form: w.form, use_type: w.use, period: w.period,
+      budget: w.budget || null, body: cleanText(w.text, 60) }).select("id,author,gu,dong,form,use_type,period,budget,body,created_at").single();
+    if (error) throw error;
+    const v = fromServerWant(data); wantRows = [v, ...wantRows]; emit("wants"); return v;
+  },
+  async removeWant(id) {
+    await ready; need();
+    const sid = String(id).replace(/^sw-/, "");
+    const { error } = await client.from("wants").delete().eq("id", sid);
+    if (error) throw error;
+    wantRows = wantRows.filter(w => w.id !== id); emit("wants");
+  },
+  async report(type, id, reason, detail) {
+    await ready; need();
+    const tid = String(id).replace(/^(sv|sw)-/, "");
+    const { error } = await client.from("reports").insert({ reporter: user.id, target_type: type, target_id: tid.slice(0, 60), reason, detail: cleanText(detail, 300) || null });
+    if (error) throw error;
+    return true;
+  }
+};
+})();

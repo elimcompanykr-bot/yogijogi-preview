@@ -233,6 +233,7 @@
     const far = () => { try { $("liveMap").classList.toggle("m-wz-far", map.getZoom() < 13); } catch {} };
     far(); if (!map.__yjWz) { map.__yjWz = 1; maps.Event.addListener(map, "zoom_changed", far); }
   }
+  window.addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "wants") drawWants(); }); /* 12/20s 서버 구해요 글 받아 오면 다시 그림 */
   wantsBtn.onclick = () => { wantsOn = !wantsOn; try { localStorage.setItem(WKEY, wantsOn ? "1" : "0"); } catch {} drawWants(); };
   let lastRef = null;
   setInterval(() => { const r = window.YJMapRef; if (r && r.map !== lastRef && isM()) { lastRef = r.map; setTimeout(drawWants, 400); } }, 700);

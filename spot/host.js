@@ -247,6 +247,8 @@ $('regForm').addEventListener('submit',async e=>{e.preventDefault();$('regError'
  const f=await saveListing();if(!f)return;const wasEdit=!!editId;if(!wasEdit)clearDraft();editId=null;lastSavedId=f.id;showTab('manage');showSaved(f,wasEdit);toast(wasEdit?'수정 내용을 저장했어요.':'내 공간에 올렸어요.');$('manageTab').focus({preventScroll:true});const mt=$('managePanel').getBoundingClientRect().top+scrollY-72;scrollTo({top:Math.max(0,mt),behavior:REDUCE?'auto':'smooth'})});
 async function saveListing(){
  for(let n=1;n<STEPS;n++)if(!checkStep(n)){step=n;renderStep();checkStep(n);return null}
+ /* 12/20s 서버 모드면 마지막 '등록' 때만 로그인 요구(작성 중인 내용은 이 탭에 남아 있어 로그인 후 다시 누르면 돼요) */
+ if(window.YogiUI&&!editId){markDraft();try{saveDraft()}catch{}if(!(await YogiUI.requireLogin('register')))return null}
  let f=currentDraft(),gone=false;
  /* 12/20 사진 원본은 IndexedDB로, 목록에는 키+작은 썸네일만 (못 쓰면 예전처럼 목록에 직접) */
  if(window.YogiPhotos&&photos.some(x=>/^(data|blob):/.test(x))){try{if(!(await YogiPhotos.ready))throw 0;const keys=[];for(const x of photos)keys.push(await YogiPhotos.put(x));const th=await YogiPhotos.thumb(photos[0]);f={...f,photoKeys:keys,photos:null,photo:th}}catch{}}
