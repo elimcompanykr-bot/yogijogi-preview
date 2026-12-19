@@ -1,14 +1,7 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"
-        "http://www.w3.org/TR/html4/strict.dtd">
-<html>
-    <head>
-        <meta http-equiv="Content-Type" content="text/html;charset=utf-8">
-        <title>Error response</title>
-    </head>
-    <body>
-        <h1>Error response</h1>
-        <p>Error code: 404</p>
-        <p>Message: File not found.</p>
-        <p>Error code explanation: HTTPStatus.NOT_FOUND - Nothing matches the given URI.</p>
-    </body>
-</html>
+/* Shared example spaces; not real listings. */
+window.YogiSpaces=[
+{id:'a',area:18,coords:[35.539,129.311],title:'퇴근 후 비는 상가 주차장',address:'울산 남구 신정동',type:'상가',purpose:'주차',time:'평일',price:2000,unit:'시간',mode:'fixed',start:'18:00',end:'08:00',photo:'assets/parking.webp',x:22,y:35,hero:'비는 시간을, 주차 공간으로.',perks:['차가 바로 들어가요','CCTV 있어요','밤에도 밝아요'],host:'신정동 상가 1층 사장님',note:'가게 문 닫는 18시부터 아침 8시까지 비어요. 편하게 물어보세요.',reply:'보통 1시간 안에 답해요'},
+{id:'b',area:120,coords:[35.563,129.161],title:'넓게 열린 야외 촬영 공간',address:'울산 울주군 범서읍',type:'나대지',purpose:'촬영',time:'주말',mode:'negotiable',photo:'assets/land.webp',x:36,y:22,hero:'비어 있는 땅, 새로운 장면.',perks:['차가 바로 들어가요','넓어요 120㎡'],host:'범서읍 땅 주인',note:'주말 낮 촬영이면 대부분 괜찮아요. 날짜만 먼저 알려 주세요.',reply:'보통 반나절 안에 답해요'},
+{id:'c',area:8,coords:[35.151,129.113],title:'소규모 무인판매 공간',address:'부산 수영구 광안동',type:'상가',purpose:'무인판매',time:'협의',price:150000,unit:'월',mode:'fixed',photo:'assets/vending.webp',x:62,y:72,hero:'작은 공간, 새로운 시작.',perks:['CCTV 있어요','전기 쓸 수 있어요'],host:'광안동 상가 주인',note:'무인판매기 한두 대 들어갈 자리예요. 월 단위로 생각하고 있어요.',reply:'보통 하루 안에 답해요'},
+{id:'d',area:35,coords:[35.338,129.035],title:'물품을 보관할 수 있는 빈 공간',address:'경남 양산시 물금읍',type:'공장·창고',purpose:'물품 보관',time:'상시',price:18000,unit:'일',mode:'fixed',photo:'assets/storage.webp',x:74,y:44,hero:'남는 공간, 필요한 보관.',perks:['차가 바로 들어가요','CCTV 있어요','비 안 맞아요'],host:'물금읍 창고 사장님',note:'셔터 안쪽이라 물건 두기 좋아요. 짐 옮길 때 도와드릴 수 있어요.',reply:'보통 2시간 안에 답해요'}
+];

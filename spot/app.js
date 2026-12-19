@@ -1,14 +1,165 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"
-        "http://www.w3.org/TR/html4/strict.dtd">
-<html>
-    <head>
-        <meta http-equiv="Content-Type" content="text/html;charset=utf-8">
-        <title>Error response</title>
-    </head>
-    <body>
-        <h1>Error response</h1>
-        <p>Error code: 404</p>
-        <p>Message: File not found.</p>
-        <p>Error code explanation: HTTPStatus.NOT_FOUND - Nothing matches the given URI.</p>
-    </body>
-</html>
+(() => {
+"use strict";
+const toFixture=f=>({...f,original:f,region:f.address,xy:[f.x,f.y],price:{mode:f.mode==="fixed"?"paid":f.mode,amount:f.mode==="fixed"?f.price:f.mode==="free"?0:null,unit:({"시간":"hour","일":"day","월":"month"})[f.unit]||"day"}});
+let fixtures=[...Yogi.listings(),...window.YogiSpaces].map(toFixture);
+const formatPrice=window.YogiOffer.formatPrice;
+const $=id=>document.getElementById(id);
+let type="전체 유형",purpose="전체",timeFilter="all",query="",selected=null,compose=false,timer=null,shown=fixtures;
+const cards=new Map(),pins=new Map();
+let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null;
+const favoriteKey="yogijogi-r15-favorites";
+try{const stored=JSON.parse(localStorage.getItem(favoriteKey)||"[]");if(Array.isArray(stored))savedIds=new Set(stored.filter(id=>typeof id==="string"));}catch{}
+function favoriteButton(f,cls="favorite-toggle"){const b=create("button",cls);b.type="button";b.dataset.favorite=f.id;b.setAttribute("aria-label",f.title+" 관심 저장");b.addEventListener("click",()=>toggleFavorite(f.id));updateFavorite(b);return b}
+function updateFavorite(b){const f=fixtures.find(f=>f.id===b.dataset.favorite);if(!f)return;const yes=savedIds.has(f.id);b.setAttribute("aria-pressed",String(yes));b.setAttribute("aria-label",f.title+(yes?" 관심 해제":" 관심 저장"));b.textContent=b.classList.contains("detail-favorite")?(yes?"♥ 관심 해제":"♡ 관심 저장"):(yes?"♥":"♡");}
+function toggleFavorite(id,{undo=false}={}){if(!fixtures.some(f=>f.id===id))return;const yes=!savedIds.has(id);if(yes)savedIds.add(id);else savedIds.delete(id);let stored=true;try{localStorage.setItem(favoriteKey,JSON.stringify([...savedIds]));}catch{stored=false;}for(const b of document.querySelectorAll("[data-favorite]"))updateFavorite(b);$("favoriteStatus").textContent=(yes?"관심 공간에 담았어요.":"관심 공간에서 뺐어요.")+(stored?"":" 브라우저에 저장하지 못해 이 화면에서만 유지돼요.");clearTimeout(toastTimer);undoId=!yes&&!undo?id:null;$("favoriteToastText").textContent=$("favoriteStatus").textContent;$("favoriteUndo").hidden=!undoId;$("favoriteToast").hidden=false;toastTimer=setTimeout(()=>{$("favoriteToast").hidden=true;undoId=null;},4200);if(onlyFavorites){areaIds=null;render();}}
+function setFavorites(on){onlyFavorites=on;areaIds=null;groupIds=[];$("favoritesOnly").setAttribute("aria-pressed",String(on));render();}
+
+const availability=Object.fromEntries(fixtures.map(f=>[f.id,Yogi.times[f.time]]));
+const demoLocations=Object.fromEntries(fixtures.map(f=>[f.id,f.coords]));
+let groupIds=[], viewportIds=null, areaIds=null,locationMode=false,locationCenter=null;
+const near=(a,b)=>!!a&&!!b&&Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180))<=2;
+try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=previous.type;purpose=previous.purpose;timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
+function keepNav(){try{history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiNav:{type,purpose,timeFilter,onlyFavorites,query:$("query").value,selected,areaIds:areaIds&&!(locationMode&&!locationCenter)?[...areaIds]:null,locationCenter}},"")}catch{}}
+addEventListener("pagehide",keepNav);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")keepNav()});
+document.addEventListener("change",e=>{if(e.target.id==="providerSelect")try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,timeFilter,onlyFavorites,query:$("query").value}));}catch{}},true);
+document.addEventListener("yogi-r7-mode-switch",()=>{try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,timeFilter,onlyFavorites,query: $("query").value,selected,areaIds:areaIds?[...areaIds]:null}));}catch{}});
+const map=window.YogiMap({onSelect:select,onGroup:openGroup,formatPrice,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null;}});
+const create=(tag,cls,value)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(value!==undefined)x.textContent=value;return x};
+function makeImage(f,cls=""){if(!f.photo)return create("div","photo-placeholder "+cls,"사진 없음");const img=create("img",cls);img.src=f.photo;img.alt=f.title;img.loading="lazy";img.decoding="async";img.width=760;img.height=570;img.addEventListener("error",()=>{img.hidden=true;img.parentElement?.classList.add("photo-missing")},{once:true});return img}
+const scoped=()=>shown.filter(f=>!areaIds||areaIds.has(f.id));
+function sheet(expanded){document.body.dataset.sheet=expanded?"expanded":"collapsed";$("sheetToggle").setAttribute("aria-expanded",String(expanded));$("sheetToggle").textContent=expanded?"목록 접기":"목록 펼치기";}
+function applyScope(){
+ const active=new Set(scoped().map(f=>f.id));
+ for(const c of cards.values())c.hidden=!active.has(c.dataset.id);
+ document.querySelector(".empty")?.remove();
+ if(!active.size){const e=create("div","empty");e.append(create("strong","",onlyFavorites&&!savedIds.size?"관심 공간이 아직 없어요.":locationMode?(locationCenter?"주변에 등록된 공간이 없어요.":"검색한 주소·장소를 다시 확인해 주세요."):"조건에 맞는 공간이 없어요."),create("p","",onlyFavorites&&!savedIds.size?"마음에 드는 공간의 ♡를 누르면 여기에 모여요.":areaIds?"지도를 옮기거나 전체 지역으로 넓혀 보세요.":"지역이나 조건을 바꿔 보세요."));const b=create("button","btn outline",areaIds?"전체 지역 보기":"조건 초기화");b.onclick=areaIds?clearArea:reset;e.append(b);const explore=create("button","btn primary",onlyFavorites?"전체 공간 보기":"내 공간 등록하기");explore.type="button";explore.onclick=()=>onlyFavorites?setFavorites(false):$("register").click();e.append(explore);$("cards").append(e)}
+ $("count").textContent=(locationMode?"주변 ":areaIds?"이 지역 ":"")+active.size+"개 공간";
+ $("areaClear").hidden=!areaIds;
+}
+function clearArea(){if(locationMode){locationMode=false;locationCenter=null;query="";$("query").value="";$("queryClear").hidden=true;map.searchLocation("");areaIds=null;render();map.fit();return}areaIds=null;applyScope();select(selected,{keepGroup:true});}
+function updateMapList(){
+ let entries=groupIds.length?shown.filter(f=>groupIds.includes(f.id)):scoped();
+ const active=groupIds.length>0;
+ document.body.dataset.group=String(active);
+ $("mapListLabel").textContent=(active?"같은 위치 ":"검색 결과 ")+entries.length+"개";
+ const list=$("mapOffers");const focused=document.activeElement?.dataset.offer;
+ const old=new Map([...list.children].map(b=>[b.dataset.offer,b]));
+ const desired=new Set(entries.map(f=>f.id));for(const [id,b] of old)if(!desired.has(id))b.remove();
+ for(const f of entries){let b=old.get(f.id);if(!b){b=create("button","");b.type="button";b.dataset.offer=f.id;const t=create("span","",f.title+(Yogi.located(f)?"":" · 지도 위치 없음")),pr=create("span","",formatPrice(f.price));b.append(t,pr);list.append(b)}
+ b.setAttribute("aria-pressed",String(selected===f.id));b.onclick=()=>{select(f.id,{keepGroup:active});if(Yogi.located(f))map.focus(f.id);else openDetail(f)};}
+ $("mapList").hidden=!entries.length;
+ if(active||document.body.dataset.sheet==="expanded"&&!selected)$("mapList").open=true;
+ if(focused&&desired.has(focused)&&document.activeElement===document.body)old.get(focused)?.focus({preventScroll:true});
+ $("mapEmpty").hidden=entries.length!==0;
+}
+function select(id,{keepGroup=false}={}){
+ if(id&&areaIds&&!areaIds.has(id)){areaIds=null;applyScope()}
+ selected=shown.some(f=>f.id===id)?id:null;if(!keepGroup)groupIds=[];
+ map.select(selected);for(const [k,c] of cards)c.dataset.selected=String(k===selected);
+ for(const p of pins.values())p.setAttribute("aria-pressed",String(p.dataset.ids.split(",").includes(selected)));
+ const f=shown.find(x=>x.id===selected);
+ $("mapPreview").hidden=!f;$("resetSelection").hidden=!f&&!groupIds.length;
+ $("mapInfo").textContent=f?"선택한 공간":groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
+ if(f){sheet(true);if($("mapPreview").dataset.id!==f.id){const photo=create("div","preview-photo");const previewImage=makeImage(f);previewImage.loading="eager";photo.append(previewImage);const body=create("div","preview-body");body.append(create("p","type",(f.mine?"내 공간 · ":"")+f.type+" · "+f.purpose),create("h3","",f.title),create("p","card-price",formatPrice(f.price)),create("p","meta",Yogi.address(f)),create("p","meta",Yogi.schedule(f)));const actions=create("div","preview-actions");const b=create("button","btn primary",Yogi.located(f)?"공간 자세히 보기":"상세 보기 · 지도 위치 없음");b.type="button";b.onclick=()=>openDetail(f);actions.append(b);$("mapPreview").replaceChildren(photo,body,actions);$("mapPreview").dataset.id=f.id;}const card=cards.get(f.id);if(document.body.dataset.view==="map"&&card&&matchMedia("(min-width:768px)").matches)card.scrollIntoView({block:"nearest",inline:"nearest"});}
+ else {$("mapPreview").replaceChildren();delete $("mapPreview").dataset.id;}
+ updateMapList();
+}
+function openGroup(ids){
+ if(areaIds&&ids.some(id=>!areaIds.has(id))){areaIds=null;applyScope()}
+ groupIds=ids.filter(id=>shown.some(f=>f.id===id));sheet(true);select(null,{keepGroup:true});$("mapList").open=true;
+ [...$("mapOffers").children][0]?.focus({preventScroll:true});
+}
+$("resetSelection").onclick=()=>{sheet(false);select(null);$("mapList").open=false;const p=$("toggleMap");p.focus({preventScroll:true})};
+$("sheetToggle").onclick=()=>{const expanded=document.body.dataset.sheet!=="expanded";sheet(expanded);if(!expanded){select(null);$("mapList").open=false}else updateMapList()};
+$("areaSearch").onclick=()=>{if(!viewportIds)return;areaIds=new Set(viewportIds);groupIds=[];if(!areaIds.has(selected))selected=null;applyScope();select(selected);};
+$("areaClear").onclick=clearArea;
+function openDetail(f){
+ if(selected!==f.id)select(f.id);
+ Yogi.detail(f.original,()=>savedIds.has(f.id),()=>toggleFavorite(f.id),()=>{
+   if(Yogi.located(f)){select(f.id);map.focus(f.id)}
+   else {
+     $("query").value=query=f.address;$("queryClear").hidden=false;
+     locationMode=true;locationCenter=null;areaIds=null;selected=null;
+     render();map.searchLocation(query);
+   }
+ });
+}
+function createCard(f,i){
+ const c=create("article","space-card");c.dataset.id=f.id;c.dataset.selected="false";
+ const photo=create("div","card-photo"),img=makeImage(f);img.loading=i?"lazy":"eager";photo.append(img);
+ const info=create("div","card-info"),top=create("div","card-top"),price=create("p","card-price",formatPrice(f.price)),kind=create("span","card-badge",f.type);
+ photo.append(kind);top.append(price);
+ const b=create("button","btn outline card-action");b.type="button";b.append(create("span","","공간 보기"));b.setAttribute("aria-label",f.title+" 공간 보기");b.addEventListener("click",()=>{if(document.body.dataset.view==="map"){select(f.id);if(Yogi.located(f))map.focus(f.id);else openDetail(f)}else openDetail(f)});
+ info.append(top,create("h2","card-title",f.title),create("p","meta",Yogi.address(f)),create("p","purpose",f.purpose+" · "+Yogi.schedule(f)),b);c.append(photo,info,favoriteButton(f));return c;
+}
+function syncPins(){
+ if($("mapPanel").hidden)return;
+ map.update(shown.filter(Yogi.located).map(f=>({id:f.id,title:f.title,price:f.price,coords:demoLocations[f.id]})),selected,{refit:!locationMode});
+ const groups=new Map();for(const f of shown){if(f.mine)continue;const key=demoLocations[f.id].join(",");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
+ for(const [key,rs] of groups){let b=pins.get(key);if(!b){b=create("button","pin");b.type="button";pins.set(key,b);$("mapCanvas").append(b)}
+ const f=rs[0];b.dataset.ids=rs.map(x=>x.id).join(",");b.style.left=f.id==="e"?"27%":f.xy[0]+"%";b.style.top=f.id==="e"?"24%":f.xy[1]+"%";
+ b.textContent=rs.length>1?rs.length+"개 공간":formatPrice(f.price);b.setAttribute("aria-label",rs.length>1?rs.length+"개 공간 같은 위치":f.title+" "+formatPrice(f.price));
+ b.onclick=()=>rs.length>1?openGroup(rs.map(x=>x.id)):select(f.id);b.hidden=false;b.setAttribute("aria-pressed",String(rs.some(x=>x.id===selected)))}
+ for(const [k,p] of pins)p.hidden=!groups.has(k);
+
+ groupIds=groupIds.filter(id=>shown.some(f=>f.id===id));select(selected,{keepGroup:true});
+}
+function render(){const q=query.trim().toLowerCase();shown=fixtures.filter(f=>(!onlyFavorites||savedIds.has(f.id))&&(type==="전체 유형"||f.type===type)&&(purpose==="전체"||f.purpose===purpose)&&(timeFilter==="all"||availability[f.id]===timeFilter||availability[f.id]==="always")&&(locationMode?true:(!q||Yogi.matches(f,q))));if(locationMode&&areaIds===null)areaIds=new Set(shown.filter(f=>near(demoLocations[f.id],locationCenter)).map(f=>f.id));const ids=new Set(shown.map(f=>f.id));if(!ids.has(selected))selected=null;applyScope();$("clear").hidden=!(q||type!=="전체 유형"||purpose!=="전체"||timeFilter!=="all");syncPins();if($("mapPanel").hidden)select(selected);}
+function schedule(){$("queryClear").hidden=!$("query").value;clearTimeout(timer);if(compose)return;timer=setTimeout(()=>{areaIds=null;locationMode=false;locationCenter=null;map.searchLocation("");query=$("query").value;render()},250)}
+function setType(t){areaIds=null;if(!compose){clearTimeout(timer);query=$("query").value;}type=t;$("typesLabel").textContent=t;for(const b of $("typeOptions").children)b.setAttribute("aria-pressed",String(b.dataset.type===t));$("types").open=false;render()}
+function reset(){onlyFavorites=false;$("favoritesOnly").setAttribute("aria-pressed","false");locationMode=false;locationCenter=null;areaIds=null;groupIds=[];timeFilter="all";$("timeFilter").value="all";clearTimeout(timer);type="전체 유형";purpose="전체";query="";$("query").value="";$("queryClear").hidden=true;setType(type);for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));render();map.searchLocation("");map.fit()}
+for(const [i,f] of fixtures.entries()){const c=createCard(f,i);cards.set(f.id,c);$("cards").append(c)}
+for(const t of ["전체 유형","나대지","상가","주택","사무실","공장·창고","기타 공간"]){const b=create("button","",t);b.type="button";b.dataset.type=t;b.setAttribute("aria-pressed",String(t===type));b.onclick=()=>{setType(t);$("types").querySelector("summary").focus()};$("typeOptions").append(b)}
+$("query").addEventListener("compositionstart",()=>{compose=true;clearTimeout(timer)});
+$("query").addEventListener("compositionend",()=>{compose=false;schedule()});
+$("query").addEventListener("input",schedule);
+$("queryClear").onclick=()=>{clearTimeout(timer);compose=false;locationMode=false;locationCenter=null;areaIds=null;query="";$("query").value="";$("queryClear").hidden=true;render();map.searchLocation("");map.fit();$("query").focus()};
+$("favoritesOnly").onclick=()=>setFavorites(!onlyFavorites);
+$("favoriteUndo").onclick=()=>{const id=undoId;undoId=null;if(id&&!savedIds.has(id))toggleFavorite(id,{undo:true});};
+function submitSearch(){clearTimeout(timer);areaIds=null;locationMode=false;locationCenter=null;query=$("query").value;render();if(query.trim()&&(!shown.length||document.body.dataset.placeOpen==="true")){locationMode=true;render();map.searchLocation(query)}else map.searchLocation("")}
+$("filters").onsubmit=e=>{e.preventDefault();if(!compose)submitSearch()};
+document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);query=$("query").value;}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
+$("types").addEventListener("toggle",()=>{$("types").querySelector("summary").setAttribute("aria-expanded",String($("types").open));});$("types").querySelector("summary").setAttribute("aria-controls","typeOptions");$("types").querySelector("summary").setAttribute("aria-expanded","false");
+document.addEventListener("pointerdown",e=>{if(!$("types").contains(e.target))$("types").open=false});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("types").open){$("types").open=false;$("types").querySelector("summary").focus()}});
+$("clear").onclick=reset;
+$("timeFilter").onchange=()=>{areaIds=null;timeFilter=$("timeFilter").value;render()};
+function setView(next){const p=$("mapPanel");if(document.body.dataset.view===next)return;
+ document.body.dataset.view=next;for(const [id,c] of cards){const b=c.querySelector(".card-action");b.firstElementChild.textContent=next==="map"&&Yogi.located(fixtures.find(f=>f.id===id))?"지도에서 보기":"공간 보기";b.setAttribute("aria-label",fixtures.find(f=>f.id===id).title+" "+b.firstElementChild.textContent)}p.hidden=next==="list";$("toggleMap").setAttribute("aria-pressed",String(next==="map"));$("showList").setAttribute("aria-pressed",String(next==="list"));
+ if(p.hidden){map.close();$("showList").focus({preventScroll:true})}
+ else{syncPins();map.open();if(selected)map.focus(selected);if(matchMedia("(max-width:767px)").matches)window.scrollTo(0,0)}
+}
+$("toggleMap").onclick=()=>setView("map");function returnHome(register=false){sessionStorage.setItem("yogi-r16-return",JSON.stringify({type,purpose,timeFilter,query:$("query").value,areaIds:locationMode&&!locationCenter?null:areaIds&&[...areaIds],locationCenter,onlyFavorites}));location.href="host.html";}
+$("showList").onclick=()=>setView("list");document.querySelector("a.brand").onclick=e=>{e.preventDefault();location.href="index.html"};document.addEventListener("click",e=>{if(e.target.closest("#register")){e.preventDefault();e.stopImmediatePropagation();returnHome(true)}},true);
+$("mapFilterToggle").onclick=()=>{const b=$("mapFilterToggle"),next=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(next));document.body.dataset.filterOpen=String(next);if(!next)$("types").open=false};
+
+$("closeDetail").onclick=()=>$("detail").close();
+// Another tab saved, edited or deleted own spaces, or changed favorites: rebuild only what changed.
+function refreshOwn(){
+ const own=Yogi.listings().map(toFixture),next=[...own,...fixtures.filter(f=>!f.mine)],ids=new Set(next.map(f=>f.id));
+ for(const [id,c] of cards)if(!ids.has(id)){c.remove();cards.delete(id);delete availability[id];delete demoLocations[id]}
+ fixtures=next;
+ for(const f of own){availability[f.id]=Yogi.times[f.time];demoLocations[f.id]=f.coords;const c=createCard(f,1),old=cards.get(f.id);if(old)old.replaceWith(c);cards.set(f.id,c)}
+ $("cards").prepend(...own.map(f=>cards.get(f.id)));
+ if(areaIds)areaIds=new Set([...areaIds].filter(id=>ids.has(id)));
+ $("mapPreview").dataset.id="";
+}
+Yogi.onChange(({listings,favorites})=>{
+ if(listings)refreshOwn();
+ if(favorites){try{const stored=JSON.parse(localStorage.getItem(favoriteKey)||"[]");savedIds=new Set(Array.isArray(stored)?stored.filter(id=>typeof id==="string"):[])}catch{}for(const b of document.querySelectorAll("[data-favorite]"))updateFavorite(b)}
+ const d=$("detail");if(d.open&&d.dataset.id&&!fixtures.some(f=>f.id===d.dataset.id))d.close();
+ render();
+});
+$("query").value=query;$("queryClear").hidden=!query;$("favoritesOnly").setAttribute("aria-pressed",String(onlyFavorites));$("timeFilter").value=timeFilter;$("typesLabel").textContent=type;
+for(const b of $("typeOptions").children)b.setAttribute("aria-pressed",String(b.dataset.type===type));
+for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));
+render();
+const initialSpace=fixtures.find(f=>f.id===selected);
+if(initialSpace&&Yogi.located(initialSpace)){map.focus(initialSpace.id)}else if(initialSpace){
+ $("query").value=query=initialSpace.address;$("queryClear").hidden=false;selected=null;
+ locationMode=true;locationCenter=null;areaIds=null;render();map.searchLocation(query);
+}else if(query.trim()&&!shown.length&&!areaIds){locationMode=true;render();map.searchLocation(query);}
+
+// R13: explore.html merged here — ?space=ID opens that detail, ?saved=1 shows favorites only.
+{const q=new URLSearchParams(location.search);if(q.get("saved")==="1"&&!onlyFavorites)$("favoritesOnly").click();const want=q.get("space"),f=want&&fixtures.find(x=>x.id===want);if(f)openDetail(f)}
+})();

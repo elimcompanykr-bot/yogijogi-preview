@@ -1,14 +1,49 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"
-        "http://www.w3.org/TR/html4/strict.dtd">
-<html>
-    <head>
-        <meta http-equiv="Content-Type" content="text/html;charset=utf-8">
-        <title>Error response</title>
-    </head>
-    <body>
-        <h1>Error response</h1>
-        <p>Error code: 404</p>
-        <p>Message: File not found.</p>
-        <p>Error code explanation: HTTPStatus.NOT_FOUND - Nothing matches the given URI.</p>
-    </body>
-</html>
+#detail.space-detail{box-sizing:border-box;width:min(520px,94vw);max-width:94vw;max-height:90dvh;margin:auto;padding:0;border:0;border-radius:22px;background:white;color:#292924;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#detail.space-detail::backdrop{background:#19181385}
+#detail.space-detail .dialog-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;padding:12px 20px;z-index:2}
+#detail.space-detail h2{font-size:1.2rem;margin:0;line-height:1.4}
+#detail.space-detail #closeDetail{flex:none;min-width:44px;min-height:44px;font-size:1.5rem;border:0;border-radius:50%;background:#f6f4ef;color:#292924;padding:0}
+.space-detail #detailBody{display:block;margin:0;padding:0}
+.space-detail #detailBody>img{width:100%;display:block;height:min(29dvh,260px);object-fit:cover}
+.space-detail #detailBody section{padding:20px;line-height:1.55}
+.space-detail strong{color:var(--brand-deep);font-size:1.45rem}
+.space-detail dl{display:grid;grid-template-columns:5em 1fr;gap:10px;font-size:1rem}
+.space-detail dt,.space-detail section p{color:#69655d}
+.space-detail dd{margin:0;font-weight:600}
+.space-detail section p{font-size:.875rem;margin:16px 0}
+.space-detail section>div{display:flex;gap:8px}
+.space-detail section button,#detail.space-detail #inquire{flex:1;min-height:48px;border:1px solid #dedbd5;border-radius:14px;font:inherit;font-weight:650;background:white;color:#292924;cursor:pointer}
+.space-detail section button:first-child{background:var(--brand);color:white;border-color:transparent}
+.space-detail section button[aria-pressed=true]{color:var(--brand-deep);background:#fff5f1}
+#detail.space-detail #inquire{width:calc(100% - 40px);margin:0 20px 12px}
+#detail.space-detail #feedback{margin:0 20px 12px}
+#detail.space-detail [hidden]{display:none!important}
+#cards .space-card{border-radius:18px}
+#cards .card-price,#mapPreview .card-price{color:var(--brand-deep);font-weight:750}
+#cards .card-info{overflow-wrap:anywhere}
+#cards .space-card:focus-within{outline:2px solid var(--brand-deep);outline-offset:2px}
+#draftResume{padding:12px;background:#faf8f3;border-radius:14px;margin:10px 0}
+#draftResume button{margin:4px}
+/* Load after common.css on explore.html and host.html only. */
+.host-page .header .header-inner,
+body:has(#registerTop) .header .header-inner {
+  max-width: 1340px;
+}
+
+.header .header-inner :is(#navMap, #navSaved, .host-switch) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.header .header-inner :is(button, a):focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 2px;
+}
+
+.space-detail section .cta{margin-top:4px}
+.space-detail section .cta button[aria-disabled=true]{opacity:.6;cursor:default}
+.space-detail section p.ask-note{margin:8px 0 12px;min-height:0}
+.space-detail section p.ask-note:empty{display:none}
+.space-detail section .ask-note+div button:first-child,.space-detail section .cta+div button:first-child{background:white;color:#292924;border-color:#dedbd5}
+.search-input input{min-height:44px}
+.switch button{min-width:44px;min-height:44px}
