@@ -24,11 +24,12 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   const notice = (message) => {const n=$("r6Notice");n.textContent=message;n.hidden=!message;};
   const press = (id,value)=>$(id).setAttribute("aria-pressed",String(value));
   function clearNearby(){closePlace();querySeq++;nearbyMarkers.forEach(m=>m.setMap(null));nearbyMarkers=[];press("r6Nearby",false);press("r8Nearby",false);press("r9KakaoPoi",false);$("r8Poi").hidden=true;document.body.dataset.poiOpen="false";press(isKakao?"r11KakaoExplore":"r6Default",true);}
-  let roadPick=false,roadPickDetach=null,roadLayer=null,roadTargetMarker=null;
+  let searchPlace=null,roadPick=false,roadPickDetach=null,roadLayer=null,roadTargetMarker=null;
   function resetRoadViewer(){
     roadSeq++;$("r6RoadPanel").hidden=true;
     if(roadListener){roadListener();roadListener=null;}if(naverPano){naverPano.destroy?.();naverPano=null;}roadview=null;$("r6RoadCanvas").replaceChildren();
   }
+  function roadTarget(){if(searchPlace)return{coords:searchPlace.coords,label:"검색한 위치"};const r=byId.get(selected);return r?{coords:r.coords,label:"이 공간"}:null;}
   function closeRoad(){if(roadPin){try{roadPin.remove()}catch{}roadPin=null;}
     resetRoadViewer();roadPick=false;
     if(roadPickDetach){roadPickDetach();roadPickDetach=null;}
@@ -48,6 +49,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function beginRoadPick(){
     if(!map||!firstTile)return;
     if(roadPick){closeRoad();return;}
+    const tgt=roadTarget();
+    if(!isKakao&&!custom&&tgt){closeRoad();mapMessage("");fieldOpen(false);showNaverRoad(pos(tgt.coords));return;}
     clearNearby();notice("");mapMessage("");fieldOpen(false);kakaoSettings(false);
     if(!isKakao&&custom){switchNaver("roadpick");return;}
     closeRoad();roadPick=true;host.dataset.roadPick="true";document.body.dataset.roadPick="true";host.style.cursor="crosshair";
@@ -93,7 +96,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
       naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false,zoomControl:true,zoomControlOptions:{position:maps.Position&&maps.Position.TOP_RIGHT}});try{const old=$("r6RoadZoom");if(old&&!$("r6RoadCanvas").contains(old))old.remove();const zb=($("r6RoadZoom")&&$("r6RoadCanvas").contains($("r6RoadZoom"))?$("r6RoadZoom"):null)||(()=>{const d=document.createElement("div");d.id="r6RoadZoom";d.className="road-zoom";d.innerHTML='<button type="button" aria-label="거리뷰 확대">+</button><button type="button" aria-label="거리뷰 축소">−</button>';const cv=$("r6RoadCanvas");cv.style.position="relative";cv.appendChild(d);return d})();const [zi,zo]=zb.querySelectorAll("button");const step=k=>{try{const v=naverPano.getPov();naverPano.setPov({...v,fov:Math.max(20,Math.min(120,(v.fov||100)*k))})}catch{}};zi.onclick=()=>step(0.75);zo.onclick=()=>step(1/0.75);}catch{}
-      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,tg=selectedRow?pos(selectedRow.coords):p,la2=tg.lat()*Math.PI/180,dl=(tg.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-4,fov:80});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((selectedRow&&selectedRow.title)?"이 공간":"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+d/fov*100)+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
+      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,tgo=roadTarget(),tg=tgo?pos(tgo.coords):p,la2=tg.lat()*Math.PI/180,dl=(tg.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-4,fov:80});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((roadTarget()||{}).label||"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+50*Math.tan(d*Math.PI/180)/Math.tan(fov*Math.PI/360))+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
       roadListener=()=>maps.Event.removeListener(token);
       setTimeout(()=>{if(seq===roadSeq&&$("r6RoadStatus").textContent.includes("확인 중"))$("r6RoadStatus").textContent="거리뷰가 늦어지고 있어요. 다시 눌러 주세요.";},12000);
     }catch(e){$("r6RoadStatus").textContent="거리뷰를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.";}
@@ -156,7 +159,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   let pendingSearch=null,primaryPlace=false;
   let locateSeq=0,locationMarker=null,placeMarkers=[],placePromise=null,placeSeq=0,placeMarker=null,placeTimer=null,placeComposing=false,placeCat="",placeFocus=null,placeLimit=8;
   function removePlacePins(){placeMarkers.forEach(m=>m.setMap(null));placeMarkers=[];host.dataset.placePins="0";}
-  function closePlace(){primaryPlace=false;document.body.dataset.primaryPlace="false";removePlacePins();
+  function closePlace(){searchPlace=null;primaryPlace=false;document.body.dataset.primaryPlace="false";removePlacePins();
     clearSearchParcel();
     placeSeq++;clearTimeout(placeTimer);if(placeMarker){placeMarker.setMap(null);placeMarker=null;}
     $("r10PlacePanel").hidden=true;document.body.dataset.placeOpen="false";press("r10Place",false);press("r10KakaoPlace",false);if($("r8Poi").hidden)press(isKakao?"r11KakaoExplore":"r6Default",true);
@@ -189,6 +192,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       map.setZoom(Math.max(map.getZoom(),/-geocoder$/.test(p.source||"")?17:16));
     }
     map.setCenter(pos(p.coords));
+    searchPlace=p;
     showSearchParcel(p);
     scheduleRender();
   }
@@ -196,7 +200,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(!map||!firstTile||$("r10PlacePanel").hidden)return;
     const q=$("r10PlaceQuery").value.trim(),cat=placeCat,seq=++placeSeq;
     const result=$("r10PlaceResults"),status=$("r10PlaceStatus");result.replaceChildren();removePlacePins();if(placeMarker){placeMarker.setMap(null);placeMarker=null;}
-    clearSearchParcel();
+    clearSearchParcel();searchPlace=null;
     if(!q&&!cat){status.textContent="장소를 검색하거나 주변 업종을 골라 보세요.";return;}
     if(q&&!cat&&window.YogiPlaceIndex.norm(q).length<2){status.textContent="두 글자 이상 입력해 주세요.";return;}
     status.textContent="주소·장소 확인 중…";$("placeSource").hidden=true;$("placeLiveSource").hidden=true;
@@ -221,7 +225,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       covered=data.dataset.anchors.some(a=>window.YogiPlaceIndex.distance(a,center)<=data.dataset.radius-1000);
       out=window.YogiPlaceIndex.search(data.index,{q,category:cat,center,limit:placeLimit});
     }
-    $("placeSource").hidden=liveLookup;$("placeLiveSource").hidden=!liveLookup;status.textContent=(cat?"반경 1km · ":"검색 결과 ")+out.total+"곳"+(out.total>placeLimit?" · "+placeLimit+"곳 표시":"")+(primaryPlace&&!cat&&out.results.length>1?" · 목록에서 장소를 골라 주세요":"")+(cat&&!covered?" · 일부 지역은 정보가 없어요":"");
+    $("placeSource").hidden=liveLookup;$("placeLiveSource").hidden=!liveLookup;status.textContent=(cat?"반경 1km · ":"검색 결과 ")+out.total+"곳"+(out.total>placeLimit?" · "+placeLimit+"곳 표시":"")+(primaryPlace&&!cat&&out.results.length>1?(/-geocoder$/.test(out.results[0].source||"")?" · 첫 결과를 표시했어요. 다른 곳은 목록에서 고르세요":" · 목록에서 장소를 골라 주세요"):"")+(cat&&!covered?" · 일부 지역은 정보가 없어요":"");
     if(!out.results.length){if(primaryPlace)onLocation(null);result.textContent=cat&&!covered?"이 위치는 업종 정보가 없을 수 있어요. 장소 이름으로 검색해 보세요.":"일치하는 장소가 없어요. 다른 검색어로 찾아보세요.";return;}
     const cards=[];
     for(const p of out.results){
@@ -238,7 +242,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       addListener(m,"click",()=>{if(primaryPlace)onLocation(p.coords);focusPlace(p,b);b.scrollIntoView({block:"nearest",inline:"nearest"});});placeMarkers.push(m);
     }
     host.dataset.placePins=String(placeMarkers.length);
-    if(primaryPlace&&!cat&&cards.length===1){
+    // Addresses resolve to one spot; show the best match at once. Same-name places stay a choice.
+    if(primaryPlace&&!cat&&(cards.length===1||(cards.length>1&&/-geocoder$/.test(cards[0].p.source||"")))){
       const {p,b}=cards[0];
       onLocation(p.coords);
       focusPlace(p,b);
