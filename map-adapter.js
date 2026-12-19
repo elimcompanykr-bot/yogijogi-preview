@@ -101,6 +101,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         .map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
       parcelShape = new maps.Polygon({ map, paths: rings, fillColor: "#BD493A", fillOpacity: 0.22, strokeColor: "#BD493A", strokeOpacity: 1, strokeWeight: 3, strokeStyle: "shortdash", clickable: false, zIndex: 5 });
       host.dataset.parcel = f.properties.pnu || "";
+      try { const b = f.bbox || d.response.result.featureCollection.bbox; if (b) { map.fitBounds(new maps.LatLngBounds(new maps.LatLng(b[1], b[0]), new maps.LatLng(b[3], b[2])), { top: 90, right: 90, bottom: 90, left: 90 }); const z = map.getZoom(); if (z > 19) map.setZoom(19); if (z < 17) map.setZoom(17); } } catch {}
       notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
     }).catch(() => { if (seq === parcelSeq) notice("필지 경계를 불러오지 못했어요. 주변 지적도만 표시했어요."); });
   }
