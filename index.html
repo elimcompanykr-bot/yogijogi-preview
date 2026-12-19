@@ -12,11 +12,11 @@ const p=new URLSearchParams(location.search);
 if(p.get("register")==="1")location.replace("host.html");
 else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.html"+location.search+location.hash);
 </script>
-<link rel="stylesheet" href="ui.css?rev=12d"></head>
+<link rel="stylesheet" href="ui.css?rev=13"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"></head>
 <body>
 <header class="intro-header">
   <div class="shell mast">
-    <a href="index.html" aria-label="요기조기 첫 페이지" class="brand"><img src="assets/logo.png" width="600" height="94" alt="YOGIJOGI"></a>
+    <a href="index.html" aria-label="요기조기 첫 페이지" class="brand"><img src="assets/logo-yogijogi.png" width="392" height="75" alt="YOGIJOGI"></a>
     <a class="map-link" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23"><span class="map-symbol" aria-hidden="true"></span> 지도에서 찾기</a>
   </div>
 </header>
