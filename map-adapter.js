@@ -29,7 +29,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     roadSeq++;$("r6RoadPanel").hidden=true;
     if(roadListener){roadListener();roadListener=null;}if(naverPano){naverPano.destroy?.();naverPano=null;}roadview=null;$("r6RoadCanvas").replaceChildren();
   }
-  function closeRoad(){if(roadPin){try{roadPin.setMap(null)}catch{}roadPin=null;}
+  function closeRoad(){if(roadPin){try{roadPin.remove()}catch{}roadPin=null;}
     resetRoadViewer();roadPick=false;
     if(roadPickDetach){roadPickDetach();roadPickDetach=null;}
     if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}
@@ -93,7 +93,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
       naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false});
-      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,la2=p.lat()*Math.PI/180,dl=(p.lng()-cam.lng())*Math.PI/180,pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-6,fov:100});}catch{}try{if(roadPin)roadPin.setMap(null);roadPin=new maps.Marker({position:p,map:naverPano,title:(selectedRow&&selectedRow.title)||"선택한 위치",icon:{content:'<span class="r10-place-pin" aria-hidden="true"></span>',anchor:new maps.Point(22,22)}});}catch{roadPin=null}}});
+      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,la2=p.lat()*Math.PI/180,dl=(p.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-6,fov:100});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((selectedRow&&selectedRow.title)?"이 공간":"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+d/fov*100)+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
       roadListener=()=>maps.Event.removeListener(token);
       setTimeout(()=>{if(seq===roadSeq&&$("r6RoadStatus").textContent.includes("확인 중"))$("r6RoadStatus").textContent="거리뷰가 늦어지고 있어요. 다시 눌러 주세요.";},12000);
     }catch(e){$("r6RoadStatus").textContent="거리뷰를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.";}
