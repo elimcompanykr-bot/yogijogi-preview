@@ -1,6 +1,6 @@
 /* ui.css — 공용 UI 규격 층(R12). 모든 화면 마지막에 로드. 값은 BACKLOG B02·B03·B05 기준. */
-:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--r-ctl:10px;--r-card:16px;--r-photo:12px;--hdr-h:60px;--logo-w:128px}
-@media(min-width:768px){:root{--hdr-h:72px;--logo-w:176px}}
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--r-ctl:10px;--r-card:16px;--r-photo:12px;--hdr-h:60px;--logo-w:122px}
+@media(min-width:768px){:root{--hdr-h:72px;--logo-w:170px}}
 /* B02: 화면 배경 통일 */
 body{background:var(--paper,#faf8f3)}
 /* B03: 헤더 높이·로고 */
