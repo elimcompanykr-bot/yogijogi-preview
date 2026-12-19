@@ -7,20 +7,51 @@ window.Yogi = (() => {
   const okOutline=o=>Array.isArray(o)&&o.length>=1&&o.length<=10&&o.reduce((n,x)=>n+(Array.isArray(x&&x.pts)?x.pts.length:999),0)<=200&&
     o.every(x=>x&&typeof x==='object'&&['rect','ellipse','line','arrow','poly','dim'].includes(x.kind)&&typeof x.closed==='boolean'&&Array.isArray(x.pts)&&(x.label===undefined||(typeof x.label==='string'&&x.label.length<=12))&&
       (x.kind==='poly'?x.pts.length>=2:x.pts.length===2)&&x.pts.every(okPt));
+  /* 요금 단위 여러 개: prices=[{unit:'hour'|'day'|'month'|'year',price:정수 1~1억}] — 짧은 단위가 대표 */
+  const UNITS=['hour','day','month','year'], UNIT_KR={hour:'시간',day:'하루',month:'월',year:'1년'};
+  const LEGACY={'시간':'hour','일':'day','하루':'day','월':'month','년':'year','1년':'year',hour:'hour',day:'day',month:'month',year:'year'};
+  const okPrices=a=>Array.isArray(a)&&a.length>=1&&a.length<=UNITS.length&&new Set(a.map(r=>r&&r.unit)).size===a.length&&
+    a.every(r=>r&&typeof r==='object'&&UNITS.includes(r.unit)&&Number.isInteger(r.price)&&r.price>=1&&r.price<=100000000);
+  /* 예전 형식(price+unit 하나)도 읽을 때 prices로 바꿔 줌 */
+  function prices(f){
+    if(!f||f.mode!=='fixed')return [];
+    const raw=Array.isArray(f.prices)?f.prices.map(r=>({unit:LEGACY[r&&r.unit]||r&&r.unit,price:Number(r&&r.price)})):
+      (f.price!=null&&f.price!==''?[{unit:LEGACY[f.unit]||'day',price:Number(f.price)}]:[]);
+    return raw.sort((a,b)=>UNITS.indexOf(a.unit)-UNITS.indexOf(b.unit));
+  }
+  const won=n=>Number(n).toLocaleString('ko-KR');
+  const rateText=r=>won(r.price)+'원 / '+UNIT_KR[r.unit];
+  /* 공간 형태(첫 분류) + 쓰임(선택, 여러 개). 예전 데이터는 type·purpose에서 읽어 옴 */
+  const FORMS=['대지','상가','주택','주차장','창고','사무실','기타'];
+  const TYPE_FORM={'나대지':'대지','상가':'상가','주택':'주택','사무실':'사무실','공장·창고':'창고','기타 공간':'기타'};
+  const FORM_TYPE={'대지':'나대지','상가':'상가','주택':'주택','주차장':'기타 공간','창고':'공장·창고','사무실':'사무실','기타':'기타 공간'};
+  const cleanText=(v,n)=>typeof v==='string'?v.replace(/[<>]/g,'').trim().slice(0,n):'';
+  const form=f=>f&&FORMS.includes(f.form)?f.form:(f&&TYPE_FORM[f.type])||'기타';
+  const formLabel=f=>form(f)==='기타'&&f&&cleanText(f.formCustom,20)?cleanText(f.formCustom,20):form(f);
+  const uses=f=>!f?[]:Array.isArray(f.uses)?f.uses.filter(u=>typeof u==='string'&&u.trim()):(typeof f.purpose==='string'&&f.purpose.trim()?[f.purpose.trim()]:[]);
+  const usesText=f=>uses(f).join('·');
+  const okUses=a=>a===undefined||(Array.isArray(a)&&a.length<=6&&a.every(u=>typeof u==='string'&&u.length>=1&&u.length<=20));
+  /* 공공 데이터(브이월드)로 불러와 사장님이 확인한 기본 정보: 글자·숫자만 남김 */
+  function cleanLand(l){if(!l||typeof l!=='object'||l.confirmed!==true)return null;const n=Number(l.landArea);
+    return {pnu:/^\d{19}$/.test(l.pnu)?l.pnu:null,jibunAddress:cleanText(l.jibunAddress,80),jimok:cleanText(l.jimok,10),landArea:Number.isFinite(n)&&n>0&&n<1e9?n:null,buildingUse:cleanText(l.buildingUse,30)||null,edited:l.edited===true,source:'vworld',confirmed:true}}
   function listings(){
     try {
       const rows=JSON.parse(localStorage.getItem(key));
       /* 이용 목적: 기본 4개 또는 직접 입력 1~20자(<,> 제거). outline: 선택, 0~1 숫자 배열만 */
-      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,outline:okOutline(f.outline)?f.outline:null})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
+      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
         ['나대지','상가','주택','사무실','공장·창고','기타 공간'].includes(f.type)&&
-        (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20))&&Object.hasOwn(times,f.time)&&
-        ['fixed','free','negotiable'].includes(f.mode)).map(f=>({...f,mine:true,coords:located(f)?f.coords:null}));
+        (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20)||(f.purpose===''&&Array.isArray(f.uses)))&&okUses(f.uses)&&(f.form===undefined||FORMS.includes(f.form))&&Object.hasOwn(times,f.time)&&
+        ['fixed','free','negotiable'].includes(f.mode)&&(f.mode!=='fixed'||okPrices(prices(f)))).map(f=>({...f,prices:prices(f),mine:true,coords:located(f)?f.coords:null}));
     } catch {return []}
   }
   const schedule=f=>f.time+(f.start&&f.end?' '+f.start+'–'+f.end+(f.end<f.start?' (다음 날)':''):'');
   const address=f=>f.address+(f.area?' · '+f.area+'㎡':'');
-  const price=f=>f.mode==='fixed'?Number(f.price).toLocaleString('ko-KR')+'원 / '+f.unit:f.mode==='free'?'무료':'가격 협의';
-  const matches=(f,q)=>[f.title,f.address,f.type,f.purpose].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+  const price=f=>{const p=prices(f);return f.mode==='fixed'?(p.length?rateText(p[0]):'가격 협의'):f.mode==='free'?'무료':'가격 협의'};
+  const moreRates=f=>Math.max(0,prices(f).length-1);
+  const moreText=f=>moreRates(f)?'외 '+moreRates(f)+'개 요금':'';
+  const priceAll=f=>{const p=prices(f);return f.mode==='fixed'&&p.length?p.map(rateText).join(' · '):price(f)};
+  const unitsText=f=>prices(f).map(r=>UNIT_KR[r.unit]).join('·');
+  const matches=(f,q)=>[f.title,f.address,f.type,formLabel(f),usesText(f)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
   function detail(f, saved, toggle, focus){
     const dialog=document.getElementById('detail'), body=document.getElementById('detailBody'), YJ=window.YJ;
     document.getElementById('detailTitle').textContent=f.title;
@@ -32,16 +63,21 @@ window.Yogi = (() => {
     if(YJ){const mk=YJ.markFor(f,img,{sw:7});if(mk){photo.append(mk);photo.append(el('span',YJ.zone(f),'sd-zone'))}
       if(f.area){const a=el('span',f.area+'㎡','sd-area');photo.append(a)}}
     const info=el('div','','sd-info');
-    const tags=el('div','','sd-tags');tags.append(el('span',f.purpose,'sd-tag pk'),el('span',f.time,'sd-tag'),el('span',f.type,'sd-tag'));
+    const tags=el('div','','sd-tags');tags.append(el('span',formLabel(f),'sd-tag pk'));for(const u of uses(f))tags.append(el('span',u,'sd-tag'));tags.append(el('span',f.time,'sd-tag'));
     const addr=el('p',f.address+(f.mine?'':' · 정확한 자리는 문의 후 알려 드려요'),'sd-addr');
-    const parts=[tags,addr];
+    /* 상단 대표 가격(가장 짧은 단위) + 외 N개 요금 */
+    const top=el('p','','sd-top-price');top.append(el('b',price(f)));if(moreRates(f))top.append(el('small',moreText(f),'yj-more'));
+    const parts=[top,tags,addr];
     if(YJ){const st=el('p','','sd-status');st.innerHTML='<i aria-hidden="true"></i>';st.append(YJ.status(f));parts.push(st)}
     /* 조건 칸 */
     const facts=el('dl','','sd-facts');
     const when=f.start&&f.end?f.start+'–'+f.end+(f.end<f.start?' (다음 날)':''):'협의';
-    for(const [label,value] of [['넓이',f.area?f.area+'㎡':'협의'],['단위',f.mode==='fixed'?f.unit:f.mode==='free'?'무료':'협의'],['요일',f.time],['시간',when]]){
+    const rates=prices(f);
+    for(const [label,value] of [['넓이',f.area?f.area+'㎡':'협의'],['단위',f.mode==='fixed'&&rates.length?unitsText(f):f.mode==='free'?'무료':'협의'],['요일',f.time],['시간',when]]){
       const cell=el('div');cell.append(el('dt',label),el('dd',value));facts.append(cell)}
     parts.push(facts);
+    /* 요금 표: 단위별 가격 */
+    if(f.mode==='fixed'&&rates.length){const sec=el('section','','sd-rates');const h=el('h3','요금');const tb=el('table');tb.append(el('caption','단위별 요금','sr-only'));const hd=el('thead'),hr=el('tr');hr.append(el('th','단위'),el('th','가격'));hd.append(hr);const bd=el('tbody');for(const r of rates){const tr=el('tr');const th=el('th',UNIT_KR[r.unit]);th.scope='row';tr.append(th,el('td',won(r.price)+'원'));bd.append(tr)}tb.append(hd,bd);sec.append(h,tb);parts.push(sec)}
     /* 조건 칩 */
     if(Array.isArray(f.perks)&&f.perks.length){const pk=el('ul','','sd-perks');pk.setAttribute('aria-label','공간 조건');for(const t of f.perks)pk.append(el('li',t));parts.push(pk)}
     /* 이번 주 비는 날 */
@@ -61,7 +97,7 @@ window.Yogi = (() => {
     info.append(...parts);
     /* 하단 고정: 가격 + 문의하기 */
     const bar=el('div','','sd-bar');const pr=el('div','','sd-price');
-    if(f.mode==='fixed'){pr.append(el('b',Number(f.price).toLocaleString('ko-KR')),el('span','원 / '+f.unit))}else pr.append(el('b',f.mode==='free'?'무료':'가격 협의','word'));
+    if(f.mode==='fixed'&&rates.length){pr.append(el('b',won(rates[0].price)),el('span','원 / '+UNIT_KR[rates[0].unit]));if(rates.length>1)pr.append(el('small',moreText(f),'yj-more'))}else pr.append(el('b',f.mode==='free'?'무료':'가격 협의','word'));
     bar.append(pr);
     if(!f.mine){
       const ask=el('button','문의하기 →','sd-ask yj-ask'), note=el('p','','ask-note sd-asknote');
@@ -76,5 +112,5 @@ window.Yogi = (() => {
   function update(change){const next=change(listings());localStorage.setItem(key,JSON.stringify(next));return next}
   function onChange(cb){window.addEventListener('storage',e=>{if(e.key===null||e.key===key||e.key===favoritesKey)cb({listings:e.key!==favoritesKey,favorites:e.key!==key})})}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail};
+  return {key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
 })();

@@ -34,8 +34,9 @@
 
   /* 구역 번호: 종류 글자 + 넓이 (A 주차 · B 땅 · C 무인판매 · D 창고) */
   function zone(f) {
-    const std = ({ 주차: "A", 촬영: "B", 무인판매: "C", "물품 보관": "D" })[f.purpose];
-    const letter = !std ? "E" : f.type === "나대지" ? "B" : std;
+    /* 12/20: 형태 기준 (A 주차장 · B 대지 · C 상가 · D 창고 · E 주택·사무실·기타). 예전 데이터는 type에서 형태를 읽음 */
+    const fm = window.Yogi && Yogi.form ? Yogi.form(f) : ({ 나대지: "대지", 상가: "상가", "공장·창고": "창고" })[f.type];
+    const letter = ({ 주차장: "A", 대지: "B", 상가: "C", 창고: "D" })[fm] || "E";
     return f.area ? letter + "-" + Math.round(f.area) : letter;
   }
 
@@ -682,7 +683,7 @@
   /* 등록 1단계: 한 화면 한 질문 + 큰 선택 카드 (host.js 흐름은 그대로, 이용 목적 칸만 미리 채움) */
   function hostAsk() {
     const ask = document.getElementById("yjAsk"), form = document.getElementById("regForm"), step1 = document.getElementById("step1"), purpose = document.getElementById("regPurpose"), again = document.getElementById("yjAskAgain");
-    if (!ask || !form || !step1 || !purpose) return;
+    if (!ask || !form || !step1 || !purpose) { hostPhotoMark(); return; }
     let chosen = false, customOpen = false;
     const customBox = document.getElementById("yjAskCustom"), customIn = document.getElementById("askPurposeCustom"), customErr = document.getElementById("askPurposeErr"), regCustom = document.getElementById("regPurposeCustom");
     function confirmCustom() {
@@ -727,7 +728,10 @@
     purpose.addEventListener("change", () => setTimeout(sync));
     document.getElementById("cancelEdit")?.addEventListener("click", () => setTimeout(sync));
     setTimeout(sync, 0);
-    /* 올린 사진: 사용자가 직접 그린 윤곽만 표시 (자동 윤곽 없음) */
+    hostPhotoMark();
+  }
+  /* 올린 사진: 사용자가 직접 그린 윤곽만 표시 (자동 윤곽 없음) */
+  function hostPhotoMark() {
     const pv = document.getElementById("photoPreview");
     if (pv) {
       const box = pv.closest("label");

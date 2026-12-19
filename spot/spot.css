@@ -446,3 +446,75 @@ body[data-road-dock] #areaSearch{translate:calc(-.5 * var(--road-w,0px)) 0;trans
 @keyframes yjMark{to{background-size:100% 100%}}
 @keyframes yjLine{to{background-size:100% 4px}}
 @media (prefers-reduced-motion:reduce){.h-hero h1 em{background-size:100% 100%;animation:none}.h-hero .yj-slogan mark{background-size:100% 4px;animation:none}}
+/* ───── 12/20 등록 5단계·요금 여러 개·형태·공공 데이터 확인 (요금단위 작업) ───── */
+html body.yj-host .host-panel .stepbar.yj-stepbar5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:0;margin:0 0 14px}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span{font-size:12px;padding-bottom:6px;white-space:nowrap}
+html body.yj-host .host-panel .stepbar.yj-stepbar5 span.done{border-color:var(--asp);color:var(--asp)}
+.yj-step-count{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--cem-d);letter-spacing:.02em}
+.yj-step-q{margin:4px 0 6px!important;font-size:clamp(26px,6.4vw,36px)!important;line-height:1.18;font-weight:400!important;letter-spacing:-.01em!important;font-family:"BHS",var(--sans)!important}
+.yj-step-q em{font-style:normal;color:var(--pink-deep)}
+.yj-step-sub{margin:0 0 16px;color:var(--cem-d);font-weight:600;font-size:15px}
+html body.yj-host #step1 .address-row{grid-template-columns:1fr}
+html body.yj-host #step1 #address{min-height:56px;font-size:17px;border:2px solid var(--asp);border-radius:6px;padding:0 14px;background:#fff}
+html body.yj-host #regForm .modal-actions{display:flex;align-items:center;gap:12px}
+html body.yj-host #regForm .modal-actions .yj-main{flex:1 1 auto;min-height:56px;font-size:17px;font-weight:900;background:var(--pink);color:var(--asp);border:2px solid var(--asp);border-radius:6px;box-shadow:4px 4px 0 var(--asp)}
+html body.yj-host #regForm .modal-actions .yj-main:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--asp)}
+html body.yj-host #regForm .modal-actions .yj-back{flex:0 0 auto;min-height:48px;padding:0 6px;color:var(--cem-d);font-weight:800}
+html body.yj-host #regForm .modal-actions .yj-back[hidden]{display:none}
+.yj-manual{display:block;margin-top:6px}
+/* 공공 데이터 확인 카드 */
+.yj-land{margin:14px 0 0;padding:14px;border:2px solid var(--asp);border-radius:6px;background:var(--con-hi,#fff)}
+.yj-land[hidden]{display:none}
+.yj-land[data-state=loading]{border-style:dashed}
+.yj-land-wait{margin:0;font-weight:700;color:var(--cem-d)}
+.yj-land>strong{display:block;font-size:16px;margin:0 0 4px}
+.yj-land>p{margin:0;color:var(--cem-d);font-weight:600}
+.yj-land-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.yj-land-head strong{font-size:17px}
+.yj-land-head small{color:var(--cem-d);font-weight:600;font-size:12px}
+.yj-land dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:0}
+.yj-land dl div{min-width:0}
+.yj-land dl div:first-child{grid-column:1/-1}
+.yj-land dt{font-size:12px;color:var(--cem-d);font-weight:700}
+.yj-land dd{margin:0;font-weight:800;overflow-wrap:anywhere}
+.yj-land-actions{display:flex;align-items:center;gap:14px;margin-top:12px}
+.yj-land-actions .btn{min-height:44px;padding:0 18px;width:auto;flex:0 0 auto}
+.yj-land-done{margin:10px 0 0!important;color:var(--asp)!important;font-weight:800!important}
+.yj-land .field{display:grid;gap:4px;margin:8px 0;font-weight:700}
+.yj-land .field input{min-height:44px;border:2px solid var(--asp);border-radius:6px;padding:0 10px;font:inherit;background:#fff}
+.yj-land .yj-land-ok{width:auto;min-height:44px;margin-right:12px}
+.yj-land-line{font-size:13px;color:var(--cem-d)}
+.yj-area-note{margin:-4px 0 8px;font-size:13px}
+/* 형태 카드: 7개 */
+.yj-picks.yj-forms{grid-template-columns:repeat(4,minmax(0,1fr))}
+.yj-forms .yj-pick{min-height:112px;position:relative}
+.yj-forms .yj-pick-custom{grid-column:auto;min-height:112px}
+.yj-forms .yj-rec{position:absolute;top:10px;right:10px;font-style:normal;font-size:12px;font-weight:900;background:var(--asp);color:var(--con);padding:2px 7px;border-radius:999px}
+@media(max-width:700px){.yj-picks.yj-forms{grid-template-columns:1fr 1fr}.yj-forms .yj-pick{min-height:96px}}
+.yj-uses{margin:18px 0 0;border:0;padding:0}
+.yj-uses legend{font-weight:800;margin-bottom:6px}
+.yj-uses legend small{color:var(--cem-d);font-weight:600}
+/* 요금 단위 여러 개 */
+.price-fields.yj-rates{display:grid!important;grid-template-columns:1fr;gap:8px;margin:10px 0 4px}
+.price-fields.yj-rates[hidden]{display:none!important}
+.yj-rates-head{margin:0;font-weight:800}
+.yj-rates-head small{color:var(--cem-d);font-weight:600;margin-left:4px}
+.yj-rate{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:8px}
+.yj-rate-on{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px;border:2px solid var(--con2);border-radius:6px;background:var(--con);font-weight:800;cursor:pointer}
+.yj-rate-on input{width:20px;height:20px;accent-color:var(--pink-deep);margin:0}
+.yj-rate[data-on=true] .yj-rate-on{border-color:var(--asp);background:var(--pink)}
+.yj-rate-price{display:flex;align-items:center;gap:6px;min-width:0}
+.yj-rate-price input{flex:1 1 auto;min-width:0;min-height:48px;border:2px solid var(--asp);border-radius:6px;padding:0 12px;font:inherit;font-size:17px;font-weight:800;text-align:right;background:#fff}
+.yj-rate-price input:disabled{border-color:var(--con2);background:transparent;color:var(--cem-d)}
+.yj-rate-price span{font-weight:800}
+.yj-rate-note{grid-column:1/-1;margin:-2px 0 0;font-size:12.5px;color:var(--cem-d);font-weight:600}
+/* 외 N개 요금 · 상세 요금 표 */
+.yj-more{font-size:.72em;font-weight:700;opacity:.72;margin-left:4px;white-space:nowrap;font-family:"Pretendard Variable",Pretendard,var(--sans),sans-serif!important;letter-spacing:0!important}
+.sd-top-price{margin:0 0 8px;font-size:20px;font-weight:900}
+.sd-rates{margin:14px 0 0}
+.sd-rates h3{margin:0 0 6px;font-size:15px;font-weight:900}
+.sd-rates table{width:100%;border-collapse:collapse;font-size:14px}
+.sd-rates th,.sd-rates td{padding:8px 4px;border-bottom:1px solid var(--con2,#ddd);text-align:left}
+.sd-rates thead th{font-size:12px;color:var(--cem-d);font-weight:700}
+.sd-rates td{text-align:right;font-weight:800}
+.sd-rates thead th:last-child{text-align:right}

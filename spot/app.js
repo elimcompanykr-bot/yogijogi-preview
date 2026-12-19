@@ -1,10 +1,14 @@
 (() => {
 "use strict";
-const toFixture=f=>({...f,original:f,region:f.address,xy:[f.x,f.y],price:{mode:f.mode==="fixed"?"paid":f.mode,amount:f.mode==="fixed"?f.price:f.mode==="free"?0:null,unit:({"시간":"hour","일":"day","월":"month"})[f.unit]||"day"}});
+/* 요금 여러 개: 대표(가장 짧은 단위) 가격 + 외 N개. units는 기간 필터용 */
+const toFixture=f=>{const rs=Yogi.prices(f),r=rs[0];return {...f,original:f,region:f.address,xy:[f.x,f.y],units:rs.map(x=>x.unit),price:{mode:f.mode==="fixed"&&r?"paid":f.mode==="fixed"?"negotiable":f.mode,amount:f.mode==="fixed"&&r?r.price:f.mode==="free"?0:null,unit:r?r.unit:"day",label:Yogi.price(f),more:Yogi.moreRates(f)}}};
 let fixtures=[...Yogi.listings(),...window.YogiSpaces].map(toFixture);
-const formatPrice=window.YogiOffer.formatPrice;
+/* 카드·목록은 대표 가격만(외 N개는 작은 글씨로 따로), 지도 핀·읽기용은 "외 N개"까지 한 줄 */
+const formatPrice=p=>p&&p.label?p.label:window.YogiOffer.formatPrice(p);
+const pinPrice=p=>formatPrice(p)+(p&&p.more?" 외 "+p.more+"개":"");
+const priceEl=(tag,cls,p)=>{const e=create(tag,cls,formatPrice(p));if(p&&p.more)e.append(create("small","yj-more"," 외 "+p.more+"개 요금"));return e};
 const $=id=>document.getElementById(id);
-let type="전체 유형",purpose="전체",timeFilter="all",query="",selected=null,compose=false,timer=null,shown=fixtures;
+let type="전체 형태",purpose="전체",period="all",timeFilter="all",query="",selected=null,compose=false,timer=null,shown=fixtures;
 const cards=new Map(),pins=new Map();
 let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null;
 const favoriteKey="yogijogi-r15-favorites";
@@ -18,12 +22,12 @@ const availability=Object.fromEntries(fixtures.map(f=>[f.id,Yogi.times[f.time]])
 const demoLocations=Object.fromEntries(fixtures.map(f=>[f.id,f.coords]));
 let groupIds=[], viewportIds=null, areaIds=null,locationMode=false,locationCenter=null;
 const near=(a,b)=>!!a&&!!b&&Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180))<=2;
-try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=previous.type;purpose=previous.purpose;timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
-function keepNav(){try{history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiNav:{type,purpose,timeFilter,onlyFavorites,query:$("query").value,selected,areaIds:areaIds&&!(locationMode&&!locationCenter)?[...areaIds]:null,locationCenter}},"")}catch{}}
+try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=["전체 형태",...Yogi.FORMS].includes(previous.type)?previous.type:"전체 형태";purpose=previous.purpose;period=["all",...Yogi.UNITS].includes(previous.period)?previous.period:"all";timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
+function keepNav(){try{history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiNav:{type,purpose,period,timeFilter,onlyFavorites,query:$("query").value,selected,areaIds:areaIds&&!(locationMode&&!locationCenter)?[...areaIds]:null,locationCenter}},"")}catch{}}
 addEventListener("pagehide",keepNav);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")keepNav()});
-document.addEventListener("change",e=>{if(e.target.id==="providerSelect")try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,timeFilter,onlyFavorites,query:$("query").value}));}catch{}},true);
-document.addEventListener("yogi-r7-mode-switch",()=>{try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,timeFilter,onlyFavorites,query: $("query").value,selected,areaIds:areaIds?[...areaIds]:null}));}catch{}});
-const map=window.YogiMap({onSelect:select,onGroup:openGroup,formatPrice,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null;}});
+document.addEventListener("change",e=>{if(e.target.id==="providerSelect")try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,period,timeFilter,onlyFavorites,query:$("query").value}));}catch{}},true);
+document.addEventListener("yogi-r7-mode-switch",()=>{try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,period,timeFilter,onlyFavorites,query: $("query").value,selected,areaIds:areaIds?[...areaIds]:null}));}catch{}});
+const map=window.YogiMap({onSelect:select,onGroup:openGroup,formatPrice:pinPrice,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null;}});
 const create=(tag,cls,value)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(value!==undefined)x.textContent=value;return x};
 function makeImage(f,cls=""){if(!f.photo)return create("div","photo-placeholder "+cls,"사진 없음");const img=create("img",cls);img.src=f.photo;img.alt=f.title;img.loading="lazy";img.decoding="async";img.width=760;img.height=570;img.addEventListener("error",()=>{img.hidden=true;img.parentElement?.classList.add("photo-missing")},{once:true});return img}
 const scoped=()=>shown.filter(f=>!areaIds||areaIds.has(f.id));
@@ -45,7 +49,7 @@ function updateMapList(){
  const list=$("mapOffers");const focused=document.activeElement?.dataset.offer;
  const old=new Map([...list.children].map(b=>[b.dataset.offer,b]));
  const desired=new Set(entries.map(f=>f.id));for(const [id,b] of old)if(!desired.has(id))b.remove();
- for(const f of entries){let b=old.get(f.id);if(!b){b=create("button","");b.type="button";b.dataset.offer=f.id;const t=create("span","",f.title+(Yogi.located(f)?"":" · 지도 위치 없음")),pr=create("span","",formatPrice(f.price));b.append(t,pr);list.append(b)}
+ for(const f of entries){let b=old.get(f.id);if(!b){b=create("button","");b.type="button";b.dataset.offer=f.id;const t=create("span","",f.title+(Yogi.located(f)?"":" · 지도 위치 없음")),pr=priceEl("span","",f.price);b.append(t,pr);list.append(b)}
  b.setAttribute("aria-pressed",String(selected===f.id));b.onclick=()=>{select(f.id,{keepGroup:active});if(Yogi.located(f))map.focus(f.id);else openDetail(f)};}
  $("mapList").hidden=!entries.length;
  if(active||document.body.dataset.sheet==="expanded"&&!selected)$("mapList").open=true;
@@ -60,7 +64,7 @@ function select(id,{keepGroup=false}={}){
  const f=shown.find(x=>x.id===selected);
  $("mapPreview").hidden=!f;$("resetSelection").hidden=!f&&!groupIds.length;
  $("mapInfo").textContent=f?"선택한 공간":groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
- if(f){sheet(true);if($("mapPreview").dataset.id!==f.id){const photo=create("div","preview-photo");const previewImage=makeImage(f);previewImage.loading="eager";photo.append(previewImage);const body=create("div","preview-body");body.append(create("p","type",(f.mine?"내 공간 · ":"")+f.type+" · "+f.purpose),create("h3","",f.title),create("p","card-price",formatPrice(f.price)),create("p","meta",Yogi.address(f)),create("p","meta",Yogi.schedule(f)));const actions=create("div","preview-actions");const b=create("button","btn primary",Yogi.located(f)?"공간 자세히 보기":"상세 보기 · 지도 위치 없음");b.type="button";b.onclick=()=>openDetail(f);actions.append(b);$("mapPreview").replaceChildren(photo,body,actions);$("mapPreview").dataset.id=f.id;}const card=cards.get(f.id);if(document.body.dataset.view==="map"&&card&&matchMedia("(min-width:768px)").matches)card.scrollIntoView({block:"nearest",inline:"nearest"});}
+ if(f){sheet(true);if($("mapPreview").dataset.id!==f.id){const photo=create("div","preview-photo");const previewImage=makeImage(f);previewImage.loading="eager";photo.append(previewImage);const body=create("div","preview-body");body.append(create("p","type",(f.mine?"내 공간 · ":"")+Yogi.formLabel(f)+(Yogi.usesText(f)?" · "+Yogi.usesText(f):"")),create("h3","",f.title),priceEl("p","card-price",f.price),create("p","meta",Yogi.address(f)),create("p","meta",Yogi.schedule(f)));const actions=create("div","preview-actions");const b=create("button","btn primary",Yogi.located(f)?"공간 자세히 보기":"상세 보기 · 지도 위치 없음");b.type="button";b.onclick=()=>openDetail(f);actions.append(b);$("mapPreview").replaceChildren(photo,body,actions);$("mapPreview").dataset.id=f.id;}const card=cards.get(f.id);if(document.body.dataset.view==="map"&&card&&matchMedia("(min-width:768px)").matches)card.scrollIntoView({block:"nearest",inline:"nearest"});}
  else {$("mapPreview").replaceChildren();delete $("mapPreview").dataset.id;}
  updateMapList();
 }
@@ -87,10 +91,10 @@ function openDetail(f){
 function createCard(f,i){
  const c=create("article","space-card");c.dataset.id=f.id;c.dataset.selected="false";
  const photo=create("div","card-photo"),img=makeImage(f);img.loading=i?"lazy":"eager";photo.append(img);
- const info=create("div","card-info"),top=create("div","card-top"),price=create("p","card-price",formatPrice(f.price)),kind=create("span","card-badge",f.type);
+ const info=create("div","card-info"),top=create("div","card-top"),price=priceEl("p","card-price",f.price),kind=create("span","card-badge",Yogi.formLabel(f));
  photo.append(kind);top.append(price);
  const b=create("button","btn outline card-action");b.type="button";b.append(create("span","","공간 보기"));b.setAttribute("aria-label",f.title+" 공간 보기");b.addEventListener("click",()=>{if(document.body.dataset.view==="map"){select(f.id);if(Yogi.located(f))map.focus(f.id);else openDetail(f)}else openDetail(f)});
- info.append(top,create("h2","card-title",f.title),create("p","meta",Yogi.address(f)),create("p","purpose",f.purpose+" · "+Yogi.schedule(f)),b);c.append(photo,info,favoriteButton(f));return c;
+ info.append(top,create("h2","card-title",f.title),create("p","meta",Yogi.address(f)),create("p","purpose",(Yogi.usesText(f)||Yogi.formLabel(f))+" · "+Yogi.schedule(f)),b);c.append(photo,info,favoriteButton(f));return c;
 }
 function syncPins(){
  if($("mapPanel").hidden)return;
@@ -98,18 +102,18 @@ function syncPins(){
  const groups=new Map();for(const f of shown){if(f.mine)continue;const key=demoLocations[f.id].join(",");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  for(const [key,rs] of groups){let b=pins.get(key);if(!b){b=create("button","pin");b.type="button";pins.set(key,b);$("mapCanvas").append(b)}
  const f=rs[0];b.dataset.ids=rs.map(x=>x.id).join(",");b.style.left=f.id==="e"?"27%":f.xy[0]+"%";b.style.top=f.id==="e"?"24%":f.xy[1]+"%";
- b.textContent=rs.length>1?rs.length+"개 공간":formatPrice(f.price);b.setAttribute("aria-label",rs.length>1?rs.length+"개 공간 같은 위치":f.title+" "+formatPrice(f.price));
+ b.textContent=rs.length>1?rs.length+"개 공간":pinPrice(f.price);b.setAttribute("aria-label",rs.length>1?rs.length+"개 공간 같은 위치":f.title+" "+pinPrice(f.price));
  b.onclick=()=>rs.length>1?openGroup(rs.map(x=>x.id)):select(f.id);b.hidden=false;b.setAttribute("aria-pressed",String(rs.some(x=>x.id===selected)))}
  for(const [k,p] of pins)p.hidden=!groups.has(k);
 
  groupIds=groupIds.filter(id=>shown.some(f=>f.id===id));select(selected,{keepGroup:true});
 }
-function render(){const q=query.trim().toLowerCase();shown=fixtures.filter(f=>(!onlyFavorites||savedIds.has(f.id))&&(type==="전체 유형"||f.type===type)&&(purpose==="전체"||f.purpose===purpose)&&(timeFilter==="all"||availability[f.id]===timeFilter||availability[f.id]==="always")&&(locationMode?true:(!q||Yogi.matches(f,q))));if(locationMode&&areaIds===null)areaIds=new Set(shown.filter(f=>near(demoLocations[f.id],locationCenter)).map(f=>f.id));const ids=new Set(shown.map(f=>f.id));if(!ids.has(selected))selected=null;applyScope();$("clear").hidden=!(q||type!=="전체 유형"||purpose!=="전체"||timeFilter!=="all");syncPins();if($("mapPanel").hidden)select(selected);}
+function render(){const q=query.trim().toLowerCase();shown=fixtures.filter(f=>(!onlyFavorites||savedIds.has(f.id))&&(type==="전체 형태"||Yogi.form(f)===type)&&(purpose==="전체"||Yogi.uses(f).includes(purpose))&&(period==="all"||f.units.includes(period))&&(timeFilter==="all"||availability[f.id]===timeFilter||availability[f.id]==="always")&&(locationMode?true:(!q||Yogi.matches(f,q))));if(locationMode&&areaIds===null)areaIds=new Set(shown.filter(f=>near(demoLocations[f.id],locationCenter)).map(f=>f.id));const ids=new Set(shown.map(f=>f.id));if(!ids.has(selected))selected=null;applyScope();$("clear").hidden=!(q||type!=="전체 형태"||purpose!=="전체"||period!=="all"||timeFilter!=="all");syncPins();if($("mapPanel").hidden)select(selected);}
 function schedule(){$("queryClear").hidden=!$("query").value;clearTimeout(timer);if(compose)return;timer=setTimeout(()=>{areaIds=null;locationMode=false;locationCenter=null;map.searchLocation("");query=$("query").value;render()},250)}
 function setType(t){areaIds=null;if(!compose){clearTimeout(timer);query=$("query").value;}type=t;$("typesLabel").textContent=t;for(const b of $("typeOptions").children)b.setAttribute("aria-pressed",String(b.dataset.type===t));$("types").open=false;render()}
-function reset(){onlyFavorites=false;$("favoritesOnly").setAttribute("aria-pressed","false");locationMode=false;locationCenter=null;areaIds=null;groupIds=[];timeFilter="all";$("timeFilter").value="all";clearTimeout(timer);type="전체 유형";purpose="전체";query="";$("query").value="";$("queryClear").hidden=true;setType(type);for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));render();map.searchLocation("");map.fit()}
+function reset(){onlyFavorites=false;$("favoritesOnly").setAttribute("aria-pressed","false");locationMode=false;locationCenter=null;areaIds=null;groupIds=[];timeFilter="all";$("timeFilter").value="all";clearTimeout(timer);type="전체 형태";purpose="전체";period="all";for(const b of document.querySelectorAll("[data-period]"))b.setAttribute("aria-pressed",String(b.dataset.period==="all"));query="";$("query").value="";$("queryClear").hidden=true;setType(type);for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));render();map.searchLocation("");map.fit()}
 for(const [i,f] of fixtures.entries()){const c=createCard(f,i);cards.set(f.id,c);$("cards").append(c)}
-for(const t of ["전체 유형","나대지","상가","주택","사무실","공장·창고","기타 공간"]){const b=create("button","",t);b.type="button";b.dataset.type=t;b.setAttribute("aria-pressed",String(t===type));b.onclick=()=>{setType(t);$("types").querySelector("summary").focus()};$("typeOptions").append(b)}
+for(const t of ["전체 형태",...Yogi.FORMS]){const b=create("button","",t);b.type="button";b.dataset.type=t;b.setAttribute("aria-pressed",String(t===type));b.onclick=()=>{setType(t);$("types").querySelector("summary").focus()};$("typeOptions").append(b)}
 $("query").addEventListener("compositionstart",()=>{compose=true;clearTimeout(timer)});
 $("query").addEventListener("compositionend",()=>{compose=false;schedule()});
 $("query").addEventListener("input",schedule);
@@ -119,6 +123,8 @@ $("favoriteUndo").onclick=()=>{const id=undoId;undoId=null;if(id&&!savedIds.has(
 function submitSearch(){clearTimeout(timer);areaIds=null;locationMode=false;locationCenter=null;query=$("query").value;render();if(query.trim()&&(!shown.length||document.body.dataset.placeOpen==="true")){locationMode=true;render();map.searchLocation(query)}else map.searchLocation("")}
 $("filters").onsubmit=e=>{e.preventDefault();if(!compose)submitSearch()};
 document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);query=$("query").value;}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
+/* 기간 필터: 해당 단위 요금이 있는 공간만 */
+document.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);query=$("query").value;}areaIds=null;period=b.dataset.period;document.querySelectorAll("[data-period]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
 $("types").addEventListener("toggle",()=>{$("types").querySelector("summary").setAttribute("aria-expanded",String($("types").open));});$("types").querySelector("summary").setAttribute("aria-controls","typeOptions");$("types").querySelector("summary").setAttribute("aria-expanded","false");
 document.addEventListener("pointerdown",e=>{if(!$("types").contains(e.target))$("types").open=false});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("types").open){$("types").open=false;$("types").querySelector("summary").focus()}});
@@ -129,7 +135,7 @@ function setView(next){const p=$("mapPanel");if(document.body.dataset.view===nex
  if(p.hidden){map.close();$("showList").focus({preventScroll:true})}
  else{syncPins();map.open();if(selected)map.focus(selected);if(matchMedia("(max-width:767px)").matches)window.scrollTo(0,0)}
 }
-$("toggleMap").onclick=()=>setView("map");function returnHome(register=false){sessionStorage.setItem("yogi-r16-return",JSON.stringify({type,purpose,timeFilter,query:$("query").value,areaIds:locationMode&&!locationCenter?null:areaIds&&[...areaIds],locationCenter,onlyFavorites}));location.href="host.html";}
+$("toggleMap").onclick=()=>setView("map");function returnHome(register=false){sessionStorage.setItem("yogi-r16-return",JSON.stringify({type,purpose,period,timeFilter,query:$("query").value,areaIds:locationMode&&!locationCenter?null:areaIds&&[...areaIds],locationCenter,onlyFavorites}));location.href="host.html";}
 $("showList").onclick=()=>setView("list");document.querySelector("a.brand").onclick=e=>{e.preventDefault();location.href="index.html"};document.addEventListener("click",e=>{if(e.target.closest("#register")){e.preventDefault();e.stopImmediatePropagation();returnHome(true)}},true);
 $("mapFilterToggle").onclick=()=>{const b=$("mapFilterToggle"),next=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(next));document.body.dataset.filterOpen=String(next);if(!next)$("types").open=false};
 
@@ -153,6 +159,7 @@ Yogi.onChange(({listings,favorites})=>{
 $("query").value=query;$("queryClear").hidden=!query;$("favoritesOnly").setAttribute("aria-pressed",String(onlyFavorites));$("timeFilter").value=timeFilter;$("typesLabel").textContent=type;
 for(const b of $("typeOptions").children)b.setAttribute("aria-pressed",String(b.dataset.type===type));
 for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));
+for(const b of document.querySelectorAll("[data-period]"))b.setAttribute("aria-pressed",String(b.dataset.period===period));
 render();
 const initialSpace=fixtures.find(f=>f.id===selected);
 if(initialSpace&&Yogi.located(initialSpace)){map.focus(initialSpace.id)}else if(initialSpace){
