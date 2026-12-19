@@ -416,3 +416,4 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 /* 12/20: 거리뷰 지점 고르기 — 도로는 굵은 핑크, 바탕은 흐리게 */
 .road-picking img[src*="mt=ps"]{filter:hue-rotate(115deg) saturate(3.2) brightness(1.08) drop-shadow(0 0 1px #FF2D87) drop-shadow(0 0 1.5px #FF2D87)}
 .road-picking img[src*="nrbe.pstatic.net/styles/"]:not([src*="mt=ps"]){filter:grayscale(.75) brightness(1.06) contrast(.9)}
+.r6-road-panel.docked{border-radius:0;box-shadow:-8px 0 24px rgba(0,0,0,.18);border-left:2px solid #FF2D87}
