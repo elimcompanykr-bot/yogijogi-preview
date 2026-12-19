@@ -1,0 +1,221 @@
+/* 요기조기 휴대폰 전용 (1220w_C) — 767px 이하만. PC는 이 파일 영향 없음. */
+.m-tabs,.m-map-pill,.m-sheet-head,.m-scrim,.m-sheet,.m-fab,.m-badge,.m-road-grip{display:none}
+.h-kinds .m-kind-ic{display:none}
+#detail .dialog-head .sd-icons{display:flex;gap:8px;margin-left:auto;flex:none;align-items:center}
+#detail .sd-ic{width:44px;height:44px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #141416;color:#141416;display:grid;place-items:center;cursor:pointer;flex:none}
+#detail .sd-ic:hover{background:#F6F4EF}
+#detail .sd-ic:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
+.yj-share-toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9;background:#141416;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;max-width:90vw;overflow-wrap:anywhere}
+.yj-share-toast[hidden]{display:none}
+.yj-mapfail{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 14px;border:1.5px solid #141416;border-radius:12px;background:#fff;font-size:14px;font-weight:600}
+.yj-mapfail[hidden]{display:none}
+.yj-mapfail .btn{min-height:40px;color:#FF2D87;font-weight:800}
+
+@media (max-width:767px){
+  :root{--m-tab:56px;--m-sb:env(safe-area-inset-bottom,0px);--m-st:env(safe-area-inset-top,0px);--m-pink:#FF2D87;--m-ink:#141416;--m-line:rgba(20,20,22,.12)}
+  body{word-break:keep-all;overflow-wrap:break-word}
+
+  /* ---------- 탭 바 ---------- */
+  .m-tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:70;height:calc(var(--m-tab) + var(--m-sb));padding:0 4px var(--m-sb);background:#fff;border-top:1px solid var(--m-line);box-shadow:0 -2px 12px rgba(0,0,0,.04)}
+  .m-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;color:#77726A;text-decoration:none;font-size:11px;font-weight:700;letter-spacing:-.02em;-webkit-tap-highlight-color:transparent}
+  .m-tab .m-ic{display:grid;place-items:center;width:28px;height:28px}
+  .m-tab[aria-current=page]{color:var(--m-ink)}
+  .m-tab[aria-current=page] .m-ic svg{stroke-width:2.3}
+  .m-tab-add .m-ic{width:40px;height:30px;border-radius:999px;background:var(--m-pink);color:#fff;border:1.5px solid var(--m-ink)}
+  .m-tab-add .m-ic svg{width:20px;height:20px}
+  .m-tab-add[aria-current=page] .m-lb{color:var(--m-pink)}
+  body.m-has-tabs{padding-bottom:calc(var(--m-tab) + var(--m-sb))}
+  /* 다른 페이지의 아래 고정 막대는 탭 바 위로 */
+  body.m-has-tabs #toast,body.m-has-tabs .toast,body.m-has-tabs #favoriteToast{bottom:calc(var(--m-tab) + var(--m-sb) + 12px)!important}
+
+  body.m-has-tabs .bd-bar{bottom:calc(var(--m-tab) + var(--m-sb))!important;padding-bottom:10px!important}
+  body.m-has-tabs .bd-backdrop{z-index:78!important}
+  body.m-has-tabs .bd-sheet{z-index:79!important}
+  body.m-has-tabs .bd-toast{bottom:calc(var(--m-tab) + var(--m-sb) + 76px)!important}
+  html body.yj-host.m-has-tabs #regForm .modal-actions{bottom:calc(var(--m-tab) + var(--m-sb))!important}
+
+  body.m-has-tabs .host-switch,body.m-has-tabs.bd-page #register{display:none!important}
+
+  /* ---------- 첫 화면(index) ---------- */
+  .yj-home .yj-rise,.yj-home .yj-paste{opacity:1!important;animation-name:m-up!important}
+  .h-kinds .m-kind-ic{display:inline-grid;place-items:center;width:30px;height:30px;margin-right:6px;vertical-align:middle}
+  .h-kinds .m-kind-ic svg{width:26px;height:26px;fill:none;stroke:var(--m-ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  .h-kinds .m-kind-ic .a{stroke:var(--m-pink)}.h-kinds .m-kind-ic .f{fill:var(--m-pink)}
+  .h-kinds .yj-zone{display:none!important}
+  .h-kinds{display:grid!important;grid-template-columns:1fr 1fr;gap:10px 12px!important}
+  .h-kinds li{display:flex!important;align-items:center;margin:0!important}
+
+  /* ---------- 지도 화면: 앱 방식 ---------- */
+  html:has(body.m-app[data-view=map]){overflow:hidden;overscroll-behavior:none;height:100%}
+  body.m-app[data-view=map]{overflow:hidden;height:100dvh;padding-bottom:0}
+  body.m-app[data-view=map] .intro,
+  body.m-app[data-view=map] .results-header,
+  body.m-app[data-view=map] .map-heading,
+  body.m-app[data-view=map] #r6Naver,
+  body.m-app[data-view=map] #r7NaverTools,
+  body.m-app[data-view=map] #r6Kakao,
+  body.m-app[data-view=map] #r11KakaoTools,
+  body.m-app[data-view=map] .map-mode,
+  body.m-app[data-view=map] #areaSearch,
+  body.m-app[data-view=map] #visibleCount,
+  body.m-app[data-view=map] .map-zoom,
+  body.m-app #filters .search-submit,
+  body.m-app #filters .dropdown,
+  body.m-app #filters #periodDrop,
+  body.m-app #filters > #purposeChoices,
+  body.m-app #mapControls .tray-handle,
+  body.m-app #sheetToggle,
+  body.m-app #mapInfo{display:none!important}
+
+  /* 위: 로고(작게) + 검색 + 필터 한 줄 */
+  body.m-app .masthead{position:fixed!important;top:calc(8px + var(--m-st));left:8px;z-index:41;width:48px;height:48px;padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  body.m-app .masthead .mast-inner{padding:0!important;margin:0!important;height:48px;min-height:0!important;max-width:none!important;display:block}
+  body.m-app .masthead .yj-word,body.m-app .masthead .yj-head-tools{display:none!important}
+  body.m-app .masthead .brand{display:grid!important;place-items:center;width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.16);border:1px solid var(--m-line);margin:0!important;padding:0!important}
+  body.m-app .masthead .yj-sym{width:26px!important;height:26px!important;margin:0!important}
+  body.m-app .shell{padding:0!important;margin:0!important;max-width:none!important}
+  body.m-app #filters{position:fixed!important;top:calc(8px + var(--m-st));left:64px;right:8px;z-index:40;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;display:block!important}
+  body.m-app #filters .search-group{display:flex!important;gap:6px;align-items:center;margin:0!important;padding:0!important;grid-template-columns:none!important}
+  body.m-app #filters .field:not(.time-field){flex:1;min-width:0;margin:0!important}
+  body.m-app #filters .field:not(.time-field)>label{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  body.m-app #filters .search-field{height:48px!important;min-height:48px!important;border-radius:24px!important;background:#fff!important;border:1px solid var(--m-line)!important;box-shadow:0 2px 10px rgba(0,0,0,.16)!important}
+  body.m-app #filters #query{height:46px!important;min-height:0!important;font-size:16px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  body.m-app #mapFilterToggle{display:inline-flex!important;align-items:center;justify-content:center;position:relative;flex:0 0 auto;height:48px!important;min-height:48px!important;min-width:60px;padding:0 14px!important;border-radius:24px!important;background:#fff!important;color:var(--m-ink)!important;border:1px solid var(--m-line)!important;box-shadow:0 2px 10px rgba(0,0,0,.16)!important;font-size:15px!important;font-weight:800}
+  body.m-app .m-badge{display:grid;place-items:center;position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--m-pink);color:#fff;font-size:12px;font-weight:800;border:1.5px solid #fff}
+  body.m-app .m-badge[hidden]{display:none}
+
+  /* 지도: 화면 전체 */
+  body.m-app[data-view=map] .results-layout{display:block!important;margin:0!important;padding:0!important}
+  body.m-app[data-view=map] #mapPanel{position:fixed!important;inset:0!important;z-index:1;margin:0!important;border:0!important;border-radius:0!important;height:auto!important;max-height:none!important;min-height:0!important;width:auto!important;box-shadow:none!important;background:#ECE8E1}
+  body.m-app[data-view=map] .map-viewport{isolation:isolate;z-index:0!important;position:absolute!important;inset:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important}
+  body.m-app[data-view=map] #liveMap,body.m-app[data-view=map] #mapCanvas,body.m-app[data-view=map] .map-connection{position:absolute!important;inset:0!important;height:auto!important;min-height:0!important;border-radius:0!important}
+  body.m-app[data-view=map] .map-connection{padding-bottom:180px}
+  /* 네이버 로고·축척은 시트 위로 */
+  body.m-app[data-view=map] #liveMap{bottom:calc(var(--m-tab) + var(--m-sb) + 64px)!important}
+
+  /* 장소 검색·주변 시설 결과: 검색줄 아래 카드 */
+  body.m-app[data-view=map] #r6Bar{position:fixed!important;top:calc(64px + var(--m-st));left:8px;right:62px;z-index:39;margin:0!important;padding:0!important;background:transparent!important;border:0!important;display:block}
+  body.m-app[data-view=map] #r6Bar[hidden]{display:none!important}
+  body.m-app[data-view=map] #r8Poi:not([hidden]),body.m-app[data-view=map] #r10PlacePanel:not([hidden]),body.m-app[data-view=map] #r6Notice:not([hidden]){display:block;background:#fff;border:1px solid var(--m-line);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.14);padding:10px;max-height:40dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:6px}
+
+  /* 오른쪽 세로 원형 버튼 */
+  body.m-app[data-view=map] #mapTools{position:static!important}
+  body.m-app[data-view=map] .r11-map-actions{position:fixed!important;top:calc(66px + var(--m-st))!important;right:8px!important;left:auto!important;bottom:auto!important;z-index:38;display:flex!important;flex-direction:column;gap:8px;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  body.m-app[data-view=map] .r11-map-actions>button,body.m-app[data-view=map] #fitMap{width:46px!important;height:46px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#fff!important;color:var(--m-ink)!important;border:1px solid var(--m-line)!important;box-shadow:0 2px 10px rgba(0,0,0,.16)!important;display:grid!important;place-items:center;margin:0!important}
+  body.m-app[data-view=map] .r11-map-actions>button span,body.m-app[data-view=map] #fitMap span{display:none!important}
+  body.m-app[data-view=map] .r11-map-actions>button[aria-pressed=true]{background:var(--m-ink)!important;color:#fff!important}
+  body.m-app[data-view=map] #fitMap{position:fixed!important;top:calc(66px + 3*54px + var(--m-st))!important;right:8px!important;left:auto!important;bottom:auto!important;z-index:38}
+  body.m-app .m-fab{display:grid}
+  body.m-app[data-msnap=full] .r11-map-actions,body.m-app[data-msnap=full] #fitMap{visibility:hidden}
+  body.m-app[data-view=list] .shell{padding:calc(66px + var(--m-st)) 12px 90px!important}
+  body.m-app[data-view=map] #r11MapMessage:not([hidden]),body.m-app[data-view=map] #r12RoadPickBar:not([hidden]){position:fixed!important;top:calc(64px + var(--m-st))!important;left:8px!important;right:62px!important;bottom:auto!important;z-index:42;background:#141416!important;color:#fff!important;border-radius:14px!important;padding:10px 12px!important;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+  body.m-app[data-view=map] #r12RoadPickBar button{min-height:40px;border-radius:10px;background:#fff;color:#141416;border:0;padding:0 12px;font-weight:700}
+
+  /* ---------- 아래 시트 3단 ---------- */
+  body.m-app[data-view=map] #mapControls{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:calc(var(--m-tab) + var(--m-sb))!important;z-index:36;height:64px;max-height:none!important;min-height:0!important;margin:0!important;padding:0 0 8px!important;display:flex!important;flex-direction:column;background:#fff!important;border:0!important;border-top:1px solid var(--m-line)!important;border-radius:18px 18px 0 0!important;box-shadow:0 -4px 18px rgba(0,0,0,.12)!important;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;transition:height .26s cubic-bezier(.2,.8,.2,1);transform:none!important;width:auto!important}
+  body.m-app[data-view=map] #mapControls.m-dragging{transition:none}
+  body.m-app[data-view=map][data-msnap=peek] #mapControls{overflow:hidden}
+  body.m-app .m-sheet-head{display:flex;align-items:center;justify-content:center;position:sticky;top:0;z-index:3;flex:0 0 auto;min-height:64px;padding:14px 16px 8px;background:#fff;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+  body.m-app .m-grip{display:block;position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#D4D0C8}
+  body.m-app .m-sheet-title{font-size:16px;font-weight:800;letter-spacing:-.03em;color:var(--m-ink)}
+  body.m-app .m-sheet-back{position:absolute;left:8px;top:12px;min-height:44px;padding:0 12px;border:0;background:transparent;font-size:15px;font-weight:700;color:var(--m-ink)}
+  body.m-app .m-sheet-back[hidden]{display:none}
+  body.m-app #mapControls .tray-header{display:none!important}
+  body.m-app #mapControls #mapList{display:none!important}
+  body.m-app[data-group=true] #mapControls #mapList{display:block!important;margin:0 12px!important}
+  body.m-app[data-group=true] #mapControls #mapList summary{display:none}
+  body.m-app[data-group=true] #mapControls #cards{display:none!important}
+  body.m-app #mapControls #mapOffers button{min-height:56px}
+  body.m-app #mapControls #mapEmpty{display:none!important}
+  /* 선택: 카드 1장 + 자세히 */
+  body.m-app #mapControls #mapPreview:not([hidden]){display:grid!important;grid-template-columns:120px 1fr;gap:12px;margin:0 12px!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;position:static!important;width:auto!important}
+  body.m-app #mapControls #mapPreview .preview-photo{width:120px;height:120px;border-radius:12px;overflow:hidden;margin:0!important}
+  body.m-app #mapControls #mapPreview .preview-photo img{width:100%;height:100%;object-fit:cover}
+  body.m-app #mapControls #mapPreview .preview-body{min-width:0;padding:0!important}
+  body.m-app #mapControls #mapPreview .preview-body h3{font-size:16px;margin:2px 0 4px;line-height:1.3}
+  body.m-app #mapControls #mapPreview .preview-body .type,body.m-app #mapControls #mapPreview .preview-body .meta{font-size:13px;margin:0 0 2px;color:#625e56}
+  body.m-app #mapControls #mapPreview .card-price{font-size:16px;margin:0 0 2px;white-space:nowrap}
+  body.m-app #mapControls #mapPreview .preview-actions{grid-column:1/-1;margin:0!important;padding:0!important}
+  body.m-app #mapControls #mapPreview .preview-actions .btn{width:100%;min-height:48px;border-radius:12px}
+  body.m-app[data-view=map] #mapPreview:not([hidden])~#cards{display:none!important}
+
+  /* 시트 안 카드 2열 */
+  body.m-app #mapControls #cards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:0!important;padding:2px 12px 12px!important;flex:0 0 auto;align-items:stretch}
+  body.m-app #mapControls .empty{grid-column:1/-1}
+  body.m-app .space-card[hidden]{display:none!important}
+  body.m-app .space-card{display:flex!important;flex-direction:column;min-width:0;height:100%;margin:0!important}
+  body.m-app .space-card .card-photo{aspect-ratio:4/3;height:auto!important;border-radius:12px;overflow:hidden}
+  body.m-app .space-card .card-photo img{width:100%;height:100%;object-fit:cover}
+  body.m-app .space-card .card-info{display:flex;flex-direction:column;flex:1;min-width:0;padding:8px 2px 0!important;gap:2px}
+  body.m-app .space-card .card-price{display:block;margin:0!important;font-size:15px!important;line-height:1.3}
+  body.m-app .space-card .card-price .yj-amt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.m-app .space-card .card-price .yj-more{display:block;font-size:11px!important;font-weight:600;color:#77726A;margin:0!important;white-space:nowrap}
+  body.m-app .space-card .card-title{font-size:14px!important;line-height:1.35;margin:2px 0 0!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+  body.m-app .space-card .meta,body.m-app .space-card .purpose{font-size:12px!important;color:#625e56;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.m-app .space-card .yj-sib-link{min-height:44px;margin-top:auto;text-align:left;font-size:13px;font-weight:700;padding:0;background:none;border:0;color:var(--m-ink)}
+  body.m-app .space-card .card-action{display:none!important}
+  body.m-app .space-card .favorite-toggle{min-width:44px;min-height:44px}
+  body.m-app .yj-sibs button,body.m-app .yj-sib{min-height:44px}
+
+  /* "지도 보기" 알약(시트 펼침·목록 보기) */
+  body.m-app .m-map-pill{display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--m-tab) + var(--m-sb) + 14px);z-index:45;height:44px;padding:0 20px;align-items:center;border-radius:22px;border:0;background:var(--m-ink);color:#fff;font-size:15px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  body.m-app .m-map-pill[hidden]{display:none}
+
+  /* 필터·지도 설정 시트 */
+  body.m-app .m-scrim{display:block;position:fixed;inset:0;z-index:80;background:rgba(20,20,22,.4)}
+  body.m-app .m-scrim[hidden]{display:none}
+  body.m-app .m-sheet{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:0;z-index:81;max-height:86dvh;background:#fff;border-radius:18px 18px 0 0;padding-bottom:var(--m-sb);transform:translateY(16px);transition:transform .22s ease;box-shadow:0 -6px 24px rgba(0,0,0,.2)}
+  body.m-app .m-sheet.on{transform:none}
+  body.m-app .m-sheet[hidden]{display:none}
+  body.m-app .m-pop-head{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 18px;border-bottom:1px solid var(--m-line)}
+  body.m-app .m-pop-head strong{font-size:18px;font-weight:800}
+  body.m-app .m-x{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--m-ink)}
+  body.m-app .m-pop-body{overflow:auto;overscroll-behavior:contain;padding:6px 18px 12px}
+  body.m-app .m-sec{padding:12px 0;border-bottom:1px solid var(--m-line)}
+  body.m-app .m-sec:last-child{border-bottom:0}
+  body.m-app .m-sec h3{margin:0 0 10px;font-size:15px;font-weight:800}
+  body.m-app .m-sec .option-list,body.m-app .m-sec .choice-group,body.m-app .m-chips{display:flex!important;flex-wrap:wrap;gap:8px;position:static!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0!important;background:none!important;max-height:none!important;width:auto!important;overflow:visible!important}
+  body.m-app .m-sec .option-list button,body.m-app .m-sec .choice-group button,body.m-app .m-chips button,body.m-app .m-wants-toggle,body.m-app .m-fav-only{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--m-line);background:#fff;font-size:15px;font-weight:700;color:var(--m-ink);display:inline-flex;align-items:center;gap:6px;width:auto!important}
+  body.m-app .m-sec [aria-pressed=true]{background:var(--m-ink)!important;color:#fff!important;border-color:var(--m-ink)!important}
+  body.m-app .m-sec .yj-form-ic svg,body.m-app .m-sec svg{width:22px;height:22px}
+  body.m-app .m-sec .time-field{margin:0!important;display:block!important}
+  body.m-app .m-sec .time-field label{display:none}
+  body.m-app .m-sec .time-field select{width:100%;height:48px;border-radius:12px;font-size:16px;padding:0 12px;border:1.5px solid var(--m-line);background:#fff}
+  body.m-app .m-pop-foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--m-line)}
+  body.m-app .m-pop-foot button{min-height:52px;border-radius:14px;font-size:16px;font-weight:800;border:1.5px solid var(--m-ink);background:#fff;color:var(--m-ink)}
+  body.m-app .m-pop-foot .m-apply{background:var(--m-ink);color:#fff}
+
+  /* 구해요 핀 */
+  .m-want-pin{display:inline-flex;align-items:center;gap:5px;transform:translate(0,0);text-decoration:none;white-space:nowrap}
+  .m-want-pin i{width:28px;height:28px;border-radius:50%;border:2.5px dashed #FF2D87;background:rgba(255,45,135,.14);box-sizing:border-box;flex:0 0 auto}
+  .m-wz-far .m-want-pin span{display:none}
+  .m-wz-far .m-want-pin i{width:20px;height:20px;border-width:2px}
+  .m-want-pin span{font:700 11px/1 Pretendard,system-ui,sans-serif;color:#141416;background:#fff;border:1.5px dashed #FF2D87;border-radius:999px;padding:5px 8px;letter-spacing:-.02em}
+
+  /* 거리뷰: 지도 위 60% 시트 */
+  body.m-app[data-view=map] #r6RoadPanel:not([hidden]){position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:calc(var(--m-tab) + var(--m-sb))!important;width:auto!important;height:var(--m-road-h,60dvh)!important;min-height:0!important;max-height:none!important;z-index:44;margin:0!important;border-radius:18px 18px 0 0!important;padding:16px 12px 10px!important;background:#fff!important;box-shadow:0 -6px 22px rgba(0,0,0,.22)!important;display:flex!important;flex-direction:column}
+  body.m-app:has(#r6RoadPanel:not([hidden])) #mapControls,body.m-app:has(#r6RoadPanel:not([hidden])) .m-map-pill{display:none!important}
+  body.m-app .m-road-grip{display:block;position:absolute!important;top:0!important;left:0!important;right:0!important;width:auto!important;height:22px!important;margin:0!important;background:transparent!important;touch-action:none;cursor:ns-resize}
+  body.m-app .m-road-grip::after{content:"";position:absolute;top:7px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#D4D0C8}
+  body.m-app #r6RoadPanel button{min-height:44px;min-width:44px}
+  body.m-app #r6RoadCanvas{flex:1;min-height:0!important;height:auto!important;border-radius:12px;overflow:hidden}
+
+  /* 상세: 뒤 화면 잠금 */
+  html:has(dialog[open]){overflow:hidden}
+  dialog#detail{overscroll-behavior:contain}
+  dialog#detail .sd-bar{opacity:1!important;transform:none!important}
+  dialog#detail .dialog-head .btn,dialog#detail #closeDetail{min-width:44px;min-height:44px}
+  body.m-app .yj-share-toast{bottom:110px}
+
+  /* 목록 보기(지도 실패 등) */
+  body.m-app[data-view=list] #mapControls{display:none!important}
+  body.m-app[data-view=list] .masthead{position:sticky!important}
+
+  /* Galaxy 360 등 좁은 폭 헤더 간격 */
+  @media (max-width:380px){
+    .masthead .mast-inner,.header .header-inner{gap:6px!important;padding-left:12px!important;padding-right:12px!important}
+    .yj-head-tools{gap:6px!important}
+    .yj-head-tools .btn,.host-switch{padding-left:10px!important;padding-right:10px!important;font-size:13px!important}
+  }
+}
+@keyframes m-up{from{transform:translateY(10px)}to{transform:none}}

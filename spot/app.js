@@ -27,6 +27,7 @@ function setFavorites(on){onlyFavorites=on;areaIds=null;groupIds=[];$("favorites
 
 const availability=Object.fromEntries(fixtures.map(f=>[f.id,Yogi.times[f.time]]));
 const demoLocations=Object.fromEntries(fixtures.map(f=>[f.id,f.coords]));
+const MOBILE=()=>matchMedia("(max-width:767px)").matches;let autoArea=0;
 let groupIds=[], viewportIds=null, areaIds=null,locationMode=false,locationCenter=null;
 const near=(a,b)=>!!a&&!!b&&Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180))<=2;
 try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=["전체 형태",...Yogi.FORMS].includes(previous.type)?previous.type:"전체 형태";purpose=previous.purpose;period=["all",...Yogi.UNITS].includes(previous.period)?previous.period:"all";timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
@@ -46,7 +47,7 @@ function openBuilding(list){
  for(const f of list){const b=create("button","yj-bld-item");b.type="button";b.dataset.id=f.id;const ph=create("span","yj-bld-ph");const im=makeImage(f);im.loading="eager";ph.append(im);const tx=create("span","yj-bld-tx");tx.append(create("b","",Yogi.spot(f)||Yogi.formLabel(f)),create("span","",f.title),priceEl("strong","",f.price));b.append(ph,tx,create("i","yj-bld-go","›"));b.onclick=()=>{d.close();select(f.id);openDetail(f)};ul.append(b)}
  d.replaceChildren(head,create("p","yj-bld-addr",list[0].address),ul);if(!d.open)d.showModal();ul.firstChild?.focus();
 }
-const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;}});
+const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;/* 1220w_C: 휴대폰은 '이 지역에서 찾기' 없이 지도가 멈추면 목록 자동 갱신 */if(MOBILE()&&viewportIds&&!locationMode&&document.body.dataset.view==="map"&&!PREVIEW){clearTimeout(autoArea);autoArea=setTimeout(()=>{if(!viewportIds||locationMode)return;areaIds=new Set(viewportIds);if(!groupIds.length){applyScope();updateMapList();$("mapInfo").textContent=selected?"선택한 공간":scoped().length+"개 공간"}},200)}}});
 /* 1220w: '이 지역에서 찾기'는 사용자가 지도를 직접 움직였을 때만 */
 let userMoved=false;
 {const lm=$("liveMap"),mark=()=>{userMoved=true;if(viewportIds)$("areaSearch").disabled=false};let down=null;
@@ -115,7 +116,12 @@ function openDetail(f){
      render();map.searchLocation(query);
    }
  },{siblings:sibs.map(g=>g.original),openSibling(id){const g=fixtures.find(x=>x.id===id);if(g){select(g.id);openDetail(g)}}});
+ detailUrl(f.id);
 }
+/* 1220w_C: 상세 = 고유 주소(map.html?space=ID). 열면 주소 바뀜, 닫거나 뒤로 가면 원래대로 */
+function detailUrl(id){if(PREVIEW)return;try{const u=new URL(location.href);if(u.searchParams.get("space")===id)return;u.searchParams.set("space",id);const st={...(history.state&&typeof history.state==="object"?history.state:{}),yjDetail:id};if(history.state&&history.state.yjDetail)history.replaceState(st,"",u);else history.pushState(st,"",u)}catch{}}
+$("detail").addEventListener("close",()=>{if(PREVIEW)return;try{if(history.state&&history.state.yjDetail){history.back();return}const u=new URL(location.href);if(u.searchParams.has("space")){u.searchParams.delete("space");history.replaceState(history.state,"",u)}}catch{}});
+window.addEventListener("popstate",()=>{const d=$("detail");if(d.open&&!(history.state&&history.state.yjDetail))d.close()});
 function createCard(f,i){
  const c=create("article","space-card");c.dataset.id=f.id;c.dataset.selected="false";
  const photo=create("div","card-photo"),img=makeImage(f);img.loading=i?"lazy":"eager";photo.append(img);
@@ -187,13 +193,16 @@ document.addEventListener("pointerdown",e=>{if(!$("types").contains(e.target))$(
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("types").open){$("types").open=false;$("types").querySelector("summary").focus()}});
 $("clear").onclick=reset;
 $("timeFilter").onchange=()=>{areaIds=null;timeFilter=$("timeFilter").value;render()};
-function setView(next){const p=$("mapPanel");if(document.body.dataset.view===next)return;
+function setView(next){const p=$("mapPanel");if(document.body.dataset.view===next&&p.dataset.opened===next)return;p.dataset.opened=next;try{const u=new URL(location.href);if(u.searchParams.get("view")!==next&&!PREVIEW){u.searchParams.set("view",next);history.replaceState(history.state,"",u)}}catch{}
  document.body.dataset.view=next;for(const [id,c] of cards){const b=c.querySelector(".card-action");b.firstElementChild.textContent=next==="map"&&Yogi.located(fixtures.find(f=>f.id===id))?"지도에서 보기":"공간 보기";b.setAttribute("aria-label",fixtures.find(f=>f.id===id).title+" "+b.firstElementChild.textContent)}p.hidden=next==="list";$("toggleMap").setAttribute("aria-pressed",String(next==="map"));$("showList").setAttribute("aria-pressed",String(next==="list"));
  if(p.hidden){map.close();$("showList").focus({preventScroll:true})}
  else{syncPins();map.open();if(selected)map.focus(selected);if(matchMedia("(max-width:767px)").matches)window.scrollTo(0,0)}
 }
 $("toggleMap").onclick=()=>setView("map");function returnHome(register=false){sessionStorage.setItem("yogi-r16-return",JSON.stringify({type,purpose,period,timeFilter,query:$("query").value,areaIds:locationMode&&!locationCenter?null:areaIds&&[...areaIds],locationCenter,onlyFavorites}));location.href="host.html";}
-$("showList").onclick=()=>setView("list");document.querySelector("a.brand").onclick=e=>{e.preventDefault();location.href="index.html"};document.addEventListener("click",e=>{if(e.target.closest("#register")){e.preventDefault();e.stopImmediatePropagation();returnHome(true)}},true);
+$("showList").onclick=()=>setView("list");
+/* 1220w_C: 지도 연결 실패 → 빈 화면 대신 목록 + 안내 */
+document.addEventListener("yj-map-fail",()=>{if(PREVIEW||document.body.dataset.view!=="map")return;setView("list");let n=$("mapFailNote");if(!n){n=create("div","yj-mapfail");n.id="mapFailNote";n.setAttribute("role","status");n.append(create("span","","지도를 불러오지 못해 목록으로 보여 드려요"));const b=create("button","btn text","다시 시도");b.type="button";b.onclick=()=>{n.hidden=true;setView("map")};n.append(b);document.querySelector(".results-layout").before(n)}n.hidden=false});
+document.addEventListener("yj-map-live",()=>{const n=$("mapFailNote");if(n)n.hidden=true});document.querySelector("a.brand").onclick=e=>{e.preventDefault();location.href="index.html"};document.addEventListener("click",e=>{if(e.target.closest("#register")){e.preventDefault();e.stopImmediatePropagation();returnHome(true)}},true);
 $("mapFilterToggle").onclick=()=>{const b=$("mapFilterToggle"),next=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(next));document.body.dataset.filterOpen=String(next);if(!next)$("types").open=false};
 
 $("closeDetail").onclick=()=>$("detail").close();
