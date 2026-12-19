@@ -77,7 +77,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     notice(naverLayers.has("r7Parcel") ? "지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요." : "");
   }
   // R17: the searched lot itself, from VWorld 2D data (연속지적도, key bound to the site's domain).
-  const VWORLD_KEY = "90055F4F-341C-4758-8321-38F8B0331703";
+  // One key per registered site address: yogijogi.kr (정식) and the github.io preview.
+  const VWORLD_KEY = (typeof location !== "undefined" && /(^|\.)yogijogi\.kr$/.test(location.hostname)) ? "E758E1E9-2FDC-4088-AE9F-9137B72B4EDD" : "90055F4F-341C-4758-8321-38F8B0331703";
   function fetchParcel(lat, lng) {
     return new Promise((resolve, reject) => {
       const cb = "yogiVw" + Date.now() + Math.floor(Math.random()*1e4), el = document.createElement("script");
