@@ -360,8 +360,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(q&&!cat){
       try{
         if(!window.YogiLocationSearch)throw Error("검색 모듈 없음");
-        const matches=await window.YogiLocationSearch.places(q,isKakao?maps:undefined);
-        if(matches.length){out={total:matches.length,results:matches.slice(0,placeLimit)};liveLookup=true;}
+        const matches=await window.YogiLocationSearch.places(q,isKakao?maps:undefined,{center:placeCenter()});
+        if(matches.length){out={total:matches.length,results:matches.slice(0,placeLimit),ambiguous:!!matches.ambiguous};liveLookup=true;}
       }catch{
         if(seq===placeSeq&&!$("r10PlacePanel").hidden&&open)
           status.textContent="검색에 연결하지 못했어요. 다시 검색해 주세요.";
@@ -376,12 +376,12 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       covered=data.dataset.anchors.some(a=>window.YogiPlaceIndex.distance(a,center)<=data.dataset.radius-1000);
       out=window.YogiPlaceIndex.search(data.index,{q,category:cat,center,limit:placeLimit});
     }
-    $("placeSource").hidden=liveLookup;$("placeLiveSource").hidden=!liveLookup;status.textContent=(cat?"반경 1km · ":"검색 결과 ")+out.total+"곳"+(out.total>placeLimit?" · "+placeLimit+"곳 표시":"")+(primaryPlace&&!cat&&out.results.length>1?(/-geocoder$/.test(out.results[0].source||"")?" · 첫 결과를 표시했어요. 다른 곳은 목록에서 고르세요":" · 목록에서 장소를 골라 주세요"):"")+(cat&&!covered?" · 일부 지역은 정보가 없어요":"");
+    $("placeSource").hidden=liveLookup;$("placeLiveSource").hidden=!liveLookup;$("placeLiveSource").textContent=out.results[0]&&out.results[0].source==="yogi-landmark"?"주요 장소 목록 · 대략 위치":"주소 데이터: 네이버";status.textContent=out.ambiguous?"‘"+q+"’ 이름이 여러 지역에 있어요. 어느 곳인가요?":(cat?"반경 1km · ":"검색 결과 ")+out.total+"곳"+(out.total>placeLimit?" · "+placeLimit+"곳 표시":"")+(primaryPlace&&!cat&&out.results.length>1?(/-geocoder$/.test(out.results[0].source||"")?" · 첫 결과를 표시했어요. 다른 곳은 목록에서 고르세요":" · 목록에서 장소를 골라 주세요"):"")+(cat&&!covered?" · 일부 지역은 정보가 없어요":"");
     if(!out.results.length){if(primaryPlace)onLocation(null);result.textContent=cat&&!covered?"이 위치는 업종 정보가 없을 수 있어요. 장소 이름으로 검색해 보세요.":"일치하는 장소가 없어요. 다른 검색어로 찾아보세요.";return;}
     const cards=[];
     for(const p of out.results){
       const b=document.createElement("button");b.type="button";b.className="r10-place-result";b.setAttribute("aria-pressed","false");
-      const n=document.createElement("strong");n.textContent=p.name;const d=document.createElement("span");d.textContent=p.category+(cat?" · "+p.distance+"m":"");const addr=document.createElement("small");addr.textContent=p.address;
+      const n=document.createElement("strong");n.textContent=p.name;const d=document.createElement("span");d.textContent=p.category+(cat?" · "+p.distance+"m":p.distanceKm!=null?" · "+(p.distanceKm<1?"1km 안":Math.round(p.distanceKm)+"km"):"");const addr=document.createElement("small");addr.textContent=p.address;
       b.append(n,d);if(p.address!==p.name)b.append(addr);b.onclick=()=>{if(primaryPlace)onLocation(p.coords);focusPlace(p,b)};result.append(b);cards.push({p,b});
     }
     // Group close place results; a marker selects its corresponding visible card.
@@ -394,7 +394,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     }
     host.dataset.placePins=String(placeMarkers.length);
     // Addresses resolve to one spot; show the best match at once. Same-name places stay a choice.
-    if(primaryPlace&&!cat&&(cards.length===1||(cards.length>1&&/-geocoder$/.test(cards[0].p.source||"")))){
+    if(out.ambiguous&&!cat){if(primaryPlace)onLocation(null);result.scrollTop=0;}
+    else if(primaryPlace&&!cat&&(cards.length===1||(cards.length>1&&/-geocoder$/.test(cards[0].p.source||"")))){
       const {p,b}=cards[0];
       onLocation(p.coords);
       focusPlace(p,b);
@@ -557,10 +558,20 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     cameraDirty = false;
     scheduleRender();
   }
-  function fit() {
+  /* 1220w: 첫 진입은 공간이 가장 많이 모인 곳(반경 25km)으로 — 울산~부산 전체를 펼치면 핀이 흩어져 보임. '전체' 버튼은 모두 보기 */
+  let firstFitDone=false;
+  function densest(gs){
+    const km=(a,b)=>Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(a[0]*Math.PI/180));
+    let best=null;for(const g of gs){const near=gs.filter(h=>km(g.coords,h.coords)<=25),n=near.reduce((t,h)=>t+h.rows.length,0);if(!best||n>best.n)best={n,near};}
+    return best&&best.near.length<gs.length?best.near:gs;
+  }
+  function fit(all) {
     if (!map || !groups.length) return;
     if(!firstTile){fitPending=true;return;}
     fitted = true; fitPending=false; fitAttempts=0; fittedKey = groupKey();
+    const groupsAll = groups, useGroups = (all===true||firstFitDone) ? groupsAll : densest(groupsAll);
+    firstFitDone = true;
+    { const groups = useGroups;
     if (groups.length === 1) {
       map.setCenter(pos(groups[0].coords));
       if (isKakao) map.setLevel(3);
@@ -578,12 +589,14 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         const y0=merc(Math.min(...lat)),y1=merc(Math.max(...lat));
         const xspan=(Math.max(...lng)-Math.min(...lng))/360;
         const yspan=y1-y0;
-        const z=Math.min(Math.log2(Math.max(32,host.clientWidth-150)/(256*Math.max(xspan,1e-9))),Math.log2(Math.max(32,host.clientHeight-150)/(256*Math.max(yspan,1e-9))));
+        const padX=Math.min(300,Math.max(150,host.clientWidth*.28)),padY=Math.min(260,Math.max(150,host.clientHeight*.3));/* 1220w: 핀 글자(가로 ~120px)가 가장자리·버튼에 걸리지 않게 여백 넉넉히 */
+        const z=Math.min(Math.log2(Math.max(32,host.clientWidth-padX)/(256*Math.max(xspan,1e-9))),Math.log2(Math.max(32,host.clientHeight-padY)/(256*Math.max(yspan,1e-9))));
         const cy=180/Math.PI*(2*Math.atan(Math.exp(2*Math.PI*(y0+y1)/2))-Math.PI/2);
         map.setCenter(new maps.LatLng(cy,(Math.min(...lng)+Math.max(...lng))/2));
-        map.setZoom(Math.max(6,Math.min(17,Math.floor(z))));
-        fitAttempts=3;
+        map.setZoom(Math.max(6,Math.min(16,Math.floor(z))));
+        fitAttempts=useGroups===groupsAll?3:0;
       }
+    }
     }
     scheduleRender();
   }
@@ -621,7 +634,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   bind("skyMap", () => setType(true));
   bind("zoomIn", () => zoom(true));
   bind("zoomOut", () => zoom(false));
-  bind("fitMap", fit);
+  bind("fitMap", ()=>fit(true));
   if (chooser) {
     chooser.value = provider;
     chooser.addEventListener("change", () => {
@@ -654,10 +667,11 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const c = document.createElement("canvas"), ctx = c.getContext("2d");
     // R16: compact pill with an attached tail (was 34px tall with a detached 5px tail).
     ctx.font = "700 12.5px sans-serif";
-    const w = Math.max(52, Math.min(168, Math.ceil(ctx.measureText(text).width) + 22)), ph = active ? 30 : 27, tail = 6, h = ph + tail + 6;
+    if (active) ctx.font = "800 14px sans-serif";
+    const w = Math.max(52, Math.min(176, Math.ceil(ctx.measureText(text).width) + (active ? 28 : 22))), ph = active ? 34 : 27, tail = active ? 7 : 6, h = ph + tail + 6;
     c.width = w*2; c.height = h*2;
     ctx.scale(2,2);
-    const fill = active ? "#141416" : cluster ? "#141416" : "#fff", line = active ? "#FF2D87" : cluster ? "#fff" : "#FF2D87";/* 12/20 시안1: 기본=흰 바탕+핑크 테두리, 선택=먹색+핑크 테두리 */
+    const fill = active ? "#FF2D87" : cluster ? "#141416" : "#fff", line = active ? "#141416" : cluster ? "#fff" : "#FF2D87";/* 1220w: 선택 = 핑크 채움 + 먹색 테두리, 살짝 크게 *//* 12/20 시안1: 기본=흰 바탕+핑크 테두리, 선택=먹색+핑크 테두리 */
     const x0 = 2, y0 = 2, x1 = w-2, y1 = y0+ph, r = ph/2, cx = w/2;
     ctx.beginPath();
     ctx.moveTo(x0+r, y0); ctx.lineTo(x1-r, y0); ctx.arc(x1-r, y0+r, r, -Math.PI/2, Math.PI/2);
@@ -666,8 +680,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     ctx.shadowColor = "rgba(20,20,22,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
     ctx.fillStyle = fill; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active ? 3 : cluster ? 1.5 : 2; ctx.stroke();
-    ctx.fillStyle = active ? "#fff" : cluster ? "#fff" : "#141416";
-    ctx.font = "700 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = active ? "#141416" : cluster ? "#fff" : "#141416";
+    ctx.font = active ? "800 14px sans-serif" : "700 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(text, cx, y0 + ph/2 + 0.5, w-14);
     const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(w/2,h-4);
     const image = isKakao ? new maps.MarkerImage(url,size,{offset:anchor}) : {url,size,scaledSize:size,anchor};
