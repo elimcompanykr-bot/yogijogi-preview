@@ -67,18 +67,47 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if(!map||!firstTile||custom)return;
     try{let v=naverLayers.get(id);if(v){v.setMap(null);naverLayers.delete(id);press(id,false);}else{v=new Class();v.setMap(map);naverLayers.set(id,v);press(id,true);}notice(naverLayers.has("r7Parcel")?"지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요.":"");}catch(e){notice("레이어 연결 실패");}
   }
-  let searchParcelLayer = null;
+  let searchParcelLayer = null, parcelShape = null, parcelSeq = 0;
   function clearSearchParcel() {
+    parcelSeq++; if (parcelShape) { parcelShape.setMap(null); parcelShape = null; }
     if (searchRange) { searchRange.setMap(null); searchRange = null; }
     if (!searchParcelLayer) return;
     searchParcelLayer.setMap(null);
     searchParcelLayer = null;
     notice(naverLayers.has("r7Parcel") ? "지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요." : "");
   }
+  // R17: the searched lot itself, from VWorld 2D data (연속지적도, key bound to the site's domain).
+  const VWORLD_KEY = "90055F4F-341C-4758-8321-38F8B0331703";
+  function fetchParcel(lat, lng) {
+    return new Promise((resolve, reject) => {
+      const cb = "yogiVw" + Date.now() + Math.floor(Math.random()*1e4), el = document.createElement("script");
+      const done = v => { clearTimeout(t); delete window[cb]; el.remove(); v instanceof Error ? reject(v) : resolve(v); };
+      const t = setTimeout(() => done(Error("timeout")), 8000);
+      window[cb] = d => done(d);
+      el.onerror = () => done(Error("network"));
+      el.src = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&size=1"
+        + "&key=" + VWORLD_KEY + "&domain=" + encodeURIComponent(location.origin)
+        + "&geomFilter=" + encodeURIComponent("POINT(" + lng + " " + lat + ")") + "&callback=" + cb;
+      document.head.appendChild(el);
+    });
+  }
+  function drawParcel(place) {
+    const seq = ++parcelSeq, [lat, lng] = place.coords;
+    fetchParcel(lat, lng).then(d => {
+      if (seq !== parcelSeq || !map) return;
+      const f = d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features[0];
+      if (!f) { notice("이 위치의 필지 경계를 찾지 못했어요. 주변 지적도만 표시했어요."); return; }
+      const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates)
+        .map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
+      parcelShape = new maps.Polygon({ map, paths: rings, fillColor: "#BD493A", fillOpacity: 0.22, strokeColor: "#BD493A", strokeOpacity: 1, strokeWeight: 3, strokeStyle: "shortdash", clickable: false, zIndex: 5 });
+      host.dataset.parcel = f.properties.pnu || "";
+      notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
+    }).catch(() => { if (seq === parcelSeq) notice("필지 경계를 불러오지 못했어요. 주변 지적도만 표시했어요."); });
+  }
   function showSearchParcel(place) {
     clearSearchParcel();
     if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
-    // R17: no circle — it read as a parcel. The parcel itself is outlined once the VWorld key is in.
+    // R17: no circle — it read as a parcel. The searched lot is outlined from VWorld (drawParcel).
     try {
       if (!naverLayers.has("r7Parcel")) {
         searchParcelLayer = new maps.CadastralLayer();
@@ -89,6 +118,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       searchParcelLayer = null;
       notice("지적도를 불러오지 못해 검색 위치만 표시했어요.");
     }
+    try { if (typeof location !== "undefined" && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) drawParcel(place); } catch {}
   }
   function showNaverRoad(chosen){
     if(!map||!firstTile||custom)return;
