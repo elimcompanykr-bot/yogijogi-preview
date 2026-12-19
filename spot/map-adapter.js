@@ -193,7 +193,13 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       const move=ev=>{const x=Math.max(0,Math.min(hb.width-80,ev.clientX-hb.left-dx)),y=Math.max(0,Math.min(hb.height-48,ev.clientY-hb.top-dy));panel.style.left=x+"px";panel.style.top=y+"px";};
       const up=()=>{head.removeEventListener("pointermove",move);head.removeEventListener("pointerup",up);head.removeEventListener("pointercancel",up);};
       head.addEventListener("pointermove",move);head.addEventListener("pointerup",up);head.addEventListener("pointercancel",up);e.preventDefault();});
-    if(matchMedia("(min-width:768px)").matches){panel.style.resize="both";panel.style.minWidth="320px";panel.style.minHeight="260px";}
+    // 12/19: 브라우저 기본 크기조절 모서리는 거리뷰 화면에 가려 안 잡혀서, 오른쪽 아래에 직접 손잡이를 둔다(터치도 됨).
+    const grip=document.createElement("div");grip.className="road-grip";grip.title="끌어서 크기 조절";grip.setAttribute("aria-hidden","true");panel.appendChild(grip);
+    grip.addEventListener("pointerdown",e=>{const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),pb=panel.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;
+      Object.assign(panel.style,{inset:"auto",left:(pb.left-hb.left)+"px",top:(pb.top-hb.top)+"px",width:pb.width+"px",height:pb.height+"px"});grip.setPointerCapture(e.pointerId);
+      const move=ev=>{const w=Math.max(280,Math.min(hb.right-pb.left,pb.width+ev.clientX-sx)),h=Math.max(220,Math.min(hb.bottom-pb.top,pb.height+ev.clientY-sy));panel.style.width=w+"px";panel.style.height=h+"px";};
+      const up=()=>{grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);grip.removeEventListener("pointercancel",up);};
+      grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",up);grip.addEventListener("pointercancel",up);e.preventDefault();e.stopPropagation();});
     try{new ResizeObserver(()=>{try{const c=$("r6RoadCanvas");if(naverPano&&c)naverPano.setSize(new maps.Size(c.clientWidth,c.clientHeight));}catch{}}).observe(panel);}catch{}
   }
   function showNaverRoad(chosen){
