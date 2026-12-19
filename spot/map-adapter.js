@@ -79,16 +79,17 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   // R17: the searched lot itself, from VWorld 2D data (연속지적도, key bound to the site's domain).
   // One key per registered site address: yogijogi.kr (정식) and the github.io preview.
   const VWORLD_KEY = (typeof location !== "undefined" && /(^|\.)yogijogi\.kr$/.test(location.hostname)) ? "E758E1E9-2FDC-4088-AE9F-9137B72B4EDD" : "90055F4F-341C-4758-8321-38F8B0331703";
-  function fetchParcel(lat, lng) {
+  function fetchParcel(lat, lng) { return fetchVw("POINT(" + lng + " " + lat + ")", 1); }
+  function fetchVw(geom, size) {
     return new Promise((resolve, reject) => {
       const cb = "yogiVw" + Date.now() + Math.floor(Math.random()*1e4), el = document.createElement("script");
       const done = v => { clearTimeout(t); delete window[cb]; el.remove(); v instanceof Error ? reject(v) : resolve(v); };
       const t = setTimeout(() => done(Error("timeout")), 8000);
       window[cb] = d => done(d);
       el.onerror = () => done(Error("network"));
-      el.src = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&size=1"
+      el.src = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&size=" + size
         + "&key=" + VWORLD_KEY + "&domain=" + encodeURIComponent(location.origin)
-        + "&geomFilter=" + encodeURIComponent("POINT(" + lng + " " + lat + ")") + "&callback=" + cb;
+        + "&geomFilter=" + encodeURIComponent(geom) + "&callback=" + cb;
       document.head.appendChild(el);
     });
   }
@@ -109,6 +110,32 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   }
   // R19: every listing in view shows its own lot (VWorld 연속지적도), selected one stronger. Cached per listing.
   const parcelGeo = new Map(), listingShapes = new Map();
+  // R19c: every lot in view gets a thin outline (VWorld 연속지적도), independent of the 지적도 layer.
+  // Zoom ≥17 only (lots are unreadable further out); hairline so it reads as a base layer under the pink highlights.
+  const lotLines = new Map(); let lotSeq = 0, lotBox = "";
+  function lotStyle() { const z = map ? map.getZoom() : 17; return { strokeColor: sky ? "#FFFFFF" : "#FF2D87", strokeOpacity: sky ? 0.55 : 0.45, strokeWeight: z >= 19 ? 1.5 : 1 }; }
+  function clearLotLines() { lotSeq++; lotBox = ""; for (const l of lotLines.values()) l.setMap(null); lotLines.clear(); }
+  function refreshLotLines() {
+    if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol) || /^(localhost|127\.)/.test(location.hostname)) return;
+    if (map.getZoom() < 17) { clearLotLines(); return; }
+    const b = map.getBounds(), sw = b.getSW ? b.getSW() : b.getMin(), ne = b.getNE ? b.getNE() : b.getMax();
+    const key = [sw.lng(), sw.lat(), ne.lng(), ne.lat()].map(v => v.toFixed(4)).join(",");
+    if (key === lotBox) { const st = lotStyle(); for (const l of lotLines.values()) l.setOptions(st); return; }
+    lotBox = key; const seq = ++lotSeq;
+    fetchVw("BOX(" + sw.lng() + "," + sw.lat() + "," + ne.lng() + "," + ne.lat() + ")", 1000).then(d => {
+      if (seq !== lotSeq || !map) return;
+      const fs = (d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features) || [];
+      const keep = new Set(), st = lotStyle();
+      for (const f of fs) {
+        const id = (f.properties && f.properties.pnu) || f.id; keep.add(id);
+        if (lotLines.has(id)) { lotLines.get(id).setOptions(st); continue; }
+        const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates);
+        const paths = rings.map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
+        lotLines.set(id, new maps.Polygon(Object.assign({ map, paths, fillOpacity: 0, clickable: false, zIndex: 1 }, st)));
+      }
+      for (const [id, l] of lotLines) if (!keep.has(id)) { l.setMap(null); lotLines.delete(id); }
+    }).catch(() => {});
+  }
   function clearListingParcels() { for (const s of listingShapes.values()) s.setMap(null); listingShapes.clear(); }
   function styleListingParcel(id) {
     const s = listingShapes.get(id); if (!s) return;
@@ -121,7 +148,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (!parcelShape) return;
     parcelShape.setOptions(sky ? { fillOpacity: 0.42, strokeColor: "#FFFFFF", strokeWeight: 4 } : { fillOpacity: 0.22, strokeColor: "#FF2D87", strokeWeight: 3 });
   }
-  function restyleParcels() { styleSearchParcel(); for (const id of listingShapes.keys()) styleListingParcel(id); }
+  function restyleParcels() { styleSearchParcel(); lotBox = ""; try { refreshLotLines(); } catch {} for (const id of listingShapes.keys()) styleListingParcel(id); }
   function refreshListingParcels() {
     if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
     if (map.getZoom() < 16) { clearListingParcels(); return; }
@@ -686,7 +713,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     renderFrame = requestAnimationFrame(() => {renderFrame = null; paint();});
   }
   function destroyMap() {
-    clearSearchParcel(); try { clearListingParcels(); } catch {}
+    clearSearchParcel(); try { clearListingParcels(); clearLotLines(); } catch {}
     locateSeq++;if(locationMarker){locationMarker.setMap(null);locationMarker=null;}mapMessage("");clearNearby(); closeRoad(); for(const v of naverLayers.values())v.setMap(null);naverLayers.clear();press("r7Parcel",false);press("r7Traffic",false);overlays.clear(); press("r6Parcel",false);press("r6Traffic",false);$("r6Bar").hidden=true;
     clearTimeout(tileTimer);
     if (renderFrame != null) {cancelAnimationFrame(renderFrame); renderFrame = null;}
@@ -752,7 +779,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
           mapListeners.push(addListener(map,event,invalidate));
         mapListeners.push(addListener(map,"idle",() => {
           if (map !== created) return;
-          cameraDirty = false; scheduleRender(); try { refreshListingParcels(); } catch {}
+          cameraDirty = false; scheduleRender(); try { refreshListingParcels(); } catch {} try { refreshLotLines(); } catch {}
         }));
         mapListeners.push(addListener(map,"tilesloaded",() => {
           if (map !== created) return;
