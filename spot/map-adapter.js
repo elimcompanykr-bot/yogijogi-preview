@@ -106,20 +106,44 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
     }).catch(() => { if (seq === parcelSeq) notice("필지 경계를 불러오지 못했어요. 주변 지적도만 표시했어요."); });
   }
+  // R19: every listing in view shows its own lot (VWorld 연속지적도), selected one stronger. Cached per listing.
+  const parcelGeo = new Map(), listingShapes = new Map();
+  function clearListingParcels() { for (const s of listingShapes.values()) s.setMap(null); listingShapes.clear(); }
+  function styleListingParcel(id) {
+    const s = listingShapes.get(id); if (!s) return;
+    const on = id === selected;
+    s.setOptions({ fillOpacity: on ? 0.28 : 0.12, strokeWeight: on ? 3 : 2, strokeOpacity: on ? 1 : 0.85, zIndex: on ? 6 : 3 });
+  }
+  function refreshListingParcels() {
+    if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
+    if (map.getZoom() < 16) { clearListingParcels(); return; }
+    const b = map.getBounds();
+    for (const [id, s] of listingShapes) if (!byId.has(id)) { s.setMap(null); listingShapes.delete(id); }
+    for (const row of rows) {
+      if (!row.coords || listingShapes.has(row.id)) continue;
+      const p = pos(row.coords); if (b && b.hasLatLng && !b.hasLatLng(p)) continue;
+      const draw = rings => {
+        if (!map || listingShapes.has(row.id) || !byId.has(row.id)) return;
+        listingShapes.set(row.id, new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.12, strokeColor: "#FF2D87", strokeOpacity: 0.85, strokeWeight: 2, clickable: false, zIndex: 3 }));
+        styleListingParcel(row.id);
+      };
+      const key = row.coords.join(",");
+      if (parcelGeo.has(key)) { const g = parcelGeo.get(key); if (g) draw(g); continue; }
+      parcelGeo.set(key, null);
+      fetchParcel(row.coords[0], row.coords[1]).then(d => {
+        const f = d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features[0];
+        if (!f) return;
+        const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates).map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
+        parcelGeo.set(key, rings); draw(rings);
+      }).catch(() => parcelGeo.delete(key));
+    }
+  }
   function showSearchParcel(place) {
     clearSearchParcel();
     if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
     // R17: no circle — it read as a parcel. The searched lot is outlined from VWorld (drawParcel).
-    try {
-      if (!naverLayers.has("r7Parcel")) {
-        searchParcelLayer = new maps.CadastralLayer();
-        searchParcelLayer.setMap(map);
-      }
-      notice("주변 필지 경계 · 네이버 지적도 참고용");
-    } catch {
-      searchParcelLayer = null;
-      notice("지적도를 불러오지 못해 검색 위치만 표시했어요.");
-    }
+    // R19: the lot is outlined on the ordinary map too; the cadastral layer stays a user choice (지도 설정 > 지적도).
+    notice("검색한 필지를 불러오는 중…");
     try { if (typeof location !== "undefined" && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) drawParcel(place); } catch {}
   }
   function showNaverRoad(chosen){
@@ -653,7 +677,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     renderFrame = requestAnimationFrame(() => {renderFrame = null; paint();});
   }
   function destroyMap() {
-    clearSearchParcel();
+    clearSearchParcel(); try { clearListingParcels(); } catch {}
     locateSeq++;if(locationMarker){locationMarker.setMap(null);locationMarker=null;}mapMessage("");clearNearby(); closeRoad(); for(const v of naverLayers.values())v.setMap(null);naverLayers.clear();press("r7Parcel",false);press("r7Traffic",false);overlays.clear(); press("r6Parcel",false);press("r6Traffic",false);$("r6Bar").hidden=true;
     clearTimeout(tileTimer);
     if (renderFrame != null) {cancelAnimationFrame(renderFrame); renderFrame = null;}
@@ -719,7 +743,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
           mapListeners.push(addListener(map,event,invalidate));
         mapListeners.push(addListener(map,"idle",() => {
           if (map !== created) return;
-          cameraDirty = false; scheduleRender();
+          cameraDirty = false; scheduleRender(); try { refreshListingParcels(); } catch {}
         }));
         mapListeners.push(addListener(map,"tilesloaded",() => {
           if (map !== created) return;
@@ -777,12 +801,13 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       groups = groupRows();
       if (open) publishViewport(null,true);
       if (open && map && groups.length && (!fitted || (opts.refit!==false && fittedKey!==null && groupKey()!==fittedKey))) fit();
-      if (open && state === "live") scheduleRender();
+      if (open && state === "live") { scheduleRender(); try { refreshListingParcels(); } catch {} }
     },
     select(id) {
       const next = byId.has(id) ? id : null;
       if (selected === next) return;
-      selected = next;
+      const prev = selected; selected = next;
+      try { styleListingParcel(prev); styleListingParcel(next); } catch {}
       if (open && state === "live") scheduleRender();
     },
     focus,
