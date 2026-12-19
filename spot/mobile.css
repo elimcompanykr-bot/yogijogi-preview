@@ -219,3 +219,6 @@
   }
 }
 @keyframes m-up{from{transform:translateY(10px)}to{transform:none}}
+
+/* 12/20 PM: 등록 2단계부터는 하단 탭 바 숨김(에어비앤비 등록 흐름처럼 집중) */
+@media (max-width:767px){body.yj-host.yj-reg-going .m-tabs{display:none!important}body.yj-host.yj-reg-going{--m-tab:0px!important}}
