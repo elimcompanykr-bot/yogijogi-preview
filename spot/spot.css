@@ -437,3 +437,12 @@ body[data-road-dock] #areaSearch{translate:calc(-.5 * var(--road-w,0px)) 0;trans
 
 /* 12/20 대표: 첫 화면 오른쪽 회색 큰 '빈자리' 글자가 실수처럼 보임(모바일에선 제목과 겹침) → 뺌 */
 .h-road .yj-roadword{display:none!important}
+
+/* 12/20 대표: 첫 화면 밑줄은 모션으로 — 스프레이처럼 왼쪽에서 오른쪽으로 그어짐 */
+.h-hero h1 em{background-repeat:no-repeat!important;background-size:0% 100%;animation:yjMark .7s cubic-bezier(.65,0,.35,1) .9s forwards}
+.h-hero .yj-slogan mark{border-bottom:0!important;padding-bottom:3px;background:linear-gradient(#FF2D87,#FF2D87) no-repeat left bottom/0% 4px;animation:yjLine .45s cubic-bezier(.65,0,.35,1) forwards}
+.h-hero .yj-slogan mark:first-of-type{animation-delay:1.6s}
+.h-hero .yj-slogan mark:last-of-type{animation-delay:2.05s}
+@keyframes yjMark{to{background-size:100% 100%}}
+@keyframes yjLine{to{background-size:100% 4px}}
+@media (prefers-reduced-motion:reduce){.h-hero h1 em{background-size:100% 100%;animation:none}.h-hero .yj-slogan mark{background-size:100% 4px;animation:none}}
