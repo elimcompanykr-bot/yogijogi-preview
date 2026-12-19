@@ -13,7 +13,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   // Owner-published YOGIJOGI Soft Stone, version 20261218165055.
   const customStyleId = "c411f9c2-1f25-4008-afa2-1156ebb466b3";
   let custom = !isKakao && new URL(location.href).searchParams.get("style") === "custom";
-  let savedCamera=null, fitPending=false, fitAttempts=0, naverLayers=new Map(), naverPano=null;
+  let searchRange=null, savedCamera=null, fitPending=false, fitAttempts=0, naverLayers=new Map(), naverPano=null;
   try{const v=JSON.parse(sessionStorage.getItem("yogi-r7-camera")||"null");sessionStorage.removeItem("yogi-r7-camera");if(v&&Array.isArray(v.coords)&&v.coords.length===2&&v.coords.every(Number.isFinite)&&Number.isFinite(v.zoom))savedCamera=v;}catch{}
   try{const v=history.state&&history.state.yogiCam;if(!savedCamera&&v&&Array.isArray(v.coords)&&v.coords.length===2&&v.coords.every(Number.isFinite)&&Number.isFinite(v.zoom))savedCamera=v;}catch{}
   const keepCamera=()=>{try{if(!map||isKakao)return;const c=map.getCenter();history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiCam:{coords:[c.lat(),c.lng()],zoom:map.getZoom()}},"")}catch{}};
@@ -66,6 +66,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   }
   let searchParcelLayer = null;
   function clearSearchParcel() {
+    if (searchRange) { searchRange.setMap(null); searchRange = null; }
     if (!searchParcelLayer) return;
     searchParcelLayer.setMap(null);
     searchParcelLayer = null;
@@ -73,7 +74,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   }
   function showSearchParcel(place) {
     clearSearchParcel();
-    if (place.source !== "kakao-geocoder" || isKakao || custom) return;
+    if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
+    try { searchRange = new maps.Circle({map, center: pos(place.coords), radius: 18, fillColor: "#BD493A", fillOpacity: 0.12, strokeColor: "#BD493A", strokeOpacity: 0.9, strokeWeight: 2, strokeStyle: "shortdash", clickable: false, zIndex: 4}); } catch { searchRange = null; }
     try {
       if (!naverLayers.has("r7Parcel")) {
         searchParcelLayer = new maps.CadastralLayer();
@@ -479,20 +481,24 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const key = JSON.stringify([text,active,cluster]);
     if (icons.has(key)) return icons.get(key);
     const c = document.createElement("canvas"), ctx = c.getContext("2d");
-    ctx.font = "700 13px sans-serif";
-    const w = Math.max(64, Math.min(176, Math.ceil(ctx.measureText(text).width) + 26));
-    const h = 46;
+    // R16: compact pill with an attached tail (was 34px tall with a detached 5px tail).
+    ctx.font = "700 12.5px sans-serif";
+    const w = Math.max(52, Math.min(168, Math.ceil(ctx.measureText(text).width) + 22)), ph = active ? 30 : 27, tail = 6, h = ph + tail + 6;
     c.width = w*2; c.height = h*2;
     ctx.scale(2,2);
-    ctx.fillStyle = active ? "#BD493A" : cluster ? "#34343b" : "#fff";
-    ctx.strokeStyle = active || cluster ? "#fff" : "#837a73";
-    ctx.lineWidth = active || cluster ? 2 : 1;
-    ctx.beginPath(); ctx.roundRect(2, 2, w-4, 34, 11); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(w/2-5,35); ctx.lineTo(w/2,44); ctx.lineTo(w/2+5,35); ctx.fill();
-    ctx.fillStyle = active || cluster ? "#fff" : "#25252B";
-    ctx.font = "700 13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(text, w/2, 19, w-12);
-    const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(w/2,h);
+    const fill = active ? "#BD493A" : cluster ? "#292924" : "#fff", line = active || cluster ? "#fff" : "rgba(41,41,36,.28)";
+    const x0 = 2, y0 = 2, x1 = w-2, y1 = y0+ph, r = ph/2, cx = w/2;
+    ctx.beginPath();
+    ctx.moveTo(x0+r, y0); ctx.lineTo(x1-r, y0); ctx.arc(x1-r, y0+r, r, -Math.PI/2, Math.PI/2);
+    ctx.lineTo(cx+tail, y1); ctx.lineTo(cx, y1+tail); ctx.lineTo(cx-tail, y1);
+    ctx.lineTo(x0+r, y1); ctx.arc(x0+r, y0+r, r, Math.PI/2, Math.PI*1.5); ctx.closePath();
+    ctx.shadowColor = "rgba(41,41,36,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active || cluster ? 1.5 : 1; ctx.stroke();
+    ctx.fillStyle = active || cluster ? "#fff" : "#292924";
+    ctx.font = "700 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, y0 + ph/2 + 0.5, w-14);
+    const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(w/2,h-4);
     const image = isKakao ? new maps.MarkerImage(url,size,{offset:anchor}) : {url,size,scaledSize:size,anchor};
     if (icons.size >= 256) icons.delete(icons.keys().next().value);
     icons.set(key,image);
