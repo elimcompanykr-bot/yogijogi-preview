@@ -209,8 +209,8 @@
       const push = () => { undo.push({ shapes: clone(shapes), sel, draft }); if (undo.length > 40) undo.shift(); };
       const HINT = {
         select: "면을 눌러 고르고, 꼭짓점을 끌어 모양을 고치거나 면을 끌어 옮겨요.",
-        rect: "네모의 한쪽 모서리를 클릭하고, 맞은편 모서리를 클릭하면 면이 돼요.",
-        poly: "꼭짓점을 차례로 클릭하세요. 점이 자동으로 선으로 이어지고, 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요."
+        rect: "네모의 한쪽 모서리를 클릭하고, 맞은편 모서리를 클릭하면 면이 돼요. Shift를 누르면 정사각형.",
+        poly: "꼭짓점을 차례로 클릭하세요. 다음 클릭까지 선이 따라오고, 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요. Shift를 누르면 반듯한 선(45°·90°)."
       };
       const clamp = v => Math.min(1, Math.max(0, v));
       function say(t) { hint.textContent = t; }
@@ -271,6 +271,22 @@
       const norm = e => { const r = stage.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
       const px = p => { const r = stage.getBoundingClientRect(); return [p[0] * r.width, p[1] * r.height]; };
       const dist = (a, b) => { const A = px(a), B = px(b); return Math.hypot(A[0] - B[0], A[1] - B[1]); };
+      /* 12/19 대표: 엑셀처럼 Shift — 선은 0°/45°/90°로, 네모는 정사각형으로 (화면 픽셀 기준) */
+      function snapLine(a, p) {
+        const r = stage.getBoundingClientRect(), dx = (p[0] - a[0]) * r.width, dy = (p[1] - a[1]) * r.height, L = Math.hypot(dx, dy);
+        const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        return [clamp(a[0] + L * Math.cos(ang) / r.width), clamp(a[1] + L * Math.sin(ang) / r.height)];
+      }
+      function snapSquare(a, p) {
+        const r = stage.getBoundingClientRect(), dx = (p[0] - a[0]) * r.width, dy = (p[1] - a[1]) * r.height, L = Math.max(Math.abs(dx), Math.abs(dy));
+        return [clamp(a[0] + Math.sign(dx || 1) * L / r.width), clamp(a[1] + Math.sign(dy || 1) * L / r.height)];
+      }
+      let hoverRaw = null;
+      function applyHover(shift) {
+        if (!hoverRaw) return;
+        if (draft >= 0) { const P = shapes[draft].pts; ghost = shift && P.length ? snapLine(P[P.length - 1], hoverRaw) : hoverRaw; render(); }
+        else if (rectA) { const b = shift ? snapSquare(rectA, hoverRaw) : hoverRaw, a = rectA; shapes[shapes.length - 1].pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; render(); }
+      }
       function segDist(p, a, b) {
         const P = px(p), A = px(a), B = px(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
         const t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0;
@@ -318,7 +334,7 @@
             push(); shapes.push({ kind: "poly", closed: false, pts: [p] }); draft = shapes.length - 1; sel = -1;
           } else {
             if (totalPts() >= MAXPTS) { say("점은 모두 200개까지 찍을 수 있어요."); drag = { kind: "noop" }; return; }
-            push(); shapes[draft].pts.push(p);
+            const P0 = shapes[draft].pts; push(); P0.push(e.shiftKey ? snapLine(P0[P0.length - 1], p) : p);
           }
           drag = { kind: "noop" }; render(); fx("tick"); return;
         }
@@ -334,15 +350,14 @@
             push(); rectA = p; shapes.push({ kind: "poly", closed: true, pts: [p, p.slice(), p.slice(), p.slice()] }); sel = shapes.length - 1;
             say("맞은편 모서리를 클릭하세요."); fx("tick"); render(); return;
           }
-          const s2 = shapes[shapes.length - 1]; rectA = null;
-          if (dist(s2.pts[0], p) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
+          const s2 = shapes[shapes.length - 1]; if (e.shiftKey) { const b = snapSquare(rectA, p), a = rectA; s2.pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; } rectA = null;
+          if (dist(s2.pts[0], s2.pts[2]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
           sel = shapes.length - 1; fx("tick"); say("네모 면을 만들었어요. 더 그리거나 ‘완료’를 눌러 주세요. 꼭짓점은 ‘점 고치기’로 옮길 수 있어요."); render(); return;
         }
       });
       stage.addEventListener("pointermove", e => {
         if (!drag || drag.kind === "noop") {
-          if (draft >= 0) { ghost = norm(e); render(); }
-          else if (rectA) { const b = norm(e), a = rectA; shapes[shapes.length - 1].pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; render(); }
+          hoverRaw = norm(e); applyHover(e.shiftKey);
           return;
         }
         const p = norm(e);
@@ -402,7 +417,9 @@
         else if (act === "done") { if (rectA) { shapes.pop(); rectA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); showArea(o); } else render(); }
         else if (act === "areaskip") finish({ outline: result.outline, area: null });
       });
+      dlg.addEventListener("keyup", e => { if (e.key === "Shift") applyHover(false); });
       dlg.addEventListener("keydown", e => {
+        if (e.key === "Shift") applyHover(true);
         if ((e.key === "Delete" || e.key === "Backspace") && !e.target.matches("input")) { e.preventDefault(); del(); }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $q('[data-act="undo"]').click(); }
       });
