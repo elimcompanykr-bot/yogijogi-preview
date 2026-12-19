@@ -163,11 +163,14 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function restyleParcels() { styleSearchParcel(); lotBox = ""; try { refreshLotLines(); } catch {} for (const id of listingShapes.keys()) styleListingParcel(id); }
   function refreshListingParcels() {
     if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
-    if (map.getZoom() < 16) { clearListingParcels(); return; }
+    const zm = map.getZoom();
+    if (zm < 13) { clearListingParcels(); return; }
+    /* 12/20 시안1: 고른 공간의 필지는 멀리서도(13+) 늘 핑크, 나머지는 16+ */
+    if (zm < 16) for (const [id, s] of listingShapes) if (id !== selected) { s.setMap(null); listingShapes.delete(id); }
     const b = map.getBounds();
     for (const [id, s] of listingShapes) if (!byId.has(id)) { s.setMap(null); listingShapes.delete(id); }
     for (const row of rows) {
-      if (!row.coords || listingShapes.has(row.id)) continue;
+      if (!row.coords || listingShapes.has(row.id) || (zm < 16 && row.id !== selected)) continue;
       const p = pos(row.coords); if (b && b.hasLatLng && !b.hasLatLng(p)) continue;
       const draw = rings => {
         if (!map || listingShapes.has(row.id) || !byId.has(row.id)) return;
@@ -593,6 +596,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if ($( "skyMap")) $("skyMap").setAttribute("aria-pressed", String(sky));
     if (!map) return;
     map.setMapTypeId(sky ? maps.MapTypeId.HYBRID : isKakao ? maps.MapTypeId.ROADMAP : maps.MapTypeId.NORMAL);
+    try { host.classList.toggle("map-calm", !sky && !isKakao); } catch {}
     try { restyleParcels(); } catch {}
     scheduleRender();
   }
@@ -632,7 +636,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     });
   }
   // R16: far away (zoom < 13) a space is a small dot, its price pill appears when you come closer or select it.
-  const farZoom = () => { try { return isKakao ? map.getLevel() > 6 : map.getZoom() < 13; } catch { return false; } };
+  const farZoom = () => { try { return isKakao ? map.getLevel() > 9 : map.getZoom() < 9; } catch { return false; } };
   function dotIcon() {
     const k = "__dot"; if (icons.has(k)) return icons.get(k);
     const c = document.createElement("canvas"), ctx = c.getContext("2d"), w = 18, h = 18; c.width = w*2; c.height = h*2; ctx.scale(2,2);
@@ -653,7 +657,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const w = Math.max(52, Math.min(168, Math.ceil(ctx.measureText(text).width) + 22)), ph = active ? 30 : 27, tail = 6, h = ph + tail + 6;
     c.width = w*2; c.height = h*2;
     ctx.scale(2,2);
-    const fill = active ? "#FF2D87" : cluster ? "#141416" : "#fff", line = active ? "#141416" : cluster ? "#fff" : "rgba(20,20,22,.55)";
+    const fill = active ? "#141416" : cluster ? "#141416" : "#fff", line = active ? "#FF2D87" : cluster ? "#fff" : "#FF2D87";/* 12/20 시안1: 기본=흰 바탕+핑크 테두리, 선택=먹색+핑크 테두리 */
     const x0 = 2, y0 = 2, x1 = w-2, y1 = y0+ph, r = ph/2, cx = w/2;
     ctx.beginPath();
     ctx.moveTo(x0+r, y0); ctx.lineTo(x1-r, y0); ctx.arc(x1-r, y0+r, r, -Math.PI/2, Math.PI/2);
@@ -661,8 +665,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     ctx.lineTo(x0+r, y1); ctx.arc(x0+r, y0+r, r, Math.PI/2, Math.PI*1.5); ctx.closePath();
     ctx.shadowColor = "rgba(20,20,22,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
     ctx.fillStyle = fill; ctx.fill();
-    ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active || cluster ? 1.5 : 1; ctx.stroke();
-    ctx.fillStyle = active ? "#141416" : cluster ? "#fff" : "#141416";
+    ctx.shadowColor = "transparent"; ctx.strokeStyle = line; ctx.lineWidth = active ? 3 : cluster ? 1.5 : 2; ctx.stroke();
+    ctx.fillStyle = active ? "#fff" : cluster ? "#fff" : "#141416";
     ctx.font = "700 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(text, cx, y0 + ph/2 + 0.5, w-14);
     const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(w/2,h-4);
@@ -824,6 +828,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
         host.hidden = false; mock.hidden = true;
         const restored=savedCamera;savedCamera=null;
         const center = pos(restored?.coords||[35.539,129.311]);
+        try { host.classList.toggle("map-calm", !isKakao && !sky); } catch {}
         map = isKakao ? new maps.Map(host,{center,level:8,keyboardShortcuts:{speed:5}})
           : new maps.Map(host,{center,zoom:restored?.zoom||10,minZoom:6,maxZoom:21,keyboardShortcuts:true,...(custom?{gl:true,customStyleId}:{})});
         const created = map;

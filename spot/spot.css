@@ -5,7 +5,7 @@
 @font-face{font-family:"SMono";src:url(fonts/smono-r.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"SMono";src:url(fonts/smono-b.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{
-  --pink:#FF2D87;--pink-deep:#C4005A;--asp:#141416;--asp2:#232326;--asp3:#34343A;
+  --pink:#FF2D87;--pink-deep:#141416;--asp:#141416;--asp2:#232326;--asp3:#34343A;
   --con:#ECE8E1;--con-hi:#F6F4EF;--con2:#D3CEC4;--cem:#8D8A84;--cem-d:#5E5B56;
   --ease-spray:cubic-bezier(.6,0,.2,1);--ease-slam:cubic-bezier(.2,1.6,.4,1);--ease-paste:cubic-bezier(.25,.9,.3,1);
   --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;
@@ -426,3 +426,11 @@ body[data-road-dock] #areaSearch{translate:calc(-.5 * var(--road-w,0px)) 0;trans
 .yjd-area-note{margin:0;padding:8px 10px;border-left:4px solid var(--pink);background:var(--con-hi);font-size:14px;font-weight:800}
 .space-card .yj-mk .yj-dim-box,.space-card .yj-mk .yj-dim-txt,.yj-thumb .yj-mk .yj-dim-box,.yj-thumb .yj-mk .yj-dim-txt{display:none}
 .sd .sd-area::before{content:"";flex:none;width:14px;height:14px;margin-right:5px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.8 13.2 4.2 2.8l7.6 1.6 2.4 8.8z' fill='%23000' fill-opacity='.35' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.8 13.2 4.2 2.8l7.6 1.6 2.4 8.8z' fill='%23000' fill-opacity='.35' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* 12/20 시안2: 핑크는 #FF2D87 하나. 진한 핑크 글자 대신 먹색 글자 + 핑크 형광펜 */
+.yj-explore .intro h1 em,.yj-host .host-title h1 em,.yj-ask-screen h3 em,.h-hero h1 em{color:inherit!important;background:linear-gradient(transparent 58%,rgba(255,45,135,.75) 58%,rgba(255,45,135,.75) 92%,transparent 92%);padding:0 .08em}
+.yj-status::before,.sd p.sd-status::before{color:#FF2D87}
+.h-hero .yj-slogan{margin:14px 0 0;font-size:clamp(15px,1.6vw,19px);font-weight:800;line-height:1.5;letter-spacing:-.01em}
+.h-hero .yj-slogan mark{background:none;color:inherit;border-bottom:4px solid #FF2D87;padding:0 1px}
+/* 12/20 시안1: 지도 바탕을 덜 복잡하게(위성·도로 고르기 때는 제외) */
+.map-calm:not(.road-picking) img[src*="nrbe.pstatic.net/styles/"]:not([src*="mt=ps"]){filter:saturate(.45) brightness(1.05) contrast(.95)}
