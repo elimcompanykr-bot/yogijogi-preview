@@ -1,0 +1,251 @@
+/* 요기조기 구해요 게시판 — board.js
+ * 저장은 saveWant / loadWants / removeWant 한 곳에만 모았습니다. 서버 저장으로 바꿀 때 이 세 함수만 교체하세요.
+ * 지도 연동: window.YogiWants.list() — 좌표는 동 중심 근사값(소수 3자리), 정확 주소 없음. */
+(function () {
+  'use strict';
+  var KEY = 'yogi-wants-v1';
+  var FORMS = ['대지', '상가', '주택', '주차장', '창고', '사무실', '기타'];
+  var USES = ['주차', '물품 보관', '무인판매', '촬영', '기타'];
+  var PERIODS = ['시간', '하루', '월', '1년'];
+  /* 지역 → 동 → [위도, 경도] (동 중심 근사) */
+  var REGIONS = {
+    '울산 남구': { '신정동': [35.540, 129.326], '삼산동': [35.539, 129.338], '달동': [35.537, 129.330], '옥동': [35.523, 129.317], '야음동': [35.516, 129.337], '선암동': [35.498, 129.330], '무거동': [35.538, 129.268] },
+    '울산 중구': { '성남동': [35.555, 129.317], '우정동': [35.561, 129.304], '다운동': [35.568, 129.337], '태화동': [35.553, 129.297], '반구동': [35.561, 129.330], '학성동': [35.553, 129.333] },
+    '울산 북구': { '천곡동': [35.605, 129.360], '송정동': [35.623, 129.353], '매곡동': [35.602, 129.339] },
+    '울산 동구': { '전하동': [35.514, 129.426], '일산동': [35.493, 129.430], '화정동': [35.530, 129.417] },
+    '울산 울주군': { '범서읍': [35.556, 129.241], '언양읍': [35.571, 129.119] },
+    '부산 해운대구': { '우동': [35.163, 129.162], '중동': [35.168, 129.175], '좌동': [35.169, 129.192], '재송동': [35.180, 129.125] },
+    '부산 수영구': { '광안동': [35.153, 129.113], '민락동': [35.156, 129.125] },
+    '부산 부산진구': { '부전동': [35.159, 129.059], '전포동': [35.155, 129.065] },
+    '부산 동래구': { '온천동': [35.210, 129.078], '명륜동': [35.200, 129.083] },
+    '부산 남구': { '대연동': [35.137, 129.087] }
+  };
+
+  /* ---------- 저장 (이 세 함수만 서버용으로 교체) ---------- */
+  var mem = [];
+  function readUser() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(KEY); } catch (e) { return mem.slice(); }
+    if (!raw) return [];
+    try { var a = JSON.parse(raw); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function writeUser(a) {
+    try { window.localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { mem = a.slice(); }
+  }
+  function seeds() {
+    var now = Date.now(), H = 3600e3, D = 24 * H;
+    function s(id, ago, gu, dong, form, use, period, budget, text) {
+      return { id: id, gu: gu, dong: dong, form: form, use: use, period: period, budget: budget, text: text, created: new Date(now - ago).toISOString(), sample: true };
+    }
+    return [
+      s('sample-1', 3 * H, '울산 남구', '신정동', '창고', '물품 보관', '월', 100000, '소형 가구 몇 개 둘 1평 남짓 창고 찾아요. 1층이면 좋아요.'),
+      s('sample-2', 1 * D, '울산 중구', '다운동', '주차장', '주차', '월', 80000, '회사 승합차 1대 세울 자리 구해요. 평일 낮에만 써요.'),
+      s('sample-3', 2 * D, '울산 남구', '옥동', '대지', '무인판매', '1년', 300000, '무인 아이스크림 가게를 열 작은 자리 찾아요.'),
+      s('sample-4', 4 * D, '부산 해운대구', '우동', '상가', '촬영', '하루', 200000, '하루 촬영용 빈 상가 구해요. 통창이 크면 좋아요.'),
+      s('sample-5', 6 * D, '부산 수영구', '광안동', '주차장', '주차', '시간', null, '주말에 몇 시간씩 승용차 세울 곳 구해요.'),
+      s('sample-6', 9 * D, '울산 남구', '삼산동', '사무실', '기타', '월', 500000, '1인 작업실로 쓸 작은 사무실 찾아요. 책상 두 개 정도.')
+    ];
+  }
+  function valid(w) {
+    return w && typeof w.id === 'string' && typeof w.text === 'string' && REGIONS[w.gu] && REGIONS[w.gu][w.dong] &&
+      FORMS.indexOf(w.form) > -1 && USES.indexOf(w.use) > -1 && PERIODS.indexOf(w.period) > -1 && !isNaN(Date.parse(w.created));
+  }
+  function loadWants() {
+    var u = readUser().filter(valid).map(function (w) {
+      return { id: w.id, gu: w.gu, dong: w.dong, form: w.form, use: w.use, period: w.period,
+        budget: (typeof w.budget === 'number' && w.budget > 0) ? w.budget : null, text: w.text.slice(0, 60), created: w.created, sample: false, mine: true };
+    });
+    return seeds().concat(u).sort(function (a, b) { return Date.parse(b.created) - Date.parse(a.created); });
+  }
+  function saveWant(w) {
+    var u = readUser(); u.push(w); writeUser(u); return w;
+  }
+  function removeWant(id) {
+    writeUser(readUser().filter(function (w) { return w.id !== id; }));
+  }
+
+  /* ---------- 지도 연동용 ---------- */
+  function mapItem(w) {
+    var c = REGIONS[w.gu][w.dong];
+    return { id: w.id, lat: c[0], lng: c[1], approx: true, region: w.gu + ' ' + w.dong, form: w.form, use: w.use, period: w.period,
+      budget: w.budget, text: w.text, created: w.created, sample: !!w.sample, title: w.form + ' 구해요', link: 'board.html#' + w.id, offerLink: 'host.html?want=' + encodeURIComponent(w.id) };
+  }
+  window.YogiWants = {
+    list: function (opt) {
+      opt = opt || {};
+      return loadWants().filter(function (w) { return (!opt.gu || w.gu === opt.gu) && (!opt.form || w.form === opt.form); }).map(mapItem);
+    },
+    get: function (id) { var w = loadWants().filter(function (x) { return x.id === id; })[0]; return w ? mapItem(w) : null; },
+    regions: function () { return JSON.parse(JSON.stringify(REGIONS)); }
+  };
+
+  /* ---------- 화면 ---------- */
+  if (!document.getElementById('list')) return;
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var state = { gu: '', dong: '', form: '', period: '' };
+
+  function won(n) {
+    if (!n) return '예산 협의';
+    if (n >= 10000) { var m = Math.round(n / 1000) / 10; return '~' + String(m).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '만원'; }
+    return '~' + n.toLocaleString('ko-KR') + '원';
+  }
+  function ago(iso) {
+    var s = (Date.now() - Date.parse(iso)) / 1000;
+    if (s < 60) return '방금';
+    if (s < 3600) return Math.floor(s / 60) + '분 전';
+    if (s < 86400) return Math.floor(s / 3600) + '시간 전';
+    if (s < 86400 * 7) return Math.floor(s / 86400) + '일 전';
+    if (s < 86400 * 30) return Math.floor(s / 86400 / 7) + '주 전';
+    return Math.floor(s / 86400 / 30) + '달 전';
+  }
+  function chip(label, on, cb, count) {
+    var b = el('button', 'bd-chip'); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.appendChild(document.createTextNode(label));
+    if (count != null) b.appendChild(el('span', 'bd-n', String(count)));
+    b.addEventListener('click', cb); return b;
+  }
+
+  function renderChips(all) {
+    var gus = {}, order = [];
+    all.forEach(function (w) { if (!gus[w.gu]) { gus[w.gu] = 0; order.push(w.gu); } gus[w.gu]++; });
+    var box = $('guChips'); box.textContent = '';
+    box.appendChild(chip('전체', !state.gu, function () { state.gu = ''; state.dong = ''; render(); }, all.length));
+    order.forEach(function (g) {
+      box.appendChild(chip(g, state.gu === g, function () { state.gu = g; state.dong = ''; render(); }, gus[g]));
+    });
+    var sub = $('dongChips'); sub.textContent = '';
+    if (state.gu) {
+      var ds = {}, dorder = [];
+      all.filter(function (w) { return w.gu === state.gu; }).forEach(function (w) { if (!ds[w.dong]) { ds[w.dong] = 0; dorder.push(w.dong); } ds[w.dong]++; });
+      sub.appendChild(chip('전체 동', !state.dong, function () { state.dong = ''; render(); }));
+      dorder.forEach(function (d) { sub.appendChild(chip(d, state.dong === d, function () { state.dong = d; render(); }, ds[d])); });
+      sub.hidden = false;
+    } else sub.hidden = true;
+  }
+
+  function card(w) {
+    var a = el('article', 'bd-card'); a.id = w.id;
+    var head = el('div', 'bd-card-top');
+    head.appendChild(el('h3', 'bd-title', w.form + ' 구해요'));
+    if (w.sample) head.appendChild(el('span', 'bd-badge', '예시'));
+    a.appendChild(head);
+    a.appendChild(el('p', 'bd-meta', [w.gu + ' ' + w.dong, w.period, won(w.budget)].join(' · ')));
+    var tags = el('div', 'bd-tags'); tags.appendChild(el('span', '', w.use)); tags.appendChild(el('span', '', w.period + ' 단위')); a.appendChild(tags);
+    a.appendChild(el('p', 'bd-text', w.text));
+    var foot = el('div', 'bd-card-foot');
+    var t = el('time', 'bd-ago', ago(w.created)); t.dateTime = w.created; foot.appendChild(t);
+    if (w.mine) {
+      var del = el('button', 'bd-del', '삭제'); del.type = 'button';
+      del.addEventListener('click', function () { if (window.confirm('이 글을 지울까요?')) { removeWant(w.id); render(); toast('지웠어요'); } });
+      foot.appendChild(del);
+    }
+    a.appendChild(foot);
+    var go = el('a', 'bd-offer', '이 글에 내 공간 제안하기'); go.href = 'host.html?want=' + encodeURIComponent(w.id);
+    a.appendChild(go);
+    return a;
+  }
+
+  function render() {
+    var all = loadWants();
+    if (state.gu && !all.some(function (w) { return w.gu === state.gu; })) { state.gu = ''; state.dong = ''; }
+    renderChips(all);
+    var rows = all.filter(function (w) {
+      return (!state.gu || w.gu === state.gu) && (!state.dong || w.dong === state.dong) && (!state.form || w.form === state.form) && (!state.period || w.period === state.period);
+    });
+    var list = $('list'); list.textContent = '';
+    rows.forEach(function (w) { list.appendChild(card(w)); });
+    var where = state.gu ? (state.gu + (state.dong ? ' ' + state.dong : '')) : '전체 지역';
+    $('countText').textContent = where + ' · ' + rows.length + '개';
+    var em = $('empty');
+    if (!rows.length) {
+      em.hidden = false;
+      em.textContent = '조건에 맞는 글이 아직 없어요. 필터를 줄이거나, 첫 글을 올려 보세요.';
+    } else em.hidden = true;
+  }
+
+  /* 필터 */
+  function fillSel(sel, label, items) {
+    sel.textContent = ''; var o = el('option', '', label); o.value = ''; sel.appendChild(o);
+    items.forEach(function (v) { var x = el('option', '', v); x.value = v; sel.appendChild(x); });
+  }
+  fillSel($('fForm'), '전체', FORMS); fillSel($('fPeriod'), '전체', PERIODS);
+  $('fForm').addEventListener('change', function () { state.form = this.value; render(); });
+  $('fPeriod').addEventListener('change', function () { state.period = this.value; render(); });
+
+  /* 글쓰기 시트 */
+  function radios(box, name, items) {
+    box.textContent = '';
+    items.forEach(function (v, i) {
+      var l = el('label', 'bd-opt'); var r = document.createElement('input'); r.type = 'radio'; r.name = name; r.value = v;
+      l.appendChild(r); l.appendChild(el('span', '', v)); box.appendChild(l);
+    });
+  }
+  radios($('wForm'), 'wForm', FORMS); radios($('wUse'), 'wUse', USES); radios($('wPeriod'), 'wPeriod', PERIODS);
+  fillSel($('wGu'), '시·구 선택', Object.keys(REGIONS));
+  function fillDong() {
+    var g = $('wGu').value; fillSel($('wDong'), g ? '동 선택' : '먼저 시·구', g ? Object.keys(REGIONS[g]) : []); $('wDong').disabled = !g;
+  }
+  $('wGu').addEventListener('change', fillDong); fillDong();
+
+  var lastFocus = null;
+  function openSheet() {
+    lastFocus = document.activeElement;
+    $('backdrop').hidden = false; $('sheet').hidden = false; document.body.classList.add('bd-lock');
+    $('formError').hidden = true;
+    if (state.gu && REGIONS[state.gu]) { $('wGu').value = state.gu; fillDong(); if (state.dong) $('wDong').value = state.dong; }
+    requestAnimationFrame(function () { $('sheet').classList.add('on'); $('backdrop').classList.add('on'); $('wGu').focus(); });
+  }
+  function closeSheet() {
+    $('sheet').classList.remove('on'); $('backdrop').classList.remove('on');
+    var done = function () { $('sheet').hidden = true; $('backdrop').hidden = true; document.body.classList.remove('bd-lock'); if (lastFocus && lastFocus.focus) lastFocus.focus(); };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 220);
+  }
+  $('openWrite').addEventListener('click', openSheet);
+  $('closeWrite').addEventListener('click', closeSheet);
+  $('backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) {
+    if ($('sheet').hidden) return;
+    if (e.key === 'Escape') { closeSheet(); return; }
+    if (e.key === 'Tab') { /* 포커스 가두기 */
+      var f = [].slice.call($('sheet').querySelectorAll('button,select,input,textarea,a[href]')).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+      if (!f.length) return; var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  $('wText').addEventListener('input', function () { $('textCount').textContent = String(this.value.length); });
+  $('wBudget').addEventListener('input', function () {
+    this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);
+    var n = parseInt(this.value, 10);
+    $('budgetHint').textContent = n ? ('= ' + won(n).replace('~', '') + ' 이하로 보여요') : '비워두면 ‘협의’로 보여요.';
+  });
+
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  function checked(name) { var r = document.querySelector('#sheet input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+
+  $('sheet').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var gu = $('wGu').value, dong = $('wDong').value, text = $('wText').value.trim(), msg = '';
+    var form = checked('wForm'), use = checked('wUse'), period = checked('wPeriod');
+    if (!gu || !dong) msg = '지역(시·구와 동)을 골라 주세요.';
+    else if (!form) msg = '어떤 형태의 자리인지 골라 주세요.';
+    else if (!use) msg = '쓰임을 골라 주세요.';
+    else if (!period) msg = '기간을 골라 주세요.';
+    else if (!text) msg = '한 줄 설명을 써 주세요.';
+    var err = $('formError');
+    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    var b = parseInt($('wBudget').value, 10);
+    var w = saveWant({ id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gu: gu, dong: dong, form: form, use: use, period: period,
+      budget: b > 0 ? b : null, text: text.slice(0, 60), created: new Date().toISOString() });
+    state.gu = gu; state.dong = dong; state.form = ''; state.period = ''; $('fForm').value = ''; $('fPeriod').value = '';
+    $('sheet').reset(); fillDong(); $('textCount').textContent = '0';
+    closeSheet(); render(); toast('올렸어요. 이 기기에만 저장돼요.');
+    var c = document.getElementById(w.id); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
+  });
+
+  render();
+  if (location.hash.length > 1) { var tgt = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (tgt) tgt.scrollIntoView({ block: 'center' }); }
+})();
