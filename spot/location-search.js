@@ -67,13 +67,40 @@ async function address(query,maps){
   return [...new Set([addr,road].filter(Boolean))].map(name=>({name,address:name,category:name===road?"도로명":"지번",coords:[Number(p.y),Number(p.x)],zonecode:p.road_address?.zone_no||null,source:"kakao-geocoder"}));
  }).filter(valid);
 }
-async function places(query,maps){
- const a=await address(query,maps).catch(()=>[]);
- if(a.length)return a;
+/* 1220w: 주소 결과 정렬 — 지도 중심에서 가까운 순, 같은 거리면 울산·부산·경남 먼저.
+   같은 이름이 여러 지역에 있으면(신정동: 울산 남구·서울 양천구) 자동 이동하지 않고 목록을 먼저 보여 줌(ambiguous 표시). */
+const HOME=[35.54,129.31];
+const km=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const near3=n=>/^(울산|부산|경상남도|경남)/.test(n||"")?0:1;
+const regionOf=n=>String(n||"").split(/\s+/).slice(0,2).join(" ");
+function rank(rows,center){const c=Array.isArray(center)&&center.every(Number.isFinite)?center:HOME;
+ rows.forEach(p=>{p.distanceKm=Math.round(km(c,p.coords)*10)/10});
+ rows.sort((x,y)=>near3(x.name)-near3(y.name)||x.distanceKm-y.distanceKm);
+ const regions=new Set(rows.map(p=>regionOf(p.address)));rows.ambiguous=regions.size>1&&rows.some(p=>km(p.coords,rows[0].coords)>5);return rows}
+/* 역·터미널·학교·관공서처럼 주소가 아닌 이름(주소 검색 0건)용 무료 대안: 자주 찾는 곳 목록(좌표는 대략, 건물 입구 기준 아님) */
+const LANDMARKS=[
+ ["울산역(KTX)","울산 울주군 삼남읍 신화리",35.5516,129.1385],["태화강역","울산 남구 삼산동",35.5390,129.3532],["울산시외버스터미널","울산 남구 삼산동",35.5389,129.3425],["울산고속버스터미널","울산 남구 삼산동",35.5385,129.3406],
+ ["울산시청","울산 남구 신정동",35.5394,129.3114],["울산대학교","울산 남구 무거동",35.5440,129.2563],["울산대공원","울산 남구 옥동",35.5327,129.2970],["태화강 국가정원","울산 중구 태화동",35.5486,129.2970],
+ ["롯데백화점 울산점","울산 남구 삼산동",35.5385,129.3388],["현대백화점 울산점","울산 남구 삼산동",35.5378,129.3360],["울산공항","울산 북구 송정동",35.5935,129.3518],["UNIST","울산 울주군 언양읍",35.5729,129.1903],
+ ["성남동 젊음의거리","울산 중구 성남동",35.5553,129.3220],["혁신도시(우정동)","울산 중구 우정동",35.5560,129.3080],["언양터미널","울산 울주군 언양읍",35.5641,129.1229],["방어진항","울산 동구 방어동",35.4880,129.4290],
+ ["부산역","부산 동구 초량동",35.1151,129.0420],["서면역","부산 부산진구 부전동",35.1578,129.0592],["해운대역","부산 해운대구 우동",35.1636,129.1588],["부산종합버스터미널(노포)","부산 금정구 노포동",35.2834,129.0952],
+ ["사상터미널","부산 사상구 괘법동",35.1647,128.9802],["광안리해수욕장","부산 수영구 광안동",35.1532,129.1186],["센텀시티","부산 해운대구 우동",35.1692,129.1310],["부산대학교","부산 금정구 장전동",35.2335,129.0790],
+ ["김해국제공항","부산 강서구 대저동",35.1731,128.9466],["양산역","경남 양산시 중부동",35.3380,129.0270],["물금역","경남 양산시 물금읍",35.3070,129.0080],["창원중앙역","경남 창원시 의창구",35.2420,128.6960]
+].map(([name,address,lat,lng])=>({name,address,category:"주요 장소",coords:[lat,lng],source:"yogi-landmark"}));
+const norm=s=>String(s||"").replace(/\s+/g,"").replace(/\(.*?\)/g,"").toLowerCase();
+function landmarks(q){const n=norm(q);if(n.length<2)return [];return LANDMARKS.filter(p=>{const m=norm(p.name);return m.includes(n)||n.includes(m)})}
+async function places(query,maps,opts){
+ const center=opts&&opts.center;
+ let a=await address(query,maps).catch(()=>[]);
+ /* 지역 없이 동네·도로 이름만 쓴 경우 0건이면 울산·부산·경남을 붙여 한 번 더(무료 지오코더) */
+ if(!a.length&&!/^(울산|부산|경남|경상남도|서울|경기|대구|인천|광주|대전|세종|강원|충|전|경북|경상북도|제주)/.test(clean(query))){
+  const more=await Promise.all(["울산 ","부산 ","경남 "].map(r=>address(r+query,maps).catch(()=>[])));a=more.flat()}
+ if(a.length){const seen=new Set();a=a.filter(p=>{const k=p.name;if(seen.has(k))return false;seen.add(k);return true});return rank(a,center)}
+ const lm=landmarks(query);if(lm.length)return rank(lm,center);
  if(!maps&&!(await fetch("map-config.json").then(r=>r.ok).catch(()=>false)))return [];
  maps=maps||await load();
  const rows=await invoke(maps,"keywordSearch",query);
  return rows.map(p=>({name:p.place_name,address:p.road_address_name||p.address_name,category:p.category_group_name||"장소",coords:[Number(p.y),Number(p.x)],source:"kakao-place"})).filter(valid);
 }
-window.YogiLocationSearch={address,places,clean,load};
+window.YogiLocationSearch={address,places,clean,load,landmarks,rank};
 })();
