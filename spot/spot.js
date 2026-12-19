@@ -148,7 +148,13 @@
         }
       } else {
         const pts = 'points="' + P.map(p => f1(p[0]) + "," + f1(p[1])).join(" ") + '"';
-        if (s.closed && P.length >= 3) out += fill("polygon", pts) + stroke("polygon", pts);
+        if (s.closed && P.length >= 3) {
+          out += fill("polygon", pts) + stroke("polygon", pts);
+          if (s.label) { /* 면 넓이 칸 */
+            const t = esc(s.label), fs = Math.max(sw * 3.2, 22), cx = P.reduce((n, q) => n + q[0], 0) / P.length, cy = P.reduce((n, q) => n + q[1], 0) / P.length, bw = fs * .62 * [...t].length + fs * .9, bh = fs * 1.5;
+            out += '<rect class="yj-dim-box" x="' + f1(cx - bw / 2) + '" y="' + f1(cy - bh / 2) + '" width="' + f1(bw) + '" height="' + f1(bh) + '" rx="' + f1(bh * .3) + '"/><text class="yj-dim-txt" x="' + f1(cx) + '" y="' + f1(cy) + '" font-size="' + f1(fs) + '" text-anchor="middle" dominant-baseline="central">' + t + "</text>";
+          }
+        }
         else out += stroke("polyline", pts);
       }
     }
@@ -305,23 +311,25 @@
       let labelBox = null;
       function placeLabel() {
         if (!labelBox) return; const s = shapes[labelBox.idx]; if (!s) { closeLabel(false); return; }
-        const m = px([(s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2]);
+        const c = s.kind === "dim" ? [(s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2] : centroid(s.pts), m = px(c);
         labelBox.el.style.left = m[0] + "px"; labelBox.el.style.top = m[1] + "px";
       }
       function closeLabel(save) {
         if (!labelBox) return; const { el, idx } = labelBox; labelBox = null;
-        if (save && shapes[idx]) { const v = el.value.replace(/[<>&"']/g, "").trim().slice(0, 12); if (v) shapes[idx].label = v; else delete shapes[idx].label; }
+        if (save && shapes[idx]) { let v = el.value.replace(/[<>&"']/g, "").trim().slice(0, 10); if (/^\d+(\.\d+)?$/.test(v)) v += shapes[idx].kind === "dim" ? "m" : "㎡"; if (v) shapes[idx].label = v; else delete shapes[idx].label; }
         el.remove(); render();
       }
       function editLabel(idx) {
         closeLabel(true);
-        const el = document.createElement("input"); el.className = "yjd-dim-input"; el.maxLength = 12; el.placeholder = "예: 5m"; el.setAttribute("aria-label", "길이 적기 (예: 5m)");
+        const isDim = shapes[idx] && shapes[idx].kind === "dim";
+        const el = document.createElement("input"); el.className = "yjd-dim-input"; el.maxLength = 12; el.placeholder = isDim ? "예: 5m" : "예: 12㎡"; el.setAttribute("aria-label", isDim ? "길이 적기 (예: 5m)" : "넓이 적기 (예: 12㎡)");
         el.value = (shapes[idx] && shapes[idx].label) || ""; stage.append(el); labelBox = { el, idx }; placeLabel();
-        el.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); closeLabel(true); say("길이를 적었어요. 화살표 끝점은 ‘점 고치기’로 옮길 수 있어요."); } if (e.key === "Escape") { e.preventDefault(); closeLabel(true); } });
+        el.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); closeLabel(true); say(isDim ? "길이를 적었어요. 끝점은 ‘점 고치기’로 옮길 수 있어요." : "넓이를 적었어요. 더 그리거나 ‘완료’를 눌러 주세요."); } if (e.key === "Escape") { e.preventDefault(); closeLabel(true); } });
         el.addEventListener("pointerdown", e => e.stopPropagation());
         el.addEventListener("blur", () => closeLabel(true));
-        el.focus(); setTimeout(() => el.focus(), 60); /* 클릭 직후 바로 타자 쳐도 들어가게 */ say("길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)");
+        el.focus(); setTimeout(() => el.focus(), 60); /* 클릭 직후 바로 타자 쳐도 들어가게 */ say(isDim ? "길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)" : "이 면의 넓이를 적고 Enter를 누르세요. (예: 12㎡) 모르면 그냥 넘어가도 돼요.");
       }
+      function centroid(P) { let x = 0, y = 0; P.forEach(q => { x += q[0]; y += q[1]; }); return [x / P.length, y / P.length]; }
       function segDist(p, a, b) {
         const P = px(p), A = px(a), B = px(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
         const t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0;
@@ -360,8 +368,8 @@
       stage.addEventListener("pointerdown", e => {
         if (e.button > 0) return;
         e.preventDefault(); stage.setPointerCapture(e.pointerId);
-        const p = norm(e), cur = draft >= 0 ? draft : sel, h = hitHandle(p);
-        if (draft >= 0 && h === 0 && shapes[draft].pts.length >= 3) { push(); shapes[draft].closed = true; finishDraft(); drag = { kind: "noop" }; render(); fx("tick"); say("면으로 닫았어요. 다른 도형을 더 그리거나 ‘완료’를 눌러 주세요."); return; }
+        const p = norm(e), cur = draft >= 0 ? draft : sel, h = (dimA || rectA) ? -1 : hitHandle(p); /* 12/19: 두 번째 클릭이 따라오던 끝점 손잡이에 먹히던 문제 */
+        if (draft >= 0 && h === 0 && shapes[draft].pts.length >= 3) { push(); const di = draft; shapes[draft].closed = true; finishDraft(); drag = { kind: "noop" }; render(); fx("tick"); editLabel(di); return; }
         if (h >= 0) { push(); drag = { kind: "handle", s: cur, i: h, moved: false }; return; }
         if (tool === "poly") {
           if (draft < 0) {
@@ -375,7 +383,7 @@
         }
         if (tool === "select") {
           const i = hitShape(p); sel = i;
-          if (i >= 0 && shapes[i].kind === "dim" && e.detail >= 2) { drag = { kind: "noop" }; render(); editLabel(i); return; }
+          if (i >= 0 && (shapes[i].kind === "dim" || shapes[i].closed) && e.detail >= 2) { drag = { kind: "noop" }; render(); editLabel(i); return; }
           if (i >= 0) { push(); drag = { kind: "move", s: i, from: p, orig: clone(shapes[i].pts), moved: false }; } else drag = { kind: "noop" };
           render(); return;
         }
@@ -399,7 +407,7 @@
           }
           const s2 = shapes[shapes.length - 1]; if (e.shiftKey) { const b = snapSquare(rectA, p), a = rectA; s2.pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; } rectA = null;
           if (dist(s2.pts[0], s2.pts[2]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
-          sel = shapes.length - 1; fx("tick"); say("네모 면을 만들었어요. 더 그리거나 ‘완료’를 눌러 주세요. 꼭짓점은 ‘점 고치기’로 옮길 수 있어요."); render(); return;
+          sel = shapes.length - 1; fx("tick"); render(); editLabel(sel); return;
         }
       });
       stage.addEventListener("pointermove", e => {
@@ -437,7 +445,7 @@
           if (s.kind === "poly" && pts.length < 3) return null;
           if (s.kind === "rect" || s.kind === "ellipse") pts = [[Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1])], [Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])]];
           const o = { kind: s.kind, closed: s.kind === "poly" ? !!s.closed && pts.length >= 3 : s.kind === "rect" || s.kind === "ellipse", pts };
-          if (s.kind === "dim" && s.label) o.label = String(s.label).slice(0, 12);
+          if (s.label && (s.kind === "dim" || o.closed)) o.label = String(s.label).slice(0, 12);
           return o;
         }).filter(Boolean).slice(0, MAX);
       }
@@ -461,9 +469,11 @@
         else if (act === "delete") del();
         else if (act === "undo") { const s = undo.pop(); if (s) { shapes = s.shapes; sel = s.sel; draft = s.draft; render(); } }
         else if (act === "clear") { push(); shapes = []; sel = draft = -1; render(); }
-        else if (act === "closepoly") { push(); shapes[draft].closed = true; finishDraft(); render(); fx("tick"); say("면으로 닫았어요."); }
+        else if (act === "closepoly") { push(); const di = draft; shapes[draft].closed = true; finishDraft(); render(); fx("tick"); editLabel(di); }
         else if (act === "skip") finish({ skipped: true });
-        else if (act === "done") { closeLabel(true); if (rectA) { shapes.pop(); rectA = null; } if (dimA) { shapes.pop(); dimA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); if (o.some(x => x.closed)) showArea(o); else finish({ outline: o, area: null }); } else render(); }
+        else if (act === "done") { closeLabel(true); if (rectA) { shapes.pop(); rectA = null; } if (dimA) { shapes.pop(); dimA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); const faces = o.filter(x => x.closed), nums = faces.map(x => parseFloat(x.label)).filter(n => Number.isFinite(n) && n > 0);
+            if (faces.length && nums.length === faces.length) finish({ outline: o, area: Math.round(nums.reduce((a, b) => a + b, 0) * 10) / 10 });
+            else if (faces.length) showArea(o); else finish({ outline: o, area: null }); } else render(); }
         else if (act === "areaskip") finish({ outline: result.outline, area: null });
       });
       dlg.addEventListener("keyup", e => { if (e.key === "Shift") applyHover(false); });
