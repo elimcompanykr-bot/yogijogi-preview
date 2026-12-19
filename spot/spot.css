@@ -413,3 +413,6 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .road-grip.sw{left:0;bottom:0;cursor:nesw-resize;background:linear-gradient(225deg,transparent 50%,#FF2D87 50%)}
 .road-grip.ne{right:0;top:0;cursor:nesw-resize;width:18px;height:18px;background:linear-gradient(45deg,transparent 50%,#FF2D87 50%)}
 .road-grip.nw{left:0;top:0;cursor:nwse-resize;width:18px;height:18px;background:linear-gradient(315deg,transparent 50%,#FF2D87 50%)}
+/* 12/20: 거리뷰 지점 고르기 — 도로는 굵은 핑크, 바탕은 흐리게 */
+.road-picking img[src*="mt=ps"]{filter:hue-rotate(115deg) saturate(3.2) brightness(1.08) drop-shadow(0 0 1px #FF2D87) drop-shadow(0 0 1.5px #FF2D87)}
+.road-picking img[src*="nrbe.pstatic.net/styles/"]:not([src*="mt=ps"]){filter:grayscale(.75) brightness(1.06) contrast(.9)}

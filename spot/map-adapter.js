@@ -57,11 +57,21 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     press("r11Road",true);$("r12RoadPickBar").hidden=false;
     const row=byId.get(selected);
     if(isKakao){if(map.getLevel()>5){if(row)map.setCenter(pos(row.coords));map.setLevel(4);}map.addOverlayMapTypeId(maps.MapTypeId.ROADVIEW);roadLayer=true;}
-    else{if(map.getZoom()<15){if(row)map.setCenter(pos(row.coords));map.setZoom(16);}try{roadLayer=new maps.StreetLayer();roadLayer.setMap(map);}catch(e){roadLayer=null;}}
+    else{if(map.getZoom()<15){if(row)map.setCenter(pos(row.coords));map.setZoom(16);}roadLayer=pinkStreetLayer();}
     roadPickDetach=addListener(map,"click",e=>chooseRoadPoint(isKakao?e.latLng:e.coord));
     scheduleRender();
   }
   let forcePick=false;
+  // 12/20 대표: 거리뷰 도로 파란 선이 안 보임 → 거리뷰 도로만 따로 받아 굵은 핑크로 칠하고, 고르는 동안 바탕 지도는 흐리게.
+  // 네이버 기본 거리뷰 층이 막히면 원래 파란 층으로 돌아간다.
+  function pinkStreetLayer(){
+    try{const t=[...document.querySelectorAll('img[src*="nrbe.pstatic.net/styles/"]')].map(i=>i.src).find(Boolean),m=t&&t.match(/nrbe\.pstatic\.net\/styles\/([^/]+)\/(\d+)\//);
+      if(!m||typeof maps.ImageMapType!=="function"||typeof maps.Layer!=="function")throw Error("fallback");
+      const mt=new maps.ImageMapType({name:"yj-street",minZoom:6,maxZoom:21,tileSize:new maps.Size(256,256),getTileUrl:(x,y,z)=>"https://nrbe.pstatic.net/styles/"+m[1]+"/"+m[2]+"/"+z+"/"+x+"/"+y+".png?mt=ps"});
+      const l=new maps.Layer("yj-street",mt);l.setMap(map);host.classList.add("road-picking");
+      return{setMap(v){l.setMap(v);if(!v)host.classList.remove("road-picking");}};
+    }catch(e){try{const l=new maps.StreetLayer();l.setMap(map);return l;}catch{return null;}}
+  }
   // 12/19: 공간을 골라 바로 열린 거리뷰에서는 고르기 모드가 아니라 '다른 지점'이 아무 일도 안 했음 → 지도에서 다른 도로를 누르는 모드로 전환
   function pickAgain(){if(!roadPick){forcePick=true;try{beginRoadPick();}finally{forcePick=false;}return;}resetRoadViewer();$("r12RoadPickBar").hidden=false;press("r11Road",true);if(roadTargetMarker){roadTargetMarker.setMap(null);roadTargetMarker=null;}}
   function layer(id,type){if(!map||!firstTile)return; if(overlays.has(type)){map.removeOverlayMapTypeId(type);overlays.delete(type);press(id,false);}else{map.addOverlayMapTypeId(type);overlays.add(type);press(id,true);}notice(overlays.has(maps.MapTypeId.USE_DISTRICT)?"지적도는 참고용이에요. 정확한 경계는 공식 서류로 확인해 주세요.":"");}
@@ -224,8 +234,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
     {const panel=$("r6RoadPanel");if(!panel.dataset.sized){panel.hidden=false;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),mob=hb.width<768;
       // 12/19 대표: 작게 시작 — 화면을 꽉 채우면 가로로 너무 넓어져 초점이 흐려짐. PC 4:3 작은 창(오른쪽 위), 휴대폰은 아래쪽 절반.
-      const w=mob?hb.width-16:Math.min(520,Math.round(hb.width*.46)),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):Math.max(300,hb.height-64-12);/* 12/19 대표: PC는 세로 최대가 기본 */
-      Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w-16)+"px",top:(mob?hb.height-h-12:64)+"px"});panel.dataset.sized="1";}}
+      const w=mob?hb.width-16:Math.min(520,Math.round(hb.width*.46)),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):Math.max(300,hb.height-16);/* 12/20: 위로도 최대 *//* 12/19 대표: PC는 세로 최대가 기본 */
+      Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w-16)+"px",top:(mob?hb.height-h-12:8)+"px"});panel.dataset.sized="1";}}
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
       naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false,zoomControl:false});try{const old=$("r6RoadZoom");if(old&&!$("r6RoadCanvas").contains(old))old.remove();const zb=($("r6RoadZoom")&&$("r6RoadCanvas").contains($("r6RoadZoom"))?$("r6RoadZoom"):null)||(()=>{const d=document.createElement("div");d.id="r6RoadZoom";d.className="road-zoom";d.innerHTML='<button type="button" aria-label="거리뷰 확대">+</button><button type="button" aria-label="거리뷰 축소">−</button>';const cv=$("r6RoadCanvas");cv.style.position="relative";cv.appendChild(d);return d})();const [zi,zo]=zb.querySelectorAll("button");const step=k=>{try{const v=naverPano.getPov();naverPano.setPov({...v,fov:Math.max(20,Math.min(120,(v.fov||100)*k))})}catch{}};zi.onclick=()=>step(0.75);zo.onclick=()=>step(1/0.75);}catch{}
