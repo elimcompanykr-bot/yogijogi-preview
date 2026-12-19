@@ -31,15 +31,15 @@ else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.ht
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="spot.css?rev=1220w">
 <link rel="icon" href="favicon.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
-<script src="spot.js?rev=1220wB"></script>
-<link rel="stylesheet" href="mobile.css?rev=1220wD">
+<script src="spot.js?rev=1220m"></script>
+<link rel="stylesheet" href="mobile.css?rev=1220m">
 </head>
 <body class="yj-home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="yjRough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
 <div class="h-top">
   <header class="h-head">
     <a href="index.html" class="yj-brand" aria-label="요기조기 첫 페이지"><img class="yj-sym" src="assets/spot-mark.svg" width="30" height="30" alt=""><img class="yj-word" src="assets/logo-con.png" width="600" height="94" alt="YOGIJOGI"></a>
-    <div class="h-tools"><span data-yj-sound></span><a class="h-maplink" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23">지도에서 찾기</a></div>
+    <div class="h-tools"><span data-yj-sound></span><button type="button" class="yj-share-ic h-share" id="siteShare" aria-label="요기조기 사이트 공유" title="공유"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.5"/></svg></button><a class="h-maplink" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23">지도에서 찾기</a></div>
   </header>
   <section class="h-hero" aria-labelledby="introTitle">
     <h1 id="introTitle" class="yj-kr"><span class="yj-rise">비어 있는 곳,</span><br><span class="yj-rise d1"><em>필요한 곳</em>으로.</span></h1>
@@ -84,10 +84,11 @@ else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.ht
     </a>
   </section>
   <ul class="h-kinds" aria-label="이런 자리를 빌려요">
-    <li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="M12 22V10h5a4 4 0 0 1 0 8h-5" class="a"/></svg></span><span class="yj-zone">A</span>주차</li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 24 11 14l5 6 4-4 9 8z" class="f"/><path d="M3 24h26"/><circle cx="23" cy="8" r="3" class="a"/></svg></span><span class="yj-zone">B</span>땅·촬영</li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 13v14h22V13"/><path d="M4 6h24l2 7H2z" class="f"/><path d="M13 27v-8h6v8"/></svg></span><span class="yj-zone">C</span>무인판매</li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 12 16 5l13 7v15H3z"/><path d="M8 27V16h16v11M8 20h16M8 24h16" class="a"/></svg></span><span class="yj-zone">D</span>창고·보관</li>
+    <li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 24 11 14l5 6 4-4 9 8z" class="f"/><path d="M3 24h26"/><circle cx="23" cy="8" r="3" class="a"/></svg></span><span class="h-kind-tx"><b>땅</b><small>공터·농지·임야</small></span></li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 28V9l11-5 11 5v19"/><rect x="10" y="15" width="12" height="8" class="f"/><path d="M3 28h26M13 10h6" /></svg></span><span class="h-kind-tx"><b>건물 안 공간</b><small>상가·사무실·창고·집</small></span></li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="M12 22V10h5a4 4 0 0 1 0 8h-5" class="a"/></svg></span><span class="h-kind-tx"><b>주차</b><small>주차장·주차 칸</small></span></li><li><span class="m-kind-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M12.5 13a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3v.5" class="a"/><circle cx="16" cy="23" r="1.2" class="dot"/></svg></span><span class="h-kind-tx"><b>기타</b><small>직접 적기</small></span></li>
   </ul>
   <footer class="h-foot"><span>여기저기 남는 공간, 요기조기.</span><span>사진과 공간 정보는 예시예요.</span></footer>
 </main>
 <div class="yj-band" aria-hidden="true"><div class="yj-ticker"><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span></div></div>
-<script src="mobile.js?rev=1220wC" defer></script></body>
+<script>/* 12/20m 사이트 공유: 휴대폰 공유 창 → 안 되면 링크 복사 + 알림 */document.getElementById("siteShare").addEventListener("click",async()=>{const url="https://yogijogi.kr/",d={title:"요기조기 · 필요한 만큼, 가까운 빈자리",text:"올리는 사람도 설레게. 찾는 사람도 설레게.",url};if(navigator.share){try{await navigator.share(d);return}catch(e){if(e&&e.name==="AbortError")return}}let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch{}let t=document.getElementById("yjShareToast");if(!t){t=document.createElement("div");t.id="yjShareToast";t.className="yj-share-toast";t.setAttribute("role","status");document.body.append(t)}t.textContent=ok?"링크를 복사했어요":url;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>{t.hidden=true},2400)});</script>
+<script src="mobile.js?rev=1220m" defer></script></body>
 </html>

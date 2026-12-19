@@ -5,22 +5,15 @@ const STD_USES=['주차','물품 보관','무인판매','촬영'];
 const cleanPurpose=v=>String(v||'').replace(/[<>]/g,'').trim().slice(0,20);
 const $=id=>document.getElementById(id), ce=(tag,cls,text)=>{let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const times=['평일','주말','상시','협의'], STEPS=5;
-const FORM_INFO={대지:['land','나대지·공터·마당'],상가:['shop','가게·매장 앞 자리'],주택:['house','집·빈 방·마당'],주차장:['park','주차 칸·주차 면'],창고:['store','창고·공장·컨테이너'],사무실:['office','사무실·회의실'],기타:['etc','직접 적어 주세요']};
-/* 12/20 형태 아이콘(브랜드 선 아이콘): 글자 배지(A~E)는 홈 범례와 겹쳐서 아이콘으로 */
-const FORM_ICON={
- park:'<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M12 22V10h5a4 4 0 0 1 0 8h-5" class="a"/>',
- land:'<path d="M3 24 11 14l5 6 4-4 9 8z" class="f"/><path d="M3 24h26"/><circle cx="23" cy="8" r="3" class="a"/>',
- shop:'<path d="M5 13v14h22V13"/><path d="M4 6h24l2 7H2z" class="f"/><path d="M13 27v-8h6v8"/>',
- house:'<path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><rect x="13" y="18" width="6" height="9" class="f"/>',
- store:'<path d="M3 12 16 5l13 7v15H3z"/><path d="M8 27V16h16v11M8 20h16M8 24h16" class="a"/>',
- office:'<rect x="7" y="4" width="18" height="24" rx="1"/><path d="M11 9h3M18 9h3M11 14h3M18 14h3M11 19h3M18 19h3" class="a"/><path d="M14 28v-4h4v4"/>',
- etc:'<circle cx="16" cy="16" r="11"/><path d="M12.5 13a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3v.5" class="a"/><circle cx="16" cy="23" r="1.2" class="dot"/>'};
-const formIcon=k=>{const s=document.createElement('span');s.className='yj-form-ic';s.setAttribute('aria-hidden','true');s.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30">'+(FORM_ICON[k]||FORM_ICON.etc)+'</svg>';return s};
+/* 12/20m 형태 2단(큰 분류 → 세부): 목록·아이콘은 common.js(Yogi.FORM_GROUPS·FORM_ICONS)에서 같이 씀 */
+const formIcon=k=>{const s=document.createElement('span');s.className='yj-form-ic';s.setAttribute('aria-hidden','true');s.innerHTML=Yogi.formIconSvg(k,30);return s};
+/* 농지·임야: 계약 전 확인 안내(닫을 수 있음, 단정하지 않음) */
+const FORM_NOTICE={농지:'농지는 법(농지법 제23조)이 정한 경우에만 빌려줄 수 있고, 그 외 임대 계약은 효력이 없을 수 있어요. 농사 외 용도(주차·적치 등)는 따로 허가가 필요할 수 있어요. 계약 전 읍·면사무소나 농지은행에 확인해 주세요.',임야:'산지는 용도에 따라 허가가 필요할 수 있어요. 계약 전 시·군청에 확인해 주세요.'};
 /* 형태별 넓이 추천(그리기 넓이 창·조건 단계) */
-const AREA_HINT={주차장:[['주차 1칸',12.5],['주차 2칸',25]],창고:[['컨테이너 1대',15],['작은 창고 3평',10]],상가:[['매대 한 칸',3],['가게 앞 자리',6]],대지:[['차 1대 자리',12.5],['텐트 1동',9]],주택:[['빈 방 1칸',10],['마당 일부',20]],사무실:[['1인 자리',5],['작은 회의실',15]],기타:[['1평',3.3],['5평',16.5]]};
+const AREA_HINT={주차장:[['주차 1칸',12.5],['주차 2칸',25]],'건물 주차 칸':[['주차 1칸',12.5],['주차 2칸',25]],'창고·공장':[['컨테이너 1대',15],['작은 창고 3평',10]],상가:[['매대 한 칸',3],['가게 앞 자리',6]],'대지·공터':[['차 1대 자리',12.5],['텐트 1동',9]],농지:[['텃밭 10평',33],['밭 100평',330]],임야:[['텐트 1동',9],['100평',330]],'주택 일부':[['마당 일부',20],['차고 1칸',15]],사무실:[['1인 자리',5],['작은 회의실',15]],기타:[['1평',3.3],['5평',16.5]]};
 let mine=Yogi.listings();
 let outline=null,step=1,photo='',photoLoading=false,uploadEpoch=0,regTime='협의',mode='negotiable',toastTimer,editId=null;
-let form='',uses=[],useCustomOn=false,land=null,landDraft=null,landState='idle',landSeq=0,manualAddress=false,formTouched=false;
+let formGroup='',noticeShut='',form='',uses=[],useCustomOn=false,land=null,landDraft=null,landState='idle',landSeq=0,manualAddress=false,formTouched=false;
 /* 12/20 같은 건물 여러 공간·사진 여러 장 */
 let photos=[],photoPending=false,groupId=null,lastSavedId=null,mainOn=null,mainStep=0;
 const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches, TOUCH=matchMedia('(hover:none)').matches;
@@ -41,12 +34,28 @@ for(const u of RATE_UNITS){
 }
 
 // ── 공간 형태 카드 + 쓰임 칩
+function ensureFormUi(){
+ if(!$('formGroups')){const g=ce('div','yj-picks yj-forms yj-groups');g.id='formGroups';g.setAttribute('role','group');g.setAttribute('aria-label','큰 분류');g.tabIndex=-1;$('formPicks').before(g)}
+ if(!$('formNotice')){const n=ce('div','yj-notice');n.id='formNotice';n.setAttribute('role','note');n.hidden=true;$('formCustomWrap').after(n)}
+}
+function pickForm(v){if(form!==v)noticeShut='';form=v;formGroup=Yogi.groupOf(v);formTouched=true;clearFieldError('formPicks');clearFieldError('formGroups');markDraft();renderStep()}
 function renderForms(){
- const rec=recommendForm(land||landDraft);
- $('formPicks').replaceChildren(...Yogi.FORMS.map(v=>{const [z,sub]=FORM_INFO[v];const b=ce('button','yj-pick'+(v==='기타'?' yj-pick-custom':''));b.type='button';b.dataset.form=v;b.setAttribute('aria-pressed',String(form===v));
-  b.append(formIcon(z),ce('b','',v),ce('small','',sub));if(rec===v)b.append(ce('em','yj-rec','추천'));
-  b.onclick=()=>{form=v;formTouched=true;clearFieldError('formPicks');markDraft();renderStep();if(v==='기타')$('formCustom').focus();else $('formPicks').querySelector('[data-form="'+v+'"]')?.focus({preventScroll:true})};return b}));
+ ensureFormUi();
+ const rec=recommendForm(land||landDraft),recG=rec?Yogi.groupOf(rec):'',cur=formGroup||(form?Yogi.groupOf(form):'');
+ $('formGroups').replaceChildren(...Yogi.FORM_GROUPS.map(g=>{const b=ce('button','yj-pick yj-pick-g');b.type='button';b.dataset.group=g.name;b.setAttribute('aria-pressed',String(cur===g.name));
+  b.append(formIcon(g.icon),ce('b','',g.name),ce('small','',g.sub));if(recG===g.name)b.append(ce('em','yj-rec','추천'));
+  b.onclick=()=>{clearFieldError('formGroups');if(g.forms.length===1){pickForm(g.forms[0]);if(g.forms[0]==='기타')$('formCustom').focus();return}
+   if(formGroup!==g.name||!g.forms.includes(form)){if(!g.forms.includes(form)){form='';noticeShut=''}formGroup=g.name}markDraft();renderStep();
+   ($('formPicks').querySelector('[aria-pressed=true]')||$('formPicks').querySelector('button'))?.focus({preventScroll:true})};return b}));
+ const grp=Yogi.FORM_GROUPS.find(g=>g.name===cur),subs=grp&&grp.forms.length>1?grp.forms:[];
+ $('formPicks').hidden=!subs.length;$('formPicks').setAttribute('aria-label',(cur||'')+' 자세한 형태');
+ $('formPicks').replaceChildren(...(subs.length?[ce('p','yj-sub-cap',cur+' · 자세히 골라 주세요')]:[]),...subs.map(v=>{const b=ce('button','yj-pick yj-pick-sub');b.type='button';b.dataset.form=v;b.setAttribute('aria-pressed',String(form===v));
+  const tx=ce('span','yj-pick-tx');tx.append(ce('b','',v),ce('small','',Yogi.FORM_SUB[v]||''));b.append(formIcon(Yogi.FORM_ICON_KEY[v]),tx);if(rec===v)b.append(ce('em','yj-rec','추천'));
+  b.onclick=()=>{pickForm(v);$('formPicks').querySelector('[data-form="'+v+'"]')?.focus({preventScroll:true})};return b}));
  $('formCustomWrap').hidden=form!=='기타';
+ const nt=$('formNotice'),msg=FORM_NOTICE[form];nt.hidden=!msg||noticeShut===form;
+ if(msg&&noticeShut!==form){const x=ce('button','yj-notice-x','×');x.type='button';x.setAttribute('aria-label','안내 닫기');x.onclick=()=>{noticeShut=form;nt.hidden=true;$('formPicks').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};
+  const tx=ce('div','yj-notice-tx');tx.append(ce('strong','',form==='농지'?'농지를 빌려줄 때 확인해 주세요':'임야(산지)를 빌려줄 때 확인해 주세요'),ce('p','',msg));nt.replaceChildren(ce('i','yj-notice-ic','!'),tx,x)}
  const all=[...STD_USES,'__custom'];
  $('useChips').replaceChildren(...all.map(v=>{const on=v==='__custom'?useCustomOn:uses.includes(v);const b=ce('button','',v==='__custom'?'직접 적기':v);b.type='button';b.setAttribute('aria-pressed',String(on));
   b.onclick=()=>{if(v==='__custom'){useCustomOn=!useCustomOn}else uses=on?uses.filter(x=>x!==v):[...uses,v];markDraft();renderStep();$('useChips').children[all.indexOf(v)]?.focus({preventScroll:true});if(v==='__custom'&&useCustomOn)$('regPurposeCustom').focus()};return b}));
@@ -73,11 +82,13 @@ async function lookupLand(coords){
  try{const rows=b.value.buildingUses.field||[];const main=rows.find(r=>r.buldMainAtachSeCode==='0')||rows[0];if(main&&main.mainPrposCodeNm)out.buildingUse=String(main.mainPrposCodeNm)}catch{}
  return out;
 }
+/* 12/20m 지목·건물 용도 → 세부 형태 추천. 대(대지)는 건물이 있으면 그 건물 형태 */
+function buildingForm(u){if(!u)return '';if(/주택/.test(u))return '주택 일부';if(/업무/.test(u))return '사무실';if(/창고|공장/.test(u))return '창고·공장';if(/주차/.test(u))return '건물 주차 칸';if(/근린생활|판매|숙박|위락|의료/.test(u))return '상가';return ''}
 function recommendForm(l){
  if(!l)return '';const j=l.jimok||'',u=l.buildingUse||'';
- if(/주택/.test(u))return '주택';if(/업무/.test(u))return '사무실';if(/창고|공장/.test(u))return '창고';if(/근린생활|판매|숙박|위락|의료/.test(u))return '상가';if(/주차/.test(u))return '주차장';
- if(j==='주차장')return '주차장';if(/창고|공장/.test(j))return '창고';if(j==='대')return u?'상가':'대지';if(/^(전|답|과수원|목장용지|임야|잡종지)$/.test(j))return '대지';
- return '';
+ if(/^(전|답|과수원)$/.test(j))return '농지';if(j==='임야')return '임야';if(j==='주차장')return '주차장';if(/^(창고용지|공장용지)$/.test(j))return '창고·공장';
+ if(j==='대')return buildingForm(u)||'대지·공터';
+ return buildingForm(u)||(/^(목장용지|잡종지)$/.test(j)?'대지·공터':'');
 }
 const fmtArea=n=>n?Number(n).toLocaleString('ko-KR',{maximumFractionDigits:1})+'㎡':'정보 없음';
 function startLand(coords){
@@ -114,7 +125,7 @@ function syncAreaRef(){const n=$('areaNote'),a=land&&land.landArea;n.hidden=!a;i
 function renderAreaHints(){const box=$('areaHints');if(!box)return;const list=AREA_HINT[form]||AREA_HINT.기타;box.replaceChildren(...list.map(([t,v])=>{const b=ce('button','',t+' 약 '+v+'㎡');b.type='button';b.onclick=()=>{$('regArea').value=v;clearFieldError('regArea');markDraft();updateDraft()};return b}))}
 function applyLand(){
  if(!land)return;
- if(!formTouched){const r=recommendForm(land);if(r)form=r}
+ if(!formTouched){const r=recommendForm(land);if(r){form=r;formGroup=Yogi.groupOf(r);noticeShut=''}}
  /* 12/20: 토지 면적(필지 전체)은 넓이 칸에 넣지 않음 — 참고 표시만 */syncAreaRef();
  markDraft();updateDraft();
 }
@@ -122,9 +133,9 @@ function applyLand(){
 // ── 등록 열기·단계 표시
 function openReg(f=null){saveDraft();document.querySelectorAll('#regForm .field-error').forEach(e=>e.remove());document.querySelectorAll('#regForm [aria-invalid]').forEach(e=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby')});
  editId=f?.id||null;outline=null;closePostcode();addressSelection=null;resetAddressNote();uploadEpoch++;step=1;photo='';photoLoading=false;regTime='협의';mode='negotiable';
- form='';uses=[];useCustomOn=false;land=null;landDraft=null;landState='idle';landSeq++;manualAddress=false;formTouched=false;photos=[];photoPending=false;groupId=null;$('sameNote').hidden=true;
+ form='';formGroup='';noticeShut='';uses=[];useCustomOn=false;land=null;landDraft=null;landState='idle';landSeq++;manualAddress=false;formTouched=false;photos=[];photoPending=false;groupId=null;$('sameNote').hidden=true;
  $('regForm').reset();setRates([]);$('areaNote').hidden=true;$('photoFrame').classList.remove('is-portrait');$('photoPreview').hidden=true;$('photoPlaceholder').hidden=false;$('regError').textContent='';syncOutline();
- if(f){$('address').value=f.address;form=Yogi.form(f);formTouched=true;$('formCustom').value=f.formCustom||'';
+ if(f){$('address').value=f.address;form=Yogi.form(f);formGroup=Yogi.groupOf(form);formTouched=true;$('formCustom').value=f.formCustom||'';
   const us=Yogi.uses(f);uses=us.filter(u=>STD_USES.includes(u));const custom=us.find(u=>!STD_USES.includes(u));if(custom){useCustomOn=true;$('regPurposeCustom').value=custom}
   $('regName').value=f.title;$('regSpot').value=f.spot||'';groupId=f.groupId||null;$('regArea').value=f.area||'';$('regStart').value=f.start||'';$('regEnd').value=f.end||'';setRates(Yogi.prices(f));regTime=f.time;mode=f.mode;
   addressSelection={address:f.address,source:f.addressSource,zonecode:f.zonecode,coords:f.coords};manualAddress=!f.coords;
@@ -180,7 +191,7 @@ async function satellitePhoto(coords,pnu){
  return {src,outline:YJok(ol)?ol:null};
 }
 const FORM_ART={대지:'M120 600h960v180H120z',상가:'M220 300h760v480H220zM220 300l380-140 380 140',주택:'M260 420 600 170l340 250v360H260z',주차장:'M300 300h600v480H300zM470 400h130a90 90 0 0 1 0 180H470v120',창고:'M180 380 600 200l420 180v400H180zM360 520h480v260H360z',사무실:'M300 220h600v560H300zM380 300h120v100H380zM700 300h120v100H700zM380 470h120v100H380zM700 470h120v100H700z',기타:'M600 220a240 240 0 1 0 1 0z'};
-function illustration(fm){const p=FORM_ART[fm]||FORM_ART.기타;const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#ECE8E1"/><path d="'+p+'" fill="#FF2D87" stroke="#141416" stroke-width="18" stroke-linejoin="round"/><text x="600" y="860" text-anchor="middle" font-family="sans-serif" font-size="56" font-weight="900" fill="#141416">'+(fm||'공간')+' · 사진 준비 중</text></svg>';return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+function illustration(fm){const ART_KEY={'대지·공터':'대지',농지:'대지',임야:'대지','주택 일부':'주택','창고·공장':'창고','건물 주차 칸':'주차장'};const p=FORM_ART[ART_KEY[fm]||fm]||FORM_ART.기타;const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#ECE8E1"/><path d="'+p+'" fill="#FF2D87" stroke="#141416" stroke-width="18" stroke-linejoin="round"/><text x="600" y="860" text-anchor="middle" font-family="sans-serif" font-size="56" font-weight="900" fill="#141416">'+(fm||'공간')+' · 사진 준비 중</text></svg>';return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
 $('noPhoto').onclick=async()=>{const b=$('noPhoto');if(b.disabled)return;b.disabled=true;$('regError').textContent='공공 위성사진을 불러오는 중이에요…';let r=null;
  const co=addressSelection&&addressSelection.coords;try{if(co)r=await satellitePhoto(co,land&&land.pnu)}catch{r=null}
  if(!r)r={src:illustration(form),outline:null};setPhotos([r.src],{pending:true});outline=r.outline;syncOutline();updateDraft();b.disabled=false;$('regError').textContent='';
@@ -216,13 +227,13 @@ function preview(){let f=currentDraft(),wrap=ce('div','preview-card yj-pv-note')
  wrap.append(info);$('registrationPreview').replaceChildren(wrap)}
 
 // ── 검사·오류 표시
-$('regForm').noValidate=true;const failIds=['photo','address','formPicks','formCustom','regPurposeCustom','rateOn-hour','rate-hour','rate-day','rate-month','rate-year','regArea','regStart','regEnd'];
+$('regForm').noValidate=true;const failIds=['photo','address','formGroups','formPicks','formCustom','regPurposeCustom','rateOn-hour','rate-hour','rate-day','rate-month','rate-year','regArea','regStart','regEnd'];
 function clearFieldError(id){document.getElementById('err-'+id)?.remove();const f=$(id);if(f){f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}}
 function fail(msg,id){$('regError').textContent='';document.querySelectorAll('.yj-tip').forEach(t=>t.remove());const f=$(id);if(!f){$('regError').textContent=msg;return}const d=f.closest('details');if(d)d.open=true;const anchor=id==='photo'?$('noPhoto').closest('p'):(f.closest('.price-fields')||f.closest('.address-row')||f.closest('.field')||f);const e=document.createElement('p');e.className='field-error';e.id='err-'+id;e.setAttribute('role','alert');e.textContent=msg;anchor.after(e);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',e.id);const box=id==='photo'?$('photoFrame'):anchor;box.classList.remove('yj-shake');void box.offsetWidth;box.classList.add('yj-shake');setTimeout(()=>box.classList.remove('yj-shake'),600);(id==='photo'?$('photoFrame'):f).scrollIntoView({block:'center',behavior:REDUCE?'auto':'smooth'});(id==='photo'?$('shotMain'):f).focus({preventScroll:true})}
 for(const id of failIds)$(id)?.addEventListener('input',()=>clearFieldError(id));for(const id of failIds)$(id)?.addEventListener('change',()=>clearFieldError(id));
 function checkStep(n){
  if(n===1){if(!$('address').value.trim()){fail('주소부터 적어 주세요. 예: 울산 남구 신정동 646-4','address');return false}return true}
- if(n===2){if(!form){fail('공간 형태를 하나 골라 주세요.','formPicks');return false}if(form==='기타'&&!cleanPurpose($('formCustom').value)){fail('어떤 공간인지 적어 주세요.','formCustom');return false}if(useCustomOn&&!cleanPurpose($('regPurposeCustom').value)){fail('쓰임을 적거나 ‘직접 적기’를 꺼 주세요.','regPurposeCustom');return false}return true}
+ if(n===2){if(!form){if(formGroup)fail('자세한 형태를 하나 골라 주세요.','formPicks');else fail('큰 분류를 하나 골라 주세요.','formGroups');return false}if(form==='기타'&&!cleanPurpose($('formCustom').value)){fail('어떤 공간인지 적어 주세요.','formCustom');return false}if(useCustomOn&&!cleanPurpose($('regPurposeCustom').value)){fail('쓰임을 적거나 ‘직접 적기’를 꺼 주세요.','regPurposeCustom');return false}return true}
  if(n===3){if(photoLoading)return false;if(!photo){fail('사진이 한 장은 필요해요. 지금 찍거나 앨범에서 골라 주세요.','photo');return false}return true}
  if(n===4){if(mode==='fixed'){const on=RATE_UNITS.filter(u=>$('rateOn-'+u).checked);if(!on.length){fail('요금 단위를 하나 이상 켜고 가격을 적어 주세요.','rateOn-hour');return false}const bad=on.find(u=>{const v=rateNum(u);return !Number.isInteger(v)||v<1||v>100000000});if(bad){fail(Yogi.UNIT_KR[bad]+' 가격을 1원부터 1억 원까지 숫자로 적어 주세요.','rate-'+bad);return false}if(!Yogi.okPrices(readRates())){fail('요금 단위를 다시 확인해 주세요.','rateOn-hour');return false}}
   if($('regArea').value&&(!Number.isFinite(Number($('regArea').value))||Number($('regArea').value)<0.1||Number($('regArea').value)>1000000)){fail('면적은 0.1㎡부터 1,000,000㎡까지 입력할 수 있어요.','regArea');return false}
@@ -254,7 +265,7 @@ function showSaved(f,wasEdit){const box=$('savedMore');box.replaceChildren();con
 function openSibling(base){openReg();groupId=base.groupId||base.id;
  $('address').value=base.address;addressSelection={address:base.address,source:base.addressSource,zonecode:base.zonecode||null,coords:base.coords||null};manualAddress=!base.coords;
  if(base.land){land=base.land;landState='confirmed'}renderLand();
- form=Yogi.form(base);formTouched=true;$('formCustom').value=base.formCustom||'';
+ form=Yogi.form(base);formGroup=Yogi.groupOf(form);formTouched=true;$('formCustom').value=base.formCustom||'';
  $('addressNote').textContent=base.coords?'같은 주소 · 지도에 표시돼요':'같은 주소 · 직접 적은 주소';$('addressNote').classList.toggle('verified',!!base.coords);
  const n=mine.filter(x=>Yogi.sameBuilding(x,base)).length;$('sameNote').textContent='같은 주소에 '+(n+1)+'번째 공간 · '+base.address;$('sameNote').hidden=false;
  markDraft();step=2;lastStep=1;renderStep();scrollForm()}
@@ -351,14 +362,14 @@ function saveDraft(){
  if(!dirty||editId||$('registerDialog').hidden)return;
  const fields={};
  for(const e of $('regForm').querySelectorAll('input:not([type=file]),select'))if(e.id)fields[e.id]=e.type==='checkbox'?e.checked:e.value;
- try{sessionStorage.setItem(draftKey,JSON.stringify({fields,photo,photos,photoPending,groupId,outline,regTime,mode,addressSelection,step,form,uses,useCustomOn,land,manualAddress,formTouched}));dirty=false}
+ try{sessionStorage.setItem(draftKey,JSON.stringify({fields,photo,photos,photoPending,groupId,outline,regTime,mode,addressSelection,step,form,formGroup,uses,useCustomOn,land,manualAddress,formTouched}));dirty=false}
  catch{toast('기기 저장 공간이 부족해 작성 중인 내용을 임시 저장하지 못했어요.')}
 }
 restore.onclick=()=>{
  const d=readDraft();if(!d)return;
  for(const e of $('regForm').querySelectorAll('input:not([type=file]),select'))if(e.id&&Object.hasOwn(d.fields,e.id)){if(e.type==='checkbox')e.checked=d.fields[e.id]===true;else e.value=d.fields[e.id]}syncRates();
  regTime=times.includes(d.regTime)?d.regTime:'협의';mode=['fixed','free','negotiable'].includes(d.mode)?d.mode:'negotiable';addressSelection=d.addressSelection;manualAddress=!!d.manualAddress;
- form=Yogi.FORMS.includes(d.form)?d.form:'';uses=Array.isArray(d.uses)?d.uses.filter(u=>STD_USES.includes(u)):[];useCustomOn=!!d.useCustomOn;formTouched=!!d.formTouched;
+ form=Yogi.normForm(d.form)||'';formGroup=form?Yogi.groupOf(form):(Yogi.GROUP_NAMES.includes(d.formGroup)?d.formGroup:'');uses=Array.isArray(d.uses)?d.uses.filter(u=>STD_USES.includes(u)):[];useCustomOn=!!d.useCustomOn;formTouched=!!d.formTouched;
  land=Yogi.cleanLand(d.land);landState=land?'confirmed':'idle';renderLand();
  step=Math.min(Math.max(1,Number(d.step)||1),d.photo?STEPS:3);
  if(Yogi.okPhotos(d.photos))setPhotos(d.photos,{pending:!!d.photoPending});else if(d.photo)setPhoto(d.photo);groupId=typeof d.groupId==='string'&&/^own-\d+$/.test(d.groupId)?d.groupId:null;
@@ -400,8 +411,8 @@ function coach(el,key,msg,focus,force){if(!el||el.hidden||!el.offsetParent)retur
  if(anchor.classList.contains('modal-actions')){tip.classList.add('up');anchor.before(tip)}else anchor.after(tip);
  requestAnimationFrame(()=>tip.classList.add('on'));tipTimer=setTimeout(closeTip,3000)}
 function stepGuide(n,focus){const sib=!!groupId&&!editId;
- const T={1:()=>$('address'),2:()=>sib?$('regSpot'):($('formPicks').querySelector('[aria-pressed=true]')||$('formPicks').querySelector('.yj-pick')),3:()=>photos.length?$('drawSpot'):$('shotMain'),4:()=>$('regTime').querySelector('[aria-pressed=true]')||$('regTime').firstElementChild,5:()=>$('regNext')};
- const M={1:'주소부터 적어 주세요',2:sib?'이번 공간의 건물 안 위치를 적어 주세요 (선택)':'공간 모양을 하나 골라 주세요',3:TOUCH?'지금 찍어서 바로 올려요':'사진 한 장이면 돼요',4:'언제 빌려줄지 골라 주세요',5:'괜찮으면 ‘이대로 올리기’만 누르면 끝'};
+ const T={1:()=>$('address'),2:()=>sib?$('regSpot'):(!$('formPicks').hidden&&($('formPicks').querySelector('[aria-pressed=true]')||$('formPicks').querySelector('.yj-pick'))||$('formGroups')?.querySelector('[aria-pressed=true]')||$('formGroups')?.querySelector('.yj-pick')),3:()=>photos.length?$('drawSpot'):$('shotMain'),4:()=>$('regTime').querySelector('[aria-pressed=true]')||$('regTime').firstElementChild,5:()=>$('regNext')};
+ const M={1:'주소부터 적어 주세요',2:sib?'이번 공간의 건물 안 위치를 적어 주세요 (선택)':(formGroup&&!form?'자세한 형태를 골라 주세요':'큰 분류부터 골라 주세요'),3:TOUCH?'지금 찍어서 바로 올려요':'사진 한 장이면 돼요',4:'언제 빌려줄지 골라 주세요',5:'괜찮으면 ‘이대로 올리기’만 누르면 끝'};
  coach(T[n]&&T[n](),'s'+n+(sib?'s':''),M[n],focus&&!(n===1&&TOUCH))}
 function stepReady(n){if(n===1)return !!$('address').value.trim();
  if(n===2)return !!form&&(form!=='기타'||!!cleanPurpose($('formCustom').value))&&(!useCustomOn||!!cleanPurpose($('regPurposeCustom').value));

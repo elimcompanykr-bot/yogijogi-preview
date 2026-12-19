@@ -90,3 +90,8 @@
   .bd-grab{display:none}
 }
 @media(prefers-reduced-motion:reduce){.bd-sheet,.bd-backdrop{transition:none}}
+/* 12/20m 형태 2단: 큰 분류 줄마다 세부 칩 */
+#wForm{display:grid;gap:10px}
+.bd-optrow{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px}
+.bd-optcap{font-size:13px;font-weight:800;color:var(--cem-d,#5E5A52)}
+@media(max-width:420px){.bd-optrow{grid-template-columns:1fr}}

@@ -22,12 +22,56 @@ window.Yogi = (() => {
   const won=n=>Number(n).toLocaleString('ko-KR');
   const rateText=r=>won(r.price)+'원 / '+UNIT_KR[r.unit];
   /* 공간 형태(첫 분류) + 쓰임(선택, 여러 개). 예전 데이터는 type·purpose에서 읽어 옴 */
-  const FORMS=['대지','상가','주택','주차장','창고','사무실','기타'];
-  const TYPE_FORM={'나대지':'대지','상가':'상가','주택':'주택','사무실':'사무실','공장·창고':'창고','기타 공간':'기타'};
-  const FORM_TYPE={'대지':'나대지','상가':'상가','주택':'주택','주차장':'기타 공간','창고':'공장·창고','사무실':'사무실','기타':'기타 공간'};
+  /* 12/20m 공간 형태 2단: 큰 분류 4개 → 세부. form 칸에는 세부 이름을 저장. 예전 값(대지·주택·창고…)은 읽을 때 자동 변환 */
+  const FORM_GROUPS=[
+    {name:'땅',icon:'land',sub:'공터·농지·임야',forms:['대지·공터','농지','임야']},
+    {name:'건물 안 공간',icon:'bldg',sub:'상가·사무실·창고·집',forms:['상가','사무실','창고·공장','주택 일부']},
+    {name:'주차',icon:'park',sub:'주차장·주차 칸',forms:['주차장','건물 주차 칸']},
+    {name:'기타',icon:'etc',sub:'직접 적어 주세요',forms:['기타']}];
+  const FORMS=FORM_GROUPS.flatMap(g=>g.forms), GROUP_NAMES=FORM_GROUPS.map(g=>g.name);
+  const FORM_SUB={'대지·공터':'빈 땅·공터','농지':'전·답·과수원','임야':'산·숲','상가':'가게·매장 앞 자리','사무실':'사무실·회의실','창고·공장':'창고·공장·컨테이너','주택 일부':'마당·창고·차고','주차장':'주차장·주차 면','건물 주차 칸':'건물·상가 주차 칸','기타':'직접 적어 주세요'};
+  const FORM_ICON_KEY={'대지·공터':'land','농지':'farm','임야':'forest','상가':'shop','사무실':'office','창고·공장':'store','주택 일부':'house','주차장':'park','건물 주차 칸':'bpark','기타':'etc'};
+  /* 구역 표시용 한글 짧은 이름(세부 기준) — '주차-3' */
+  const ZONE_NAME={'대지·공터':'공터','농지':'농지','임야':'임야','상가':'상가','사무실':'사무실','창고·공장':'창고','주택 일부':'주택','주차장':'주차','건물 주차 칸':'주차칸','기타':'기타'};
+  const OLD_FORM={'대지':'대지·공터','주택':'주택 일부','창고':'창고·공장','공장·창고':'창고·공장','나대지':'대지·공터','기타 공간':'기타','주차':'주차장'};
+  const normForm=v=>typeof v!=='string'?'':FORMS.includes(v)?v:(OLD_FORM[v]||'');
+  const TYPE_FORM={'나대지':'대지·공터','상가':'상가','주택':'주택 일부','사무실':'사무실','공장·창고':'창고·공장','기타 공간':'기타'};
+  const FORM_TYPE={'대지·공터':'나대지','농지':'나대지','임야':'나대지','상가':'상가','사무실':'사무실','창고·공장':'공장·창고','주택 일부':'주택','주차장':'기타 공간','건물 주차 칸':'기타 공간','기타':'기타 공간'};
   const cleanText=(v,n)=>typeof v==='string'?v.replace(/[<>]/g,'').trim().slice(0,n):'';
-  const form=f=>f&&FORMS.includes(f.form)?f.form:(f&&TYPE_FORM[f.type])||'기타';
+  const form=f=>(f&&normForm(f.form))||(f&&TYPE_FORM[f.type])||'기타';
   const formLabel=f=>form(f)==='기타'&&f&&cleanText(f.formCustom,20)?cleanText(f.formCustom,20):form(f);
+  const groupOf=v=>(FORM_GROUPS.find(g=>g.forms.includes(normForm(v)))||FORM_GROUPS[FORM_GROUPS.length-1]).name;
+  const formGroup=f=>groupOf(form(f));
+  /* 탐색 필터 값: '전체 형태' | 큰 분류 | 세부(예전 값도 변환) */
+  const filterForm=v=>v==='전체 형태'||GROUP_NAMES.includes(v)?v:(normForm(v)||'전체 형태');
+  const inFilter=(f,t)=>t==='전체 형태'||form(f)===t||(GROUP_NAMES.includes(t)&&formGroup(f)===t);
+  const zoneName=f=>ZONE_NAME[form(f)]||'기타';
+  /* 형태 아이콘(브랜드 선 아이콘, 32칸): class a=핑크 선, f=핑크 면, dot=점 */
+  const FORM_ICONS={
+    park:'<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M12 22V10h5a4 4 0 0 1 0 8h-5" class="a"/>',
+    bpark:'<path d="M3 11 16 4l13 7"/><path d="M6 10v18M26 10v18M3 28h26"/><rect x="10" y="15" width="12" height="13" class="f"/><path d="M14 25v-7h3a2 2 0 0 1 0 4h-3"/>',
+    land:'<path d="M3 24 11 14l5 6 4-4 9 8z" class="f"/><path d="M3 24h26"/><circle cx="23" cy="8" r="3" class="a"/>',
+    farm:'<path d="M4 27 9 17h14l5 10z" class="f"/><path d="M3 27h26M13 17l-2 10M19 17l2 10"/><path d="M16 14V6M16 10c-3 0-4.5-2-4.5-3.5 2.5 0 4.5 1.2 4.5 3.5zM16 9c3 0 4.5-2 4.5-3.5-2.5 0-4.5 1.2-4.5 3.5z" class="a"/>',
+    forest:'<path d="M11 4 4 19h14z" class="f"/><path d="M22 9l-6 12h12z"/><path d="M11 19v8M22 21v6M3 27h26"/>',
+    bldg:'<path d="M5 28V9l11-5 11 5v19"/><rect x="10" y="15" width="12" height="8" class="f"/><path d="M3 28h26M13 10h6" />',
+    shop:'<path d="M5 13v14h22V13"/><path d="M4 6h24l2 7H2z" class="f"/><path d="M13 27v-8h6v8"/>',
+    house:'<path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><rect x="13" y="18" width="6" height="9" class="f"/>',
+    store:'<path d="M3 12 16 5l13 7v15H3z"/><path d="M8 27V16h16v11M8 20h16M8 24h16" class="a"/>',
+    office:'<rect x="7" y="4" width="18" height="24" rx="1"/><path d="M11 9h3M18 9h3M11 14h3M18 14h3M11 19h3M18 19h3" class="a"/><path d="M14 28v-4h4v4"/>',
+    etc:'<circle cx="16" cy="16" r="11"/><path d="M12.5 13a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3v.5" class="a"/><circle cx="16" cy="23" r="1.2" class="dot"/>'};
+  const formIconSvg=(k,size)=>'<svg viewBox="0 0 32 32" width="'+(size||30)+'" height="'+(size||30)+'" aria-hidden="true">'+(FORM_ICONS[k]||FORM_ICONS.etc)+'</svg>';
+  /* 공유: 휴대폰 공유 창 → 안 되면 링크 복사 + 알림. 링크 = map.html?space=<id> */
+  async function share(f,host){
+    const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'map.html?space='+encodeURIComponent(f.id);const t=f.title+' · 요기조기';
+    if(navigator.share){try{await navigator.share({title:t,url});return 'shared'}catch(e){if(e&&e.name==='AbortError')return 'cancel'}}
+    let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch{}
+    let tt=document.getElementById('yjShareToast');const parent=host||document.body;
+    if(!tt){tt=document.createElement('div');tt.className='yj-share-toast';tt.id='yjShareToast';tt.setAttribute('role','status')}
+    if(tt.parentNode!==parent)parent.append(tt);
+    tt.textContent=ok?'링크를 복사했어요':url;tt.hidden=false;clearTimeout(tt._t);tt._t=setTimeout(()=>{tt.hidden=true},2400);return ok?'copied':'shown';
+  }
+  const SHARE_SVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.5"/></svg>';
+  function shareButton(f,cls,host){const b=document.createElement('button');b.type='button';b.className='yj-share-ic'+(cls?' '+cls:'');b.setAttribute('aria-label',f.title+' 공유');b.title='공유';b.innerHTML=SHARE_SVG;b.addEventListener('click',e=>{e.stopPropagation();share(f,typeof host==='function'?host():host)});return b}
   const uses=f=>!f?[]:Array.isArray(f.uses)?f.uses.filter(u=>typeof u==='string'&&u.trim()):(typeof f.purpose==='string'&&f.purpose.trim()?[f.purpose.trim()]:[]);
   const usesText=f=>uses(f).join('·');
   const okUses=a=>a===undefined||(Array.isArray(a)&&a.length<=6&&a.every(u=>typeof u==='string'&&u.length>=1&&u.length<=20));
@@ -45,7 +89,7 @@ window.Yogi = (() => {
     try {
       const rows=JSON.parse(localStorage.getItem(key));
       /* 이용 목적: 기본 4개 또는 직접 입력 1~20자(<,> 제거). outline: 선택, 0~1 숫자 배열만 */
-      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null,spot:cleanText(f.spot,20)||null,groupId:/^own-\d+$/.test(f.groupId)&&f.groupId!==f.id?f.groupId:null,photos:okPhotos(f.photos)?f.photos:null,photoPending:f.photoPending===true})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
+      return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,form:f.form===undefined?undefined:(normForm(f.form)||f.form),formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null,spot:cleanText(f.spot,20)||null,groupId:/^own-\d+$/.test(f.groupId)&&f.groupId!==f.id?f.groupId:null,photos:okPhotos(f.photos)?f.photos:null,photoPending:f.photoPending===true})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
         ['나대지','상가','주택','사무실','공장·창고','기타 공간'].includes(f.type)&&
         (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20)||(f.purpose===''&&Array.isArray(f.uses)))&&okUses(f.uses)&&(f.form===undefined||FORMS.includes(f.form))&&Object.hasOwn(times,f.time)&&
         ['fixed','free','negotiable'].includes(f.mode)&&(f.mode!=='fixed'||okPrices(prices(f)))).map(f=>({...f,prices:prices(f),mine:true,coords:located(f)?f.coords:null}));
@@ -129,7 +173,7 @@ window.Yogi = (() => {
     go.onclick=()=>{dialog.close();focus()};
     function sync(){fav.textContent=saved()?'♥ 찜 해제':'♡ 찜하기';fav.setAttribute('aria-pressed',String(saved()))}
     sync();fav.onclick=()=>{toggle();sync();fav.classList.remove('yj-stamped');void fav.offsetWidth;fav.classList.add('yj-stamped');YJ&&YJ.fx('stamp')};
-    actions.append(go,fav);parts.push(actions);/* 1220w_C: 상단 바 오른쪽 — 공유·관심 아이콘(에어비앤비 상세 방식) */{const hd=dialog.querySelector('.dialog-head');if(hd){let ic=hd.querySelector('.sd-icons');if(!ic){ic=el('div','','sd-icons');const x=hd.querySelector('#closeDetail');x?hd.insertBefore(ic,x):hd.append(ic)}const sh=el('button','','sd-ic sd-share');sh.type='button';sh.setAttribute('aria-label','공유');sh.title='공유';sh.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.5"/></svg>';const hf=el('button','','sd-ic sd-hfav');hf.type='button';const hsync=()=>{const on=saved();hf.setAttribute('aria-pressed',String(on));hf.setAttribute('aria-label',on?'관심 해제':'관심 저장');hf.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="'+(on?'#FF2D87':'none')+'" stroke="'+(on?'#FF2D87':'currentColor')+'" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>'};hsync();hf.onclick=()=>{toggle();hsync();sync()};const of=fav.onclick;fav.onclick=()=>{of();hsync()};sh.onclick=async()=>{const url=location.origin+'/map.html?space='+encodeURIComponent(f.id);const t=f.title+' · 요기조기';if(navigator.share){try{await navigator.share({title:t,url});return}catch(e){if(e&&e.name==='AbortError')return}}let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch{}let tt=document.getElementById('yjShareToast');if(!tt){tt=el('div','','yj-share-toast');tt.id='yjShareToast';tt.setAttribute('role','status');dialog.append(tt)}tt.textContent=ok?'링크를 복사했어요':url;tt.hidden=false;clearTimeout(tt._t);tt._t=setTimeout(()=>{tt.hidden=true},2400)};ic.replaceChildren(sh,hf)}}
+    actions.append(go,fav);parts.push(actions);/* 1220w_C: 상단 바 오른쪽 — 공유·관심 아이콘(에어비앤비 상세 방식) */{const hd=dialog.querySelector('.dialog-head');if(hd){let ic=hd.querySelector('.sd-icons');if(!ic){ic=el('div','','sd-icons');const x=hd.querySelector('#closeDetail');x?hd.insertBefore(ic,x):hd.append(ic)}const sh=el('button','','sd-ic sd-share');sh.type='button';sh.setAttribute('aria-label','공유');sh.title='공유';sh.innerHTML=SHARE_SVG;const hf=el('button','','sd-ic sd-hfav');hf.type='button';const hsync=()=>{const on=saved();hf.setAttribute('aria-pressed',String(on));hf.setAttribute('aria-label',on?'관심 해제':'관심 저장');hf.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="'+(on?'#FF2D87':'none')+'" stroke="'+(on?'#FF2D87':'currentColor')+'" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>'};hsync();hf.onclick=()=>{toggle();hsync();sync()};const of=fav.onclick;fav.onclick=()=>{of();hsync()};sh.onclick=()=>share(f,dialog);ic.replaceChildren(sh,hf)}}
     info.append(...parts);
     /* 하단 고정: 가격 + 문의하기 */
     const bar=el('div','','sd-bar');const pr=el('div','','sd-price');
@@ -148,5 +192,5 @@ window.Yogi = (() => {
   function update(change){const next=change(listings());localStorage.setItem(key,JSON.stringify(next));return next}
   function onChange(cb){window.addEventListener('storage',e=>{if(e.key===null||e.key===key||e.key===favoritesKey)cb({listings:e.key!==favoritesKey,favorites:e.key!==key})})}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {lightbox,spot,titleSpot,photosOf,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
+  return {lightbox,spot,titleSpot,photosOf,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,FORM_GROUPS,GROUP_NAMES,FORM_SUB,FORM_ICON_KEY,FORM_ICONS,formIconSvg,normForm,groupOf,formGroup,filterForm,inFilter,zoneName,share,shareButton,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
 })();

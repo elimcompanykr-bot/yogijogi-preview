@@ -681,3 +681,19 @@ body[data-view=map]:not([data-filter-open=true]) .period-drop{display:none}
 .card-price{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0}
 .card-price .yj-amt{white-space:nowrap}
 #mapOffers button>span:last-child{display:inline-flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+
+/* 12/20m 형태 필터 2단: 큰 분류 → 세부 */
+.option-list.yj-types2{min-width:280px;display:grid;gap:4px}
+.yj-types2 .yj-type-groups{display:grid;gap:2px}
+.yj-types2 .yj-type-g{display:flex;align-items:center;gap:8px}
+.yj-types2 .yj-type-g svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.yj-types2 .yj-type-g svg .f{fill:var(--pink,#FF2D87)}
+.yj-types2 .yj-type-g svg .a{stroke:var(--pink-deep,#E0136E)}
+.yj-types2 .yj-type-g svg .dot{fill:currentColor;stroke:none}
+.yj-types2 .yj-type-g[aria-expanded]::after{content:"›";margin-left:auto;font-weight:900;transition:transform .15s}
+.yj-types2 .yj-type-g[aria-expanded=true]::after{transform:rotate(90deg)}
+.yj-types2 .yj-type-on{font-weight:800}
+.yj-types2 .yj-type-sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-top:1px solid var(--line,#ddd)}
+.yj-types2 .yj-type-sub[hidden]{display:none}
+.yj-types2 .yj-type-sub button{width:auto!important;min-height:44px;padding:0 12px!important;border:1.5px solid #141416!important;border-radius:999px!important}
+.yj-type-cap{flex-basis:100%;font-size:12px;font-weight:800;color:var(--muted,#6b665e)}

@@ -98,3 +98,27 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
  html body.yj-host .host-listing .host-actions{flex-wrap:wrap}
  html body.yj-host .yj-shot-tools button[aria-label$="빼기"]{width:44px}
 }
+
+/* 12/20m 형태 2단: 큰 분류 카드 4개 → 세부 칩(아이콘+이름+설명) */
+.yj-picks.yj-groups{margin-bottom:12px}
+.yj-picks.yj-subs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:12px;border:2px dashed var(--asp,#141416);border-radius:6px;background:var(--con-hi,#F6F4EF)}
+.yj-picks.yj-subs[hidden]{display:none}
+.yj-sub-cap{grid-column:1/-1;margin:0 0 2px;font-size:13px;font-weight:800;color:var(--cem-d,#5E5A52)}
+.yj-subs .yj-pick-sub{position:relative;display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;justify-items:initial}
+.yj-subs .yj-pick-sub .yj-form-ic{width:36px;height:36px;flex:none}
+.yj-subs .yj-pick-sub .yj-form-ic svg{width:24px;height:24px}
+.yj-pick-tx{display:grid;gap:2px;min-width:0}
+.yj-subs .yj-pick-sub b{font-size:16px;line-height:1.2}
+.yj-subs .yj-pick-sub small{font-size:12px}
+.yj-subs .yj-rec{position:absolute;top:-9px;right:8px;font-style:normal;font-size:11px;font-weight:900;background:var(--asp,#141416);color:var(--con,#ECE8E1);padding:2px 7px;border-radius:999px}
+.yj-pick-g[aria-pressed=true]{box-shadow:inset 0 -4px 0 var(--asp,#141416)}
+@media(max-width:700px){.yj-picks.yj-subs{grid-template-columns:1fr 1fr;padding:10px}.yj-subs .yj-pick-sub{min-height:60px;padding:8px 10px;gap:8px}.yj-subs .yj-pick-sub b{font-size:15px}}
+/* 농지·임야 확인 안내(노란 상자, 닫기 가능) */
+.yj-notice{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;margin:0 0 14px;padding:12px 8px 12px 14px;background:#FFF3B8;border:2px solid #141416;border-radius:6px;color:#141416}
+.yj-notice[hidden]{display:none}
+.yj-notice-ic{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#141416;color:#FFF3B8;font-style:normal;font-weight:900;font-size:14px;margin-top:1px}
+.yj-notice-tx strong{display:block;font-size:15px;margin-bottom:4px}
+.yj-notice-tx p{margin:0;font-size:14px;line-height:1.55}
+.yj-notice-x{width:44px;height:44px;margin:-8px 0 -8px;border:0;background:none;font-size:24px;line-height:1;color:#141416;cursor:pointer;border-radius:50%}
+.yj-notice-x:hover{background:#0000000f}
+.yj-notice-x:focus-visible{outline:3px solid #FF2D87;outline-offset:-3px}
