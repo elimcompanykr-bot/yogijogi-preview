@@ -178,13 +178,27 @@
     return f && okOutline(f.outline) ? outlineMark(f.outline, img, { sw }) : null;
   }
 
-  /* ───── 빈자리 그리기 편집기 (엑셀 도형 편집 수준) ─────
-     도구: 선택 · 사각형 · 타원 · 선 · 화살표 · 자유형(점 잇기)
-     그린 뒤 선택 → 모서리 핸들로 크기, 몸통 끌어 옮기기, 삭제. 되돌리기. 최대 10개.
+  /* 평 → ㎡ (1평 = 3.3058㎡) */
+  const PYEONG = 3.3058;
+  function parseArea(v) {
+    const t = String(v == null ? "" : v).replace(/,/g, "").trim();
+    let m = /^(\d+(?:\.\d+)?)\s*평/.exec(t); if (m) return Math.round(parseFloat(m[1]) * PYEONG * 10) / 10;
+    m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)?$/i.exec(t); return m ? parseFloat(m[1]) : NaN;
+  }
+  /* 라벨 속 넓이(㎡): '5평(16.5㎡)' · '12㎡' · '12' */
+  function labelArea(l) { const m = /\((\d+(?:\.\d+)?)㎡\)/.exec(String(l || "")); return m ? parseFloat(m[1]) : parseArea(l); }
+  function pyeongLabel(n, sqm) { /* 12자 안 */
+    for (const t of [n + "평(" + sqm + "㎡)", n + "평(" + Math.round(sqm) + "㎡)"]) if (t.length <= 12) return t;
+    return (Math.round(sqm) + "㎡").slice(0, 12);
+  }
+
+  /* ───── 빈자리 그리기 편집기 ─────
+     도구: 면 그리기(점 잇기) · 길이 · 네모 면 · 점 고치기. 최대 10개.
      결과: Promise<{outline, area}|{skipped:true}|null(닫기)> */
   function drawOutline({ src, outline = null, area = null } = {}) {
     return new Promise(resolve => {
-      /* 12/19 대표: 전부 면적 기준 → 클릭으로 꼭짓점을 찍어 면을 만든다(끌기 없음). */
+      /* 12/19 대표: 전부 면적 기준 → 꼭짓점을 찍어 면을 만든다. 12/20: 네모는 끌어서도 만든다(휴대폰). */
+      const HOVER = matchMedia("(hover:hover)").matches, TAP = HOVER ? "클릭하세요" : "누르세요";
       const TOOLS = [
         ["poly", "면 그리기", '<path d="M4 18 8 6l8 3 4 9z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>'],
         ["dim", "길이", '<path d="M3 12h18M3 12l4-3.5M3 12l4 3.5M21 12l-4-3.5M21 12l-4 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'],
@@ -201,7 +215,7 @@
           '</div>' +
           '<p class="yjd-hint" aria-live="polite"></p>' +
           '<div class="yjd-stagewrap"><div class="yjd-stage"><img alt="" draggable="false"><svg class="yjd-svg" aria-hidden="true"></svg></div></div>' +
-          '<div class="yjd-poly off"><button type="button" data-act="closepoly">면으로 닫기</button></div>' +
+          '<div class="yjd-poly off"><button type="button" data-act="straight" class="yjd-straight" aria-pressed="false" hidden>반듯하게</button><button type="button" data-act="closepoly">면으로 닫기</button></div>' +
           '<div class="yjd-bar">' +
             '<button type="button" data-act="delete">삭제</button>' +
             '<button type="button" data-act="undo">되돌리기</button>' +
@@ -212,9 +226,10 @@
         '</div>' +
         '<form class="yjd-area" hidden novalidate>' +
           '<label for="yjdAreaInput">그린 자리 넓이를 적어 주세요 (㎡)</label>' +
-          '<div class="yjd-area-row"><input id="yjdAreaInput" type="number" inputmode="decimal" min="0.1" max="1000000" step="0.1" placeholder="예: 12.5"><span>㎡</span></div>' +
+          '<div class="yjd-area-row"><input id="yjdAreaInput" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="예: 12.5 또는 5평"><span>㎡</span></div>' +
+          '<p class="yjd-area-note" hidden>적은 넓이 합계예요, 맞게 고쳐 주세요.</p>' +
           '<p class="yjd-area-err" role="alert"></p>' +
-          '<p class="yjd-area-tip">주차 한 칸은 보통 약 12㎡(2.5m × 5m)예요.</p>' +
+          '<p class="yjd-area-tip">주차 한 칸은 보통 약 12㎡(2.5m × 5m)예요. ‘5평’처럼 평으로 적어도 돼요.</p>' +
           '<div class="yjd-area-acts"><button type="button" data-act="areaskip" class="yjd-skip">모르면 건너뛰기</button><button type="submit" class="yjd-done">넓이 넣기</button></div>' +
         '</form>';
       document.body.append(dlg);
@@ -222,14 +237,20 @@
       const stage = $q(".yjd-stage"), img = $q(".yjd-stage img"), svg = $q(".yjd-svg"), hint = $q(".yjd-hint");
       const clone = a => JSON.parse(JSON.stringify(a));
       let shapes = okOutline(outline) ? clone(outline) : [], sel = -1, draft = -1, tool = "select", drag = null, ghost = null, rectA = null, dimA = null, undo = [], W = 1000, H = 750;
-      const MAX = 10, MAXPTS = 200;
+      let straight = false, lastTap = { i: -1, t: 0 }, downAt = [0, 0];
+      const MAX = 10, MAXPTS = 200, SNAP = 14;
       const totalPts = () => shapes.reduce((n, s) => n + s.pts.length, 0);
       const push = () => { undo.push({ shapes: clone(shapes), sel, draft }); if (undo.length > 40) undo.shift(); };
-      const HINT = {
-        dim: "길이를 잴 시작점과 끝점을 클릭하세요. 양쪽 화살표가 생기고 길이 칸이 바로 열려요. Shift를 누르면 반듯한 선.",
-        select: "면을 눌러 고르고, 꼭짓점을 끌어 모양을 고치거나 면을 끌어 옮겨요.",
-        rect: "네모의 한쪽 모서리를 클릭하고, 맞은편 모서리를 클릭하면 면이 돼요. Shift를 누르면 정사각형.",
-        poly: "꼭짓점을 차례로 클릭하세요. 다음 클릭까지 선이 따라오고, 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요. Shift를 누르면 반듯한 선(45°·90°)."
+      const HINT = HOVER ? {
+        poly: "꼭짓점을 차례로 클릭하세요. 첫 점을 다시 누르거나 ‘면으로 닫기’를 누르면 면이 돼요. Shift를 누르면 반듯한 선.",
+        rect: "한쪽 모서리를 클릭하고 맞은편 모서리를 클릭하거나, 끌어서 만드세요. Shift를 누르면 정사각형.",
+        dim: "길이를 잴 시작점과 끝점을 클릭하세요. 길이 칸이 바로 열려요. Shift를 누르면 반듯한 선.",
+        select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."
+      } : {
+        poly: "꼭짓점을 차례로 누르세요. 누르는 동안 선이 손가락을 따라와요. 첫 점을 다시 누르면 면이 돼요.",
+        rect: "한쪽 모서리를 누르고 맞은편 모서리를 누르거나, 손가락으로 끌어 만드세요.",
+        dim: "길이를 잴 시작점과 끝점을 누르세요. 길이 칸이 바로 열려요.",
+        select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."
       };
       const clamp = v => Math.min(1, Math.max(0, v));
       function say(t) { hint.textContent = t; }
@@ -252,7 +273,7 @@
       }
       const k = () => stage.clientWidth ? 1000 / stage.clientWidth : 1;
       const VH = () => 1000 * H / W;
-      /* 고른 도형의 손잡이 위치 (0~1) */
+      /* 도형의 손잡이(꼭짓점) 위치 (0~1) */
       function handles(s) {
         if (!s) return [];
         if (s.kind === "rect" || s.kind === "ellipse") { const [a, b] = s.pts; return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; }
@@ -276,12 +297,13 @@
           const P = shapes[draft].pts, a = P[P.length - 1], st = 'style="stroke-width:' + f1(3 * kk) + ";stroke-dasharray:" + f1(8 * kk) + " " + f1(6 * kk) + '"';
           html += '<line class="yjd-ghost" x1="' + f1(a[0] * 1000) + '" y1="' + f1(a[1] * vh) + '" x2="' + f1(ghost[0] * 1000) + '" y2="' + f1(ghost[1] * vh) + '" ' + st + '/>';
           if (P.length >= 2) html += '<line class="yjd-ghost back" x1="' + f1(ghost[0] * 1000) + '" y1="' + f1(ghost[1] * vh) + '" x2="' + f1(P[0][0] * 1000) + '" y2="' + f1(P[0][1] * vh) + '" ' + st + ' opacity=".45"/>';
+          html += '<circle class="yjd-h" cx="' + f1(ghost[0] * 1000) + '" cy="' + f1(ghost[1] * vh) + '" r="' + f1(7 * kk) + '" style="stroke-width:' + f1(2 * kk) + '" opacity=".8"/>';
         }
         svg.innerHTML = html; placeLabel();
-        const d = shapes[draft];
+        const d = shapes[draft], cp = $q('[data-act="closepoly"]');
         $q(".yjd-poly").classList.toggle("off", !d); /* 자리는 늘 차지 → 그리는 중 사진이 밀리지 않음 */
-        $q(".yjd-poly").setAttribute("aria-hidden", String(!d)); $q(".yjd-poly").querySelectorAll("button").forEach(b => b.tabIndex = d ? 0 : -1);
-        if (d) $q('[data-act="closepoly"]').disabled = d.pts.length < 3;
+        cp.setAttribute("aria-hidden", String(!d)); cp.tabIndex = d ? 0 : -1;
+        if (d) cp.disabled = d.pts.length < 3;
         $q('[data-act="delete"]').disabled = sel < 0 && draft < 0;
         $q('[data-act="undo"]').disabled = !undo.length;
         $q('[data-act="clear"]').disabled = !shapes.length;
@@ -290,7 +312,7 @@
       const norm = e => { const r = stage.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
       const px = p => { const r = stage.getBoundingClientRect(); return [p[0] * r.width, p[1] * r.height]; };
       const dist = (a, b) => { const A = px(a), B = px(b); return Math.hypot(A[0] - B[0], A[1] - B[1]); };
-      /* 12/19 대표: 엑셀처럼 Shift — 선은 0°/45°/90°로, 네모는 정사각형으로 (화면 픽셀 기준) */
+      /* 12/19 대표: 엑셀처럼 Shift(휴대폰은 ‘반듯하게’) — 선은 0°/45°/90°로, 네모는 정사각형으로 (화면 픽셀 기준) */
       function snapLine(a, p) {
         const r = stage.getBoundingClientRect(), dx = (p[0] - a[0]) * r.width, dy = (p[1] - a[1]) * r.height, L = Math.hypot(dx, dy);
         const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
@@ -300,14 +322,27 @@
         const r = stage.getBoundingClientRect(), dx = (p[0] - a[0]) * r.width, dy = (p[1] - a[1]) * r.height, L = Math.max(Math.abs(dx), Math.abs(dy));
         return [clamp(a[0] + Math.sign(dx || 1) * L / r.width), clamp(a[1] + Math.sign(dy || 1) * L / r.height)];
       }
+      /* 다른 도형의 꼭짓점 14px 안이면 그 점에 착 붙인다 (skip: 지금 만드는 도형) */
+      function vsnap(p, skip) {
+        let best = null, bd = SNAP;
+        shapes.forEach((s, si) => { if (si !== skip) handles(s).forEach(h => { const d = dist(p, h); if (d < bd) { bd = d; best = h; } }); });
+        return best ? [best[0], best[1]] : null;
+      }
+      /* 점 놓기: 꼭짓점 붙이기 → 없으면 반듯하게(Shift) */
+      function place(a, p, shift, skip, square) {
+        const v = vsnap(p, skip); if (v) return v;
+        return shift && a ? (square ? snapSquare(a, p) : snapLine(a, p)) : p;
+      }
+      const setRect = (s, a, b) => { s.pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; };
       let hoverRaw = null;
       function applyHover(shift) {
         if (!hoverRaw) return;
-        if (draft >= 0) { const P = shapes[draft].pts; ghost = shift && P.length ? snapLine(P[P.length - 1], hoverRaw) : hoverRaw; render(); }
-        else if (rectA) { const b = shift ? snapSquare(rectA, hoverRaw) : hoverRaw, a = rectA; shapes[shapes.length - 1].pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; render(); }
-        else if (dimA) { shapes[shapes.length - 1].pts[1] = shift ? snapLine(dimA, hoverRaw) : hoverRaw; render(); }
+        const last = shapes.length - 1;
+        if (draft >= 0) { const P = shapes[draft].pts; ghost = place(P[P.length - 1], hoverRaw, shift, draft); render(); }
+        else if (rectA) { setRect(shapes[last], rectA, place(rectA, hoverRaw, shift, last, true)); render(); }
+        else if (dimA) { shapes[last].pts[1] = place(dimA, hoverRaw, shift, last); render(); }
       }
-      /* 길이 칸: 화살표 가운데에 입력칸이 바로 뜨고, 끝점을 옮기면 따라온다 */
+      /* 숫자 칸: 화살표 가운데·면 가운데에 입력칸이 뜨고, 점을 옮기면 따라온다 */
       let labelBox = null;
       function placeLabel() {
         if (!labelBox) return; const s = shapes[labelBox.idx]; if (!s) { closeLabel(false); return; }
@@ -316,20 +351,36 @@
       }
       function closeLabel(save) {
         if (!labelBox) return; const { el, idx } = labelBox; labelBox = null;
-        if (save && shapes[idx]) { let v = el.value.replace(/[<>&"']/g, "").trim().slice(0, 10); if (/^\d+(\.\d+)?$/.test(v)) v += shapes[idx].kind === "dim" ? "m" : "㎡"; if (v) shapes[idx].label = v; else delete shapes[idx].label; }
+        if (save && shapes[idx]) {
+          const isDim = shapes[idx].kind === "dim";
+          let v = el.value.replace(/[<>&"']/g, "").trim();
+          const pm = !isDim && /^(\d+(?:\.\d+)?)\s*평/.exec(v);
+          if (pm) { const n = parseFloat(pm[1]); v = n > 0 ? pyeongLabel(String(n), Math.round(n * PYEONG * 10) / 10) : ""; }
+          else if (/^\d+(\.\d+)?$/.test(v)) v = v.slice(0, 10) + (isDim ? "m" : "㎡");
+          else v = v.slice(0, 12);
+          if (v) shapes[idx].label = v; else delete shapes[idx].label;
+        }
         el.remove(); render();
       }
       function editLabel(idx) {
         closeLabel(true);
         const isDim = shapes[idx] && shapes[idx].kind === "dim";
-        const el = document.createElement("input"); el.className = "yjd-dim-input"; el.maxLength = 12; el.placeholder = isDim ? "예: 5m" : "예: 12㎡"; el.setAttribute("aria-label", isDim ? "길이 적기 (예: 5m)" : "넓이 적기 (예: 12㎡)");
+        const el = document.createElement("input"); el.className = "yjd-dim-input"; el.maxLength = 12; el.placeholder = isDim ? "예: 5m" : "예: 12㎡·5평"; el.setAttribute("aria-label", isDim ? "길이 적기 (예: 5m)" : "넓이 적기 (예: 12㎡ 또는 5평)");
         el.value = (shapes[idx] && shapes[idx].label) || ""; stage.append(el); labelBox = { el, idx }; placeLabel();
         el.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); closeLabel(true); say(isDim ? "길이를 적었어요. 끝점은 ‘점 고치기’로 옮길 수 있어요." : "넓이를 적었어요. 더 그리거나 ‘완료’를 눌러 주세요."); } if (e.key === "Escape") { e.preventDefault(); closeLabel(true); } });
         el.addEventListener("pointerdown", e => e.stopPropagation());
         el.addEventListener("blur", () => closeLabel(true));
-        el.focus(); setTimeout(() => el.focus(), 60); /* 클릭 직후 바로 타자 쳐도 들어가게 */ say(isDim ? "길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)" : "이 면의 넓이를 적고 Enter를 누르세요. (예: 12㎡) 모르면 그냥 넘어가도 돼요.");
+        el.focus(); setTimeout(() => el.focus(), 60); /* 클릭 직후 바로 타자 쳐도 들어가게 */ say(isDim ? "길이를 적고 Enter를 누르세요. (예: 5m, 2.5m)" : "이 면의 넓이를 적고 Enter를 누르세요. (예: 12㎡, 5평) 모르면 그냥 넘어가도 돼요.");
       }
       function centroid(P) { let x = 0, y = 0; P.forEach(q => { x += q[0]; y += q[1]; }); return [x / P.length, y / P.length]; }
+      /* 숫자 칸(라벨 상자)을 눌렀나 — shapesMarkup과 같은 크기 계산 */
+      function labelHit(s, p) {
+        if (!s || (s.kind !== "dim" && !(s.closed && s.label))) return false;
+        const kk = k(), fs = Math.max(5 * kk * 3.2, 22), n = [...esc(s.label || "길이?")].length;
+        const bw = s.kind === "dim" ? Math.max(fs * 2.2, fs * .62 * n + fs * .9) : fs * .62 * n + fs * .9, bh = fs * 1.5;
+        const c = s.kind === "dim" ? [(s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2] : centroid(s.pts), A = px(c), B = px(p);
+        return Math.abs(A[0] - B[0]) <= bw / 2 / kk + 6 && Math.abs(A[1] - B[1]) <= bh / 2 / kk + 6;
+      }
       function segDist(p, a, b) {
         const P = px(p), A = px(a), B = px(b), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
         const t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0;
@@ -344,6 +395,7 @@
             if (s.kind === "rect" ? p[0] >= x0 - padX && p[0] <= x1 + padX && p[1] >= y0 - padY && p[1] <= y1 + padY
               : (((p[0] - (x0 + x1) / 2) / ((x1 - x0) / 2 + padX)) ** 2 + ((p[1] - (y0 + y1) / 2) / ((y1 - y0) / 2 + padY)) ** 2) <= 1) return i;
           } else {
+            if (labelHit(s, p)) return i;
             for (let j = 0; j + 1 < P.length; j++) if (segDist(p, P[j], P[j + 1]) < 16) return i;
             if (s.kind === "poly" && s.closed && P.length >= 3) {
               if (segDist(p, P[P.length - 1], P[0]) < 16) return i;
@@ -365,59 +417,70 @@
           if (i === 0) { a[0] = p[0]; a[1] = p[1]; } else if (i === 1) { b[0] = p[0]; a[1] = p[1]; } else if (i === 2) { b[0] = p[0]; b[1] = p[1]; } else { a[0] = p[0]; b[1] = p[1]; }
         } else s.pts[i] = p;
       }
+      function finishRect() {
+        const s = shapes[shapes.length - 1]; rectA = null;
+        if (dist(s.pts[0], s.pts[2]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
+        sel = shapes.length - 1; fx("tick"); render(); editLabel(sel);
+      }
+      function finishDim() {
+        const s = shapes[shapes.length - 1]; dimA = null;
+        if (dist(s.pts[0], s.pts[1]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.dim); render(); return; }
+        sel = shapes.length - 1; fx("tick"); render(); editLabel(sel);
+      }
       stage.addEventListener("pointerdown", e => {
         if (e.button > 0) return;
-        e.preventDefault(); stage.setPointerCapture(e.pointerId);
-        const p = norm(e), cur = draft >= 0 ? draft : sel, h = (dimA || rectA) ? -1 : hitHandle(p); /* 12/19: 두 번째 클릭이 따라오던 끝점 손잡이에 먹히던 문제 */
-        if (draft >= 0 && h === 0 && shapes[draft].pts.length >= 3) { push(); const di = draft; shapes[draft].closed = true; finishDraft(); drag = { kind: "noop" }; render(); fx("tick"); editLabel(di); return; }
+        e.preventDefault(); stage.setPointerCapture(e.pointerId); downAt = [e.clientX, e.clientY];
+        const p = norm(e), sh = e.shiftKey || straight, cur = draft >= 0 ? draft : sel, last = shapes.length - 1;
+        /* 12/20: 길이·네모·새 면을 그릴 땐 기존 도형 손잡이를 잡지 않는다 — 대신 꼭짓점에 착 붙는다 */
+        const h = tool === "select" || (tool === "poly" && draft >= 0) ? hitHandle(p) : -1;
+        if (draft >= 0 && h === 0 && shapes[draft].pts.length >= 3) { push(); const di = draft; shapes[draft].closed = true; finishDraft(); drag = { kind: "noop" }; ghost = null; render(); fx("tick"); editLabel(di); return; }
         if (h >= 0) { push(); drag = { kind: "handle", s: cur, i: h, moved: false }; return; }
         if (tool === "poly") {
           if (draft < 0) {
             if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
-            push(); shapes.push({ kind: "poly", closed: false, pts: [p] }); draft = shapes.length - 1; sel = -1;
-          } else {
-            if (totalPts() >= MAXPTS) { say("점은 모두 200개까지 찍을 수 있어요."); drag = { kind: "noop" }; return; }
-            const P0 = shapes[draft].pts; push(); P0.push(e.shiftKey ? snapLine(P0[P0.length - 1], p) : p);
+            push(); shapes.push({ kind: "poly", closed: false, pts: [place(null, p, false, -1)] }); draft = shapes.length - 1; sel = -1;
+            drag = { kind: "noop" }; ghost = null; render(); fx("tick"); return;
           }
-          drag = { kind: "noop" }; render(); fx("tick"); return;
+          if (totalPts() >= MAXPTS) { say("점은 모두 200개까지 찍을 수 있어요."); drag = { kind: "noop" }; return; }
+          /* 누르는 동안 가상선이 따라오고, 손을 떼는 곳에 점이 찍힌다 */
+          const P = shapes[draft].pts; ghost = place(P[P.length - 1], p, sh, draft); drag = { kind: "place" }; render(); return;
         }
         if (tool === "select") {
-          const i = hitShape(p); sel = i;
-          if (i >= 0 && (shapes[i].kind === "dim" || shapes[i].closed) && e.detail >= 2) { drag = { kind: "noop" }; render(); editLabel(i); return; }
+          const i = hitShape(p), now = performance.now(), canLabel = i >= 0 && (shapes[i].kind === "dim" || shapes[i].closed);
+          /* 12/20: e.detail이 Chrome에서 0이라 직접 잰다 — 같은 도형 350ms 안 두 번, 또는 고른 도형의 숫자 칸 한 번 */
+          const twice = canLabel && lastTap.i === i && now - lastTap.t < 350, onBox = canLabel && sel === i && labelHit(shapes[i], p);
+          lastTap = { i, t: twice ? 0 : now }; sel = i;
+          if (twice || onBox) { drag = { kind: "noop" }; render(); editLabel(i); return; }
           if (i >= 0) { push(); drag = { kind: "move", s: i, from: p, orig: clone(shapes[i].pts), moved: false }; } else drag = { kind: "noop" };
           render(); return;
         }
         if (tool === "dim") {
-          drag = { kind: "noop" };
           if (!dimA) {
-            if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); return; }
-            push(); dimA = p; shapes.push({ kind: "dim", closed: false, pts: [p, p.slice()] }); sel = shapes.length - 1;
-            say("끝점을 클릭하세요."); fx("tick"); render(); return;
+            if (shapes.length >= MAX) { say("도형은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
+            push(); dimA = place(null, p, false, -1); shapes.push({ kind: "dim", closed: false, pts: [dimA, dimA.slice()] }); sel = shapes.length - 1;
+            drag = { kind: "dim", first: true, moved: false }; say("끝점을 " + TAP + ". 끌어서 그려도 돼요."); fx("tick"); render(); return;
           }
-          const sd = shapes[shapes.length - 1]; sd.pts[1] = e.shiftKey ? snapLine(dimA, p) : p; dimA = null;
-          if (dist(sd.pts[0], sd.pts[1]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.dim); render(); return; }
-          sel = shapes.length - 1; fx("tick"); render(); editLabel(sel); return;
+          shapes[last].pts[1] = place(dimA, p, sh, last); drag = { kind: "dim", first: false }; render(); return;
         }
         if (tool === "rect") {
-          drag = { kind: "noop" };
           if (!rectA) {
-            if (shapes.length >= MAX) { say("면은 10개까지 그릴 수 있어요."); return; }
-            push(); rectA = p; shapes.push({ kind: "poly", closed: true, pts: [p, p.slice(), p.slice(), p.slice()] }); sel = shapes.length - 1;
-            say("맞은편 모서리를 클릭하세요."); fx("tick"); render(); return;
+            if (shapes.length >= MAX) { say("면은 10개까지 그릴 수 있어요."); drag = { kind: "noop" }; return; }
+            push(); rectA = place(null, p, false, -1); shapes.push({ kind: "poly", closed: true, pts: [rectA, rectA.slice(), rectA.slice(), rectA.slice()] }); sel = shapes.length - 1;
+            drag = { kind: "rect", first: true, moved: false }; say("맞은편 모서리를 " + TAP + ". 끌어서 만들어도 돼요."); fx("tick"); render(); return;
           }
-          const s2 = shapes[shapes.length - 1]; if (e.shiftKey) { const b = snapSquare(rectA, p), a = rectA; s2.pts = [a, [b[0], a[1]], b, [a[0], b[1]]]; } rectA = null;
-          if (dist(s2.pts[0], s2.pts[2]) < 12) { shapes.pop(); undo.pop(); sel = -1; say(HINT.rect); render(); return; }
-          sel = shapes.length - 1; fx("tick"); render(); editLabel(sel); return;
+          /* 12/20: 휴대폰은 마우스 따라오기가 없으니 두 번째 탭 좌표를 맞은편 모서리로 쓴다 */
+          setRect(shapes[last], rectA, place(rectA, p, sh, last, true)); drag = { kind: "rect", first: false }; render(); return;
         }
+        drag = { kind: "noop" };
       });
       stage.addEventListener("pointermove", e => {
-        if (!drag || drag.kind === "noop") {
-          hoverRaw = norm(e); applyHover(e.shiftKey);
-          return;
-        }
-        const p = norm(e);
-        if (drag.kind === "handle") { moveHandle(shapes[drag.s], drag.i, p); drag.moved = true; placeLabel(); }
-        else if (drag.kind === "create") shapes[drag.s].pts[1] = p;
+        const p = norm(e), sh = e.shiftKey || straight, last = shapes.length - 1;
+        if (!drag || drag.kind === "noop") { hoverRaw = p; applyHover(sh); return; }
+        if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) >= 12) drag.far = true;
+        if (drag.kind === "place") { const P = shapes[draft].pts; ghost = place(P[P.length - 1], p, sh, draft); }
+        else if (drag.kind === "rect") { if (drag.first && !drag.far) return; drag.moved = true; setRect(shapes[last], rectA, place(rectA, p, sh, last, true)); }
+        else if (drag.kind === "dim") { if (drag.first && !drag.far) return; drag.moved = true; shapes[last].pts[1] = place(dimA, p, sh, last); }
+        else if (drag.kind === "handle") { moveHandle(shapes[drag.s], drag.i, p); drag.moved = true; placeLabel(); }
         else if (drag.kind === "move") {
           const o = drag.orig; let dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
           const xs = o.map(q => q[0]), ys = o.map(q => q[1]);
@@ -426,17 +489,20 @@
         }
         render();
       });
-      const end = () => {
+      const end = e => {
         if (!drag) return;
-        if (drag.kind === "create") {
-          const s = shapes[drag.s];
-          if (dist(s.pts[0], s.pts[1]) < 12) { shapes.splice(drag.s, 1); sel = -1; undo.pop(); }
-          else { setTool("select"); say("다 그렸어요. 끌어서 옮기거나 모서리 점으로 크기를 바꿀 수 있어요."); }
+        const d = drag, up = !!e && e.type === "pointerup"; drag = null;
+        if (e && e.type === "pointerup") hoverRaw = norm(e);
+        if (d.kind === "place") {
+          if (up && draft >= 0 && ghost && totalPts() < MAXPTS) { push(); shapes[draft].pts.push(ghost); fx("tick"); }
+          ghost = null; if (e && e.pointerType === "mouse") applyHover(e.shiftKey || straight);
         }
-        if ((drag.kind === "move" || drag.kind === "handle") && !drag.moved) undo.pop();
-        drag = null; render();
+        else if (d.kind === "rect" && rectA) { if (!d.first || d.moved) finishRect(); }
+        else if (d.kind === "dim" && dimA) { if (!d.first || d.moved) finishDim(); }
+        if ((d.kind === "move" || d.kind === "handle") && !d.moved) undo.pop();
+        render();
       };
-      stage.addEventListener("pointerleave", () => { if (ghost) { ghost = null; render(); } });
+      stage.addEventListener("pointerleave", e => { if (ghost && !drag && e.pointerType === "mouse") { ghost = null; render(); } });
       stage.addEventListener("pointerup", e => { end(e); if (labelBox) labelBox.el.focus(); }); stage.addEventListener("pointercancel", end); stage.addEventListener("lostpointercapture", end);
       function cleaned() {
         const r = n => Math.round(clamp(n) * 10000) / 10000;
@@ -451,36 +517,57 @@
       }
       let result = null;
       function finish(r) { result = r; dlg.close(); }
+      /* 12/20: 그린 게 있으면 닫기 전에 묻는다 (Esc·×·넘어가기) */
+      function askClose(r) {
+        if (shapes.length && !confirm("그린 내용이 사라져요. 닫을까요?")) return;
+        finish(r);
+      }
+      const busy = () => draft >= 0 || !!rectA || !!dimA;
+      function cancelBusy() {
+        if (rectA || dimA) { shapes.pop(); undo.pop(); rectA = dimA = null; sel = -1; }
+        else if (draft >= 0) { push(); shapes.splice(draft, 1); draft = -1; sel = -1; }
+        ghost = null; drag = null; render(); say("그리던 것을 취소했어요. " + HINT[tool]);
+      }
+      /* 첫 Esc는 그리던 선·네모만 취소, 그다음 Esc는 닫기(확인) */
+      function onEsc() {
+        if (labelBox) { closeLabel(true); return; }
+        if (!$q(".yjd-draw").hidden && busy()) { cancelBusy(); return; }
+        askClose(null);
+      }
       const onResize = () => layout();
       dlg.addEventListener("close", () => { removeEventListener("resize", onResize); dlg.remove(); resolve(result); });
-      dlg.addEventListener("cancel", () => { result = null; });
-      function showArea(o) {
+      dlg.addEventListener("cancel", e => { if (e.cancelable) { e.preventDefault(); onEsc(); } else result = null; });
+      function showArea(o, partial) {
         result = { outline: o, area: null };
         $q(".yjd-draw").hidden = true; $q(".yjd-area").hidden = false;
         $q("#yjDrawTitle").firstChild.textContent = "그린 자리 넓이 ";
-        const inp = $q("#yjdAreaInput"); if (area) inp.value = area; inp.focus();
+        const inp = $q("#yjdAreaInput"), note = $q(".yjd-area-note");
+        note.hidden = !partial; if (partial) inp.value = partial; else if (area) inp.value = area;
+        inp.focus();
       }
       function del() { const i = draft >= 0 ? draft : sel; if (i < 0) return; push(); shapes.splice(i, 1); sel = -1; draft = -1; render(); say("도형을 지웠어요."); }
       dlg.addEventListener("click", e => {
         const t = e.target.closest("[data-tool],[data-act]"); if (!t) return;
         if (t.dataset.tool) { if (t.dataset.tool !== tool) setTool(t.dataset.tool); return; }
         const act = t.dataset.act;
-        if (act === "close") finish(null);
+        if (act === "close") askClose(null);
         else if (act === "delete") del();
-        else if (act === "undo") { const s = undo.pop(); if (s) { shapes = s.shapes; sel = s.sel; draft = s.draft; render(); } }
-        else if (act === "clear") { push(); shapes = []; sel = draft = -1; render(); }
-        else if (act === "closepoly") { push(); const di = draft; shapes[draft].closed = true; finishDraft(); render(); fx("tick"); editLabel(di); }
-        else if (act === "skip") finish({ skipped: true });
-        else if (act === "done") { closeLabel(true); if (rectA) { shapes.pop(); rectA = null; } if (dimA) { shapes.pop(); dimA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); const faces = o.filter(x => x.closed), nums = faces.map(x => parseFloat(x.label)).filter(n => Number.isFinite(n) && n > 0);
-            if (faces.length && nums.length === faces.length) finish({ outline: o, area: Math.round(nums.reduce((a, b) => a + b, 0) * 10) / 10 });
-            else if (faces.length) showArea(o); else finish({ outline: o, area: null }); } else render(); }
+        else if (act === "undo") { const s = undo.pop(); if (s) { shapes = s.shapes; sel = s.sel; draft = s.draft; rectA = dimA = null; render(); } }
+        else if (act === "clear") { push(); shapes = []; sel = draft = -1; rectA = dimA = null; render(); }
+        else if (act === "closepoly") { push(); const di = draft; shapes[draft].closed = true; finishDraft(); ghost = null; render(); fx("tick"); editLabel(di); }
+        else if (act === "straight") { straight = !straight; t.setAttribute("aria-pressed", String(straight)); say(straight ? "반듯하게 켜짐: 선은 45°·90°, 네모는 정사각형으로 그려져요." : "반듯하게 꺼짐: 누르는 곳 그대로 그려져요."); if (HOVER) applyHover(straight); }
+        else if (act === "skip") askClose({ skipped: true });
+        else if (act === "done") { closeLabel(true); if (rectA) { shapes.pop(); rectA = null; } if (dimA) { shapes.pop(); dimA = null; } if (draft >= 0) { shapes[draft]._autoClose = true; finishDraft(); } const o = cleaned(); if (okOutline(o)) { fx("spray"); const faces = o.filter(x => x.closed), nums = faces.map(x => labelArea(x.label)).filter(n => Number.isFinite(n) && n > 0), sum = Math.round(nums.reduce((a, b) => a + b, 0) * 10) / 10;
+            if (faces.length && nums.length === faces.length) finish({ outline: o, area: sum });
+            else if (faces.length) showArea(o, nums.length ? sum : null); else finish({ outline: o, area: null }); } else render(); }
         else if (act === "areaskip") finish({ outline: result.outline, area: null });
       });
-      dlg.addEventListener("keyup", e => { if (e.key === "Shift") applyHover(false); });
+      dlg.addEventListener("keyup", e => { if (e.key === "Shift") applyHover(straight); });
       dlg.addEventListener("keydown", e => {
+        if (e.key === "Escape") { e.preventDefault(); onEsc(); return; }
         if (e.key === "Shift") applyHover(true);
         if ((e.key === "Delete" || e.key === "Backspace") && !e.target.matches("input")) { e.preventDefault(); del(); }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $q('[data-act="undo"]').click(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.matches("input")) { e.preventDefault(); $q('[data-act="undo"]').click(); }
       });
       $q('[role="radiogroup"]').addEventListener("keydown", e => {
         const list = [...dlg.querySelectorAll("[data-tool]")], i = list.findIndex(b => b.dataset.tool === tool);
@@ -488,11 +575,12 @@
         if (!d) return; e.preventDefault(); const nb = list[(i + d + list.length) % list.length]; setTool(nb.dataset.tool); nb.focus();
       });
       $q(".yjd-area").addEventListener("submit", e => {
-        e.preventDefault(); const inp = $q("#yjdAreaInput"), v = Number(inp.value), err = $q(".yjd-area-err");
-        if (!inp.value) { err.textContent = "넓이를 적거나 ‘모르면 건너뛰기’를 눌러 주세요."; inp.focus(); return; }
-        if (!Number.isFinite(v) || v < .1 || v > 1000000) { err.textContent = "넓이는 0.1㎡부터 1,000,000㎡까지 적을 수 있어요."; inp.focus(); return; }
+        e.preventDefault(); const inp = $q("#yjdAreaInput"), v = parseArea(inp.value), err = $q(".yjd-area-err");
+        if (!inp.value.trim()) { err.textContent = "넓이를 적거나 ‘모르면 건너뛰기’를 눌러 주세요."; inp.focus(); return; }
+        if (!Number.isFinite(v) || v < .1 || v > 1000000) { err.textContent = "넓이는 숫자로 적어 주세요. (예: 12.5 또는 5평, 0.1~1,000,000㎡)"; inp.focus(); return; }
         finish({ outline: result.outline, area: Math.round(v * 10) / 10 });
       });
+      if (!HOVER) $q('[data-act="straight"]').hidden = false;
       addEventListener("resize", onResize);
       if (window.ResizeObserver) { const ro = new ResizeObserver(() => layout()); ro.observe($q(".yjd-stagewrap")); dlg.addEventListener("close", () => ro.disconnect()); }
       img.onload = () => { W = img.naturalWidth || 1000; H = img.naturalHeight || 750; layout(); };
@@ -644,6 +732,7 @@
     if (pv) {
       const box = pv.closest("label");
       const put = () => {
+        const sp = document.getElementById("samplePhoto"); if (sp) sp.hidden = !pv.hidden && !!pv.getAttribute("src"); /* 12/20: 사진을 올리면 예시 사진 버튼은 숨김 */
         box.querySelector(".yj-mk")?.remove(); box.querySelector(".yj-auto-note")?.remove(); box.classList.remove("yj-photo-host");
         if (pv.hidden || !pv.getAttribute("src")) return;
         let own = null; try { own = JSON.parse(pv.dataset.outline || "null"); } catch {}
@@ -652,7 +741,7 @@
         box.append(outlineMark(own, pv, { sw: 7 }));
         const n = document.createElement("span"); n.className = "yj-auto-note"; n.textContent = "직접 그린 빈자리예요"; box.append(n);
       };
-      new MutationObserver(put).observe(pv, { attributes: true, attributeFilter: ["src", "hidden", "data-outline"] });
+      new MutationObserver(put).observe(pv, { attributes: true, attributeFilter: ["src", "hidden", "data-outline"] }); put();
     }
   }
 

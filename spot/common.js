@@ -30,7 +30,7 @@ window.Yogi = (() => {
     const img=el('img');img.src=f.photo;img.alt=f.title;photo.append(img);
     /* 핑크 윤곽은 저장된 outline이 있을 때만 (자동 윤곽 없음) */
     if(YJ){const mk=YJ.markFor(f,img,{sw:7});if(mk){photo.append(mk);photo.append(el('span',YJ.zone(f),'sd-zone'))}
-      if(f.area){const a=el('span','↔ '+f.area+'㎡','sd-area');photo.append(a)}}
+      if(f.area){const a=el('span',f.area+'㎡','sd-area');photo.append(a)}}
     const info=el('div','','sd-info');
     const tags=el('div','','sd-tags');tags.append(el('span',f.purpose,'sd-tag pk'),el('span',f.time,'sd-tag'),el('span',f.type,'sd-tag'));
     const addr=el('p',f.address+(f.mine?'':' · 정확한 자리는 문의 후 알려 드려요'),'sd-addr');

@@ -366,7 +366,7 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .yjd-tools button svg{width:22px;height:22px;flex:none;fill:currentColor}
 .yjd-tools button[aria-checked=true]{background:var(--asp);color:var(--con)}
 @media(min-width:601px){.yjd-tools button{flex-direction:row;gap:6px;font-size:14px;min-height:48px}}
-.yjd-hint{margin:0;font-size:13px;line-height:1.45;font-weight:600;color:var(--cem-d);min-height:2.9em;flex:none}
+.yjd-hint{margin:0;font-size:13px;line-height:1.45;font-weight:600;color:var(--cem-d);height:2.9em;overflow:hidden;flex:none}
 .yjd-stagewrap{flex:1;min-height:160px;display:flex;align-items:center;justify-content:center;background:var(--asp);border-radius:6px;overflow:hidden}
 .yjd-stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .yjd-stage,.yjd-stage *{cursor:crosshair!important}
@@ -380,7 +380,7 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .yjd-poly{display:flex;gap:6px;flex:none}
 .yjd-poly[hidden]{display:none}
 .yjd-poly button{flex:1;min-height:44px;border:2px solid var(--pink-deep);border-radius:6px;background:var(--con-hi);color:var(--asp);font:inherit;font-weight:900;font-size:14px}
-.yjd-poly button:first-child{background:var(--pink)}
+.yjd-poly [data-act=closepoly]{background:var(--pink)}
 .yjd-poly button:disabled{opacity:.4}
 .yjd-bar{display:flex;flex-wrap:wrap;gap:6px;flex:none}
 .yjd-bar button,.yjd-area-acts button{min-height:44px;padding:0 12px;border:2px solid var(--asp);border-radius:6px;background:var(--con-hi);color:var(--asp);font:inherit;font-weight:800;font-size:14px}
@@ -399,7 +399,7 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .yjd-area-acts .yjd-skip{border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:600px){.yj-draw-dlg{width:100vw;height:100dvh;border-radius:0;border:0}.yjd-bar button{flex:1 1 auto;padding:0 8px}.yjd-bar .yjd-skip{margin-left:0;order:9;flex-basis:100%}}
 .yj-draw-dlg:has(.yjd-area:not([hidden])){height:fit-content;width:min(520px,calc(100vw - 24px));border:2px solid var(--asp);border-radius:8px}
-.yjd-poly.off{visibility:hidden}
+.yjd-poly.off [data-act=closepoly]{visibility:hidden}
 .yjd-ghost{stroke:var(--pink);fill:none;stroke-linecap:round;pointer-events:none}
 .yjd-stage[data-tool="poly"],.yjd-stage[data-tool="rect"]{cursor:crosshair}
 .yj-dim{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
@@ -419,3 +419,10 @@ html body.yj-explore #cards .space-card .card-photo .card-badge{top:38px;bottom:
 .r6-road-panel.docked{border-radius:0;box-shadow:-8px 0 24px rgba(0,0,0,.18);border-left:2px solid #FF2D87}
 body[data-road-dock] .r11-map-actions,body[data-road-dock] .map-zoom,body[data-road-dock] #fitMap{translate:calc(-1 * var(--road-w,0px)) 0;transition:translate .2s}
 body[data-road-dock] #areaSearch{translate:calc(-.5 * var(--road-w,0px)) 0;transition:translate .2s}
+/* 12/20 그리기 도구: 반듯하게 버튼·안내 높이 고정·넓이 안내·썸네일 숫자 숨김·상세 넓이 면 아이콘 */
+.yjd-poly .yjd-straight{flex:0 0 auto;padding:0 14px;border-color:var(--asp);background:var(--con-hi)}
+.yjd-poly .yjd-straight[aria-pressed=true]{background:var(--asp);color:var(--con)}
+@media(max-width:600px){.yjd-hint{height:4.35em}}
+.yjd-area-note{margin:0;padding:8px 10px;border-left:4px solid var(--pink);background:var(--con-hi);font-size:14px;font-weight:800}
+.space-card .yj-mk .yj-dim-box,.space-card .yj-mk .yj-dim-txt,.yj-thumb .yj-mk .yj-dim-box,.yj-thumb .yj-mk .yj-dim-txt{display:none}
+.sd .sd-area::before{content:"";flex:none;width:14px;height:14px;margin-right:5px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.8 13.2 4.2 2.8l7.6 1.6 2.4 8.8z' fill='%23000' fill-opacity='.35' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.8 13.2 4.2 2.8l7.6 1.6 2.4 8.8z' fill='%23000' fill-opacity='.35' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
