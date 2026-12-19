@@ -36,8 +36,10 @@
   function zone(f) {
     /* 12/20: 형태 기준 (A 주차장 · B 대지 · C 상가 · D 창고 · E 주택·사무실·기타). 예전 데이터는 type에서 형태를 읽음 */
     const fm = window.Yogi && Yogi.form ? Yogi.form(f) : ({ 나대지: "대지", 상가: "상가", "공장·창고": "창고" })[f.type];
-    const letter = ({ 주차장: "A", 대지: "B", 상가: "C", 창고: "D" })[fm] || "E";
-    return f.area ? letter + "-" + Math.round(f.area) : letter;
+    /* 12/20(B담당): 글자(A~E)·넓이 대신 한글 짧은 표기 + 건물 안 위치 번호 → '주차-3', 번호 없으면 '주차' */
+    const name = ({ 주차장: "주차", 대지: "땅", 상가: "상가", 창고: "창고", 주택: "주택", 사무실: "사무실" })[fm] || "기타";
+    const no = (String(f.spot || "").match(/\d+/g) || []).pop();
+    return no ? name + "-" + no : name;
   }
 
   /* 한 줄 상태: '오늘 18시부터 비어요' */
@@ -196,7 +198,7 @@
   /* ───── 빈자리 그리기 편집기 ─────
      도구: 면 그리기(점 잇기) · 길이 · 네모 면 · 점 고치기. 최대 10개.
      결과: Promise<{outline, area}|{skipped:true}|null(닫기)> */
-  function drawOutline({ src, outline = null, area = null } = {}) {
+  function drawOutline({ src, outline = null, area = null, presets = [] } = {}) {
     return new Promise(resolve => {
       /* 12/19 대표: 전부 면적 기준 → 꼭짓점을 찍어 면을 만든다. 12/20: 네모는 끌어서도 만든다(휴대폰). */
       const HOVER = matchMedia("(hover:hover)").matches, TAP = HOVER ? "클릭하세요" : "누르세요";
@@ -230,6 +232,7 @@
           '<div class="yjd-area-row"><input id="yjdAreaInput" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="예: 12.5 또는 5평"><span>㎡</span></div>' +
           '<p class="yjd-area-note" hidden>적은 넓이 합계예요, 맞게 고쳐 주세요.</p>' +
           '<p class="yjd-area-err" role="alert"></p>' +
+          '<div class="yjd-area-presets">' + (presets || []).map(([t, v]) => '<button type="button" data-preset="' + Number(v) + '">' + String(t).replace(/[<>"]/g, "") + ' 약 ' + Number(v) + '㎡</button>').join("") + '</div>' +
           '<p class="yjd-area-tip">주차 한 칸은 보통 약 12㎡(2.5m × 5m)예요. ‘5평’처럼 평으로 적어도 돼요.</p>' +
           '<div class="yjd-area-acts"><button type="button" data-act="areaskip" class="yjd-skip">모르면 건너뛰기</button><button type="submit" class="yjd-done">넓이 넣기</button></div>' +
         '</form>';
@@ -248,7 +251,7 @@
         dim: "길이를 잴 시작점과 끝점을 클릭하세요. 길이 칸이 바로 열려요. Shift를 누르면 반듯한 선.",
         select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."
       } : {
-        poly: "꼭짓점을 차례로 누르세요. 누르는 동안 선이 손가락을 따라와요. 첫 점을 다시 누르면 면이 돼요.",
+        poly: "꼭짓점을 차례로 누르세요. 첫 점을 다시 누르면 면이 돼요. 아래 ‘반듯하게’를 켜면 반듯한 선.",
         rect: "한쪽 모서리를 누르고 맞은편 모서리를 누르거나, 손가락으로 끌어 만드세요.",
         dim: "길이를 잴 시작점과 끝점을 누르세요. 길이 칸이 바로 열려요.",
         select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."
@@ -548,6 +551,7 @@
       }
       function del() { const i = draft >= 0 ? draft : sel; if (i < 0) return; push(); shapes.splice(i, 1); sel = -1; draft = -1; render(); say("도형을 지웠어요."); }
       dlg.addEventListener("click", e => {
+        const pre = e.target.closest("[data-preset]"); if (pre) { const inp = $q("#yjdAreaInput"); inp.value = pre.dataset.preset; $q(".yjd-area-err").textContent = ""; inp.focus(); return; }
         const t = e.target.closest("[data-tool],[data-act]"); if (!t) return;
         if (t.dataset.tool) { if (t.dataset.tool !== tool) setTool(t.dataset.tool); return; }
         const act = t.dataset.act;
