@@ -587,8 +587,8 @@ body[data-view=map] #liveMap,body[data-view=map] #mapCanvas{position:absolute;in
 .r10-place-source{display:flex;justify-content:space-between;gap:5px;font-size:10px;color:#69645e}
 .r10-place-source a{color:#326778;display:flex;align-items:center}
 .r10-place-source span{display:flex;align-items:center}
-.r10-place-pin{box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border:3px solid white;border-radius:50%;background:#BD493A;box-shadow:0 2px 7px #29292459, 0 0 0 4px #BD493A52}
-.r10-place-pin::after{content:"";width:12px;height:12px;border-radius:50%;background:white}
+.r10-place-pin{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;border:2.5px solid white;border-radius:50%;background:#BD493A;box-shadow:0 1px 5px #29292459, 0 0 0 3px #BD493A40}
+.r10-place-pin::after{content:"";width:8px;height:8px;border-radius:50%;background:white}
 body[data-place-open=true] #areaSearch,body[data-place-open=true] #visibleCount{visibility:hidden}
 @media(min-width:768px){#r6Naver.r8-main{grid-template-columns:repeat(4,105px);justify-content:start}#r6Kakao{grid-template-columns:repeat(6,88px);justify-content:start}#r10PlaceForm{max-width:520px}}
 @media(max-width:767px){body[data-view=map][data-place-open=true] .map-tray,body[data-view=map][data-poi-open=true] .map-tray{min-height:48px;flex-basis:auto;max-height:56px;padding:4px 10px}
@@ -647,3 +647,6 @@ body[data-primary-place=true] #areaSearch{visibility:visible}
 .road-target{position:absolute;left:50%;top:56%;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:5}
 .road-target b{background:#BD493A;color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;box-shadow:0 1px 4px rgba(41,41,36,.25)}
 .road-target[hidden]{display:none}
+.road-zoom{position:absolute;right:12px;bottom:40px;display:flex;flex-direction:column;z-index:6;border-radius:10px;overflow:hidden;box-shadow:0 1px 5px rgba(41,41,36,.25)}
+.road-zoom button{width:44px;height:44px;border:0;background:#fff;color:#292924;font-size:22px;font-weight:600;cursor:pointer}
+.road-zoom button+button{border-top:1px solid #E7E2D9}

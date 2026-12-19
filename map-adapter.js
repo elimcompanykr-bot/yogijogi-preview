@@ -92,8 +92,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
     try{if(typeof maps.Panorama!=="function")throw Error("module unavailable");
-      naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false});
-      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,la2=p.lat()*Math.PI/180,dl=(p.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-6,fov:100});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((selectedRow&&selectedRow.title)?"이 공간":"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+d/fov*100)+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
+      naverPano=new maps.Panorama($("r6RoadCanvas"),{position:p,visible:true,aroundControl:false,zoomControl:true,zoomControlOptions:{position:maps.Position&&maps.Position.TOP_RIGHT}});try{const old=$("r6RoadZoom");if(old&&!$("r6RoadCanvas").contains(old))old.remove();const zb=($("r6RoadZoom")&&$("r6RoadCanvas").contains($("r6RoadZoom"))?$("r6RoadZoom"):null)||(()=>{const d=document.createElement("div");d.id="r6RoadZoom";d.className="road-zoom";d.innerHTML='<button type="button" aria-label="거리뷰 확대">+</button><button type="button" aria-label="거리뷰 축소">−</button>';const cv=$("r6RoadCanvas");cv.style.position="relative";cv.appendChild(d);return d})();const [zi,zo]=zb.querySelectorAll("button");const step=k=>{try{const v=naverPano.getPov();naverPano.setPov({...v,fov:Math.max(20,Math.min(120,(v.fov||100)*k))})}catch{}};zi.onclick=()=>step(0.75);zo.onclick=()=>step(1/0.75);}catch{}
+      const token=maps.Event.addListener(naverPano,"pano_status",v=>{if(seq!==roadSeq)return;$("r6RoadStatus").textContent=v==="OK"?"네이버 거리뷰 · 촬영 시점과 지금 모습은 다를 수 있어요.":"이 위치엔 거리뷰가 없어요. 다른 도로를 눌러 보세요.";if(v==="OK"){let pan=0;try{const cam=naverPano.getPosition(),la1=cam.lat()*Math.PI/180,tg=selectedRow?pos(selectedRow.coords):p,la2=tg.lat()*Math.PI/180,dl=(tg.lng()-cam.lng())*Math.PI/180;pan=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;naverPano.setPov({pan,tilt:-4,fov:80});}catch{}try{const box=$("r6RoadCanvas");box.style.position="relative";if(roadPin)roadPin.remove();roadPin=document.createElement("span");roadPin.className="road-target";roadPin.innerHTML='<span class="r10-place-pin" aria-hidden="true"></span><b>'+((selectedRow&&selectedRow.title)?"이 공간":"선택한 위치")+'</b>';box.appendChild(roadPin);const place=()=>{try{const v=naverPano.getPov(),fov=v.fov||100;let d=((pan-v.pan+540)%360)-180;if(Math.abs(d)>fov/2){roadPin.hidden=true;return}roadPin.hidden=false;roadPin.style.left=(50+d/fov*100)+"%";}catch{}};place();maps.Event.addListener(naverPano,"pov_changed",place);}catch{roadPin=null}}});
       roadListener=()=>maps.Event.removeListener(token);
       setTimeout(()=>{if(seq===roadSeq&&$("r6RoadStatus").textContent.includes("확인 중"))$("r6RoadStatus").textContent="거리뷰가 늦어지고 있어요. 다시 눌러 주세요.";},12000);
     }catch(e){$("r6RoadStatus").textContent="거리뷰를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.";}
@@ -185,7 +185,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       const canvas=document.createElement("canvas");canvas.width=canvas.height=88;const ctx=canvas.getContext("2d");ctx.fillStyle="#BD493A";ctx.beginPath();ctx.arc(44,44,39,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=6;ctx.stroke();ctx.fillStyle="white";ctx.beginPath();ctx.arc(44,44,11,0,Math.PI*2);ctx.fill();
       placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,image:new maps.MarkerImage(canvas.toDataURL(),new maps.Size(44,44),{offset:new maps.Point(22,22)})});map.setLevel(3);
     }else{
-      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<span class="r10-place-pin" aria-hidden="true"></span>',anchor:new maps.Point(22,22)}});
+      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<span class="r10-place-pin" aria-hidden="true"></span>',anchor:new maps.Point(14,14)}});
       map.setZoom(Math.max(map.getZoom(),/-geocoder$/.test(p.source||"")?17:16));
     }
     map.setCenter(pos(p.coords));
@@ -477,7 +477,20 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       window.location.assign(u.href);
     });
   }
+  // R16: far away (zoom < 13) a space is a small dot, its price pill appears when you come closer or select it.
+  const farZoom = () => { try { return isKakao ? map.getLevel() > 6 : map.getZoom() < 13; } catch { return false; } };
+  function dotIcon() {
+    const k = "__dot"; if (icons.has(k)) return icons.get(k);
+    const c = document.createElement("canvas"), ctx = c.getContext("2d"), w = 18, h = 18; c.width = w*2; c.height = h*2; ctx.scale(2,2);
+    ctx.shadowColor = "rgba(41,41,36,.25)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+    ctx.beginPath(); ctx.arc(9, 9, 6.5, 0, Math.PI*2); ctx.fillStyle = "#BD493A"; ctx.fill();
+    ctx.shadowColor = "transparent"; ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+    const url = c.toDataURL("image/png"), size = new maps.Size(w,h), anchor = point(9,9);
+    const image = isKakao ? new maps.MarkerImage(url,size,{offset:anchor}) : {url,size,scaledSize:size,anchor};
+    icons.set(k, image); return image;
+  }
   function icon(text, active, cluster) {
+    if (!active && !cluster && farZoom()) return dotIcon();
     const key = JSON.stringify([text,active,cluster]);
     if (icons.has(key)) return icons.get(key);
     const c = document.createElement("canvas"), ctx = c.getContext("2d");
@@ -555,7 +568,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   }
   function paintMarker(item) {
     let rec = markerRecords.get(item.key);
-    const imageChanged = !rec || rec.item.title !== item.title || rec.item.active !== item.active || rec.item.cluster !== item.cluster;
+    item.far = farZoom();
+    const imageChanged = !rec || rec.item.title !== item.title || rec.item.active !== item.active || rec.item.cluster !== item.cluster || rec.item.far !== item.far;
     if (!rec) {
       const image = icon(item.title,item.active,item.cluster);
       const opts = {position:pos(item.coords),title:item.title,clickable:true,map};
