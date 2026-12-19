@@ -78,7 +78,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function showSearchParcel(place) {
     clearSearchParcel();
     if (!/-geocoder$/.test(place.source||"") || isKakao || custom) return;
-    try { searchRange = new maps.Circle({map, center: pos(place.coords), radius: 18, fillColor: "#BD493A", fillOpacity: 0.12, strokeColor: "#BD493A", strokeOpacity: 0.9, strokeWeight: 2, strokeStyle: "shortdash", clickable: false, zIndex: 4}); } catch { searchRange = null; }
+    // R17: no circle — it read as a parcel. The parcel itself is outlined once the VWorld key is in.
     try {
       if (!naverLayers.has("r7Parcel")) {
         searchParcelLayer = new maps.CadastralLayer();
@@ -188,7 +188,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       const canvas=document.createElement("canvas");canvas.width=canvas.height=88;const ctx=canvas.getContext("2d");ctx.fillStyle="#BD493A";ctx.beginPath();ctx.arc(44,44,39,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=6;ctx.stroke();ctx.fillStyle="white";ctx.beginPath();ctx.arc(44,44,11,0,Math.PI*2);ctx.fill();
       placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,image:new maps.MarkerImage(canvas.toDataURL(),new maps.Size(44,44),{offset:new maps.Point(22,22)})});map.setLevel(3);
     }else{
-      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<span class="r10-place-pin" aria-hidden="true"></span>',anchor:new maps.Point(14,14)}});
+      placeMarker=new maps.Marker({map,position:pos(p.coords),title:p.name,zIndex:15,icon:{content:'<svg class="search-pin" width="22" height="30" viewBox="0 0 22 30" aria-hidden="true"><path d="M11 29C11 29 2 18.6 2 11a9 9 0 0 1 18 0c0 7.6-9 18-9 18z" fill="#BD493A" stroke="#fff" stroke-width="2"/><circle cx="11" cy="11" r="3.4" fill="#fff"/></svg>',anchor:new maps.Point(11,29)}});
       map.setZoom(Math.max(map.getZoom(),/-geocoder$/.test(p.source||"")?17:16));
     }
     map.setCenter(pos(p.coords));
