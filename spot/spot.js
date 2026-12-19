@@ -172,7 +172,8 @@
       if (e.pointerType !== "mouse") return;
       c.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
       const overMap = e.target.closest && e.target.closest("#liveMap,#r6RoadCanvas");
-      c.hidden = !!overMap;
+      // Hide the ring over the map and whenever a detail/dialog is open (a top-layer dialog would cover it).
+      c.hidden = !!overMap || !!document.querySelector("dialog[open]") || document.body.classList.contains("detail-open");
       const hot = !overMap && e.target.closest && e.target.closest("a,button,.space-card,summary,label,select,[data-hot]");
       c.classList.toggle("hot", !!hot);
       if (hot) { for (let i = 0; i < 3; i++) dots.push({ x: e.clientX + (Math.random() - .5) * 18, y: e.clientY + (Math.random() - .5) * 18, r: Math.random() * 1.8 + .4, a: .55 }); if (!running) { running = true; requestAnimationFrame(loop); } }

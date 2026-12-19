@@ -35,9 +35,9 @@ button,input,select,textarea{font-family:inherit}
 .yj-light .yj-sound{color:var(--asp);border-color:var(--con2)}
 
 /* 커서 */
-.yj-has-cursor,.yj-has-cursor body,.yj-has-cursor a,.yj-has-cursor button{cursor:none}
+/* R19: real mouse pointer always stays visible (대표: 매물 누르면 포인터가 묻힘). The pink ring only follows as decoration. */
 .yj-has-cursor input,.yj-has-cursor textarea,.yj-has-cursor #liveMap,.yj-has-cursor #liveMap *,.yj-has-cursor #r6RoadCanvas *{cursor:auto}
-.yj-cursor{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid var(--pink);border-radius:50%;pointer-events:none;z-index:2147483646;transition:width .15s,height .15s,margin .15s}
+.yj-cursor{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid var(--pink);border-radius:50%;pointer-events:none;z-index:2147483646;box-shadow:0 0 0 2px rgba(20,20,22,.55);transition:width .15s,height .15s,margin .15s}
 .yj-cursor::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--pink)}
 .yj-cursor.hot{width:44px;height:44px;margin:-22px 0 0 -22px}
 .yj-cursor[hidden]{display:none}
