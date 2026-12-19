@@ -101,6 +101,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates)
         .map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
       parcelShape = new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.22, strokeColor: "#FF2D87", strokeOpacity: 1, strokeWeight: 3, strokeStyle: "shortdash", clickable: false, zIndex: 5 });
+      styleSearchParcel();
       host.dataset.parcel = f.properties.pnu || "";
       try { const b = f.bbox || d.response.result.featureCollection.bbox; if (b) { map.fitBounds(new maps.LatLngBounds(new maps.LatLng(b[1], b[0]), new maps.LatLng(b[3], b[2])), { top: 90, right: 90, bottom: 90, left: 90 }); const z = map.getZoom(); if (z > 19) map.setZoom(19); if (z < 17) map.setZoom(17); } } catch {}
       notice((f.properties.addr || "") + " 필지 · 브이월드 연속지적도 참고용");
@@ -112,8 +113,15 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function styleListingParcel(id) {
     const s = listingShapes.get(id); if (!s) return;
     const on = id === selected;
-    s.setOptions({ fillOpacity: on ? 0.28 : 0.12, strokeWeight: on ? 3 : 2, strokeOpacity: on ? 1 : 0.85, zIndex: on ? 6 : 3 });
+    // R19b: on 위성 the pink is lost on dark aerial photos — brighter fill, heavier line.
+    s.setOptions(sky ? { fillColor: "#FF2D87", fillOpacity: on ? 0.42 : 0.3, strokeColor: on ? "#FFFFFF" : "#FF5FA8", strokeWeight: on ? 4 : 3, strokeOpacity: 1, zIndex: on ? 6 : 3 }
+                     : { fillColor: "#FF2D87", fillOpacity: on ? 0.28 : 0.12, strokeColor: "#FF2D87", strokeWeight: on ? 3 : 2, strokeOpacity: on ? 1 : 0.85, zIndex: on ? 6 : 3 });
   }
+  function styleSearchParcel() {
+    if (!parcelShape) return;
+    parcelShape.setOptions(sky ? { fillOpacity: 0.42, strokeColor: "#FFFFFF", strokeWeight: 4 } : { fillOpacity: 0.22, strokeColor: "#FF2D87", strokeWeight: 3 });
+  }
+  function restyleParcels() { styleSearchParcel(); for (const id of listingShapes.keys()) styleListingParcel(id); }
   function refreshListingParcels() {
     if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
     if (map.getZoom() < 16) { clearListingParcels(); return; }
@@ -501,6 +509,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if ($( "skyMap")) $("skyMap").setAttribute("aria-pressed", String(sky));
     if (!map) return;
     map.setMapTypeId(sky ? maps.MapTypeId.HYBRID : isKakao ? maps.MapTypeId.ROADMAP : maps.MapTypeId.NORMAL);
+    try { restyleParcels(); } catch {}
     scheduleRender();
   }
   function zoom(inward, anchor) {
