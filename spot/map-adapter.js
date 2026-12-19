@@ -26,7 +26,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function clearNearby(){closePlace();querySeq++;nearbyMarkers.forEach(m=>m.setMap(null));nearbyMarkers=[];press("r6Nearby",false);press("r8Nearby",false);press("r9KakaoPoi",false);$("r8Poi").hidden=true;document.body.dataset.poiOpen="false";press(isKakao?"r11KakaoExplore":"r6Default",true);}
   let searchPlace=null,roadPick=false,roadPickDetach=null,roadLayer=null,roadTargetMarker=null;
   function resetRoadViewer(){
-    roadSeq++;$("r6RoadPanel").hidden=true;
+    roadSeq++;$("r6RoadPanel").hidden=true;try{document.body.removeAttribute("data-road-dock");}catch{}
     if(roadListener){roadListener();roadListener=null;}if(naverPano){naverPano.destroy?.();naverPano=null;}roadview=null;$("r6RoadCanvas").replaceChildren();
   }
   function roadTarget(){if(searchPlace)return{coords:searchPlace.coords,label:"검색한 위치"};const r=byId.get(selected);return r?{coords:r.coords,label:"이 공간"}:null;}
@@ -200,7 +200,9 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   // 캔버스가 아니라 창(패널)에서 남는 자리를 재서 맞춘다.
   function fitRoad(){try{const panel=$("r6RoadPanel"),c=$("r6RoadCanvas");if(!naverPano||!panel||!c||panel.hidden)return;
     let other=0;for(const k of panel.children)if(k!==c&&!k.classList.contains("road-grip")&&getComputedStyle(k).position!=="absolute")other+=k.offsetHeight;
-    const w=panel.clientWidth,h=Math.max(120,panel.clientHeight-other);c.style.width=w+"px";c.style.height=h+"px";naverPano.setSize(new maps.Size(w,h));}catch{}}
+    const w=panel.clientWidth,h=Math.max(120,panel.clientHeight-other);c.style.width=w+"px";c.style.height=h+"px";naverPano.setSize(new maps.Size(w,h));roadDockVar();}catch{}}
+  // 12/20 QA: 오른쪽에 붙은 거리뷰 창이 지도 버튼(거리뷰·내 위치·확대/축소·전체 보기)을 가림 → 창 너비만큼 왼쪽으로 비켜 줌
+  function roadDockVar(){try{const pn=$("r6RoadPanel"),hb=(pn.offsetParent||document.body).getBoundingClientRect(),pb=pn.getBoundingClientRect(),on=!pn.hidden&&pb.width&&hb.right-pb.right<40&&innerWidth>=768;document.body.toggleAttribute("data-road-dock",!!on);document.body.style.setProperty("--road-w",(on?Math.round(hb.right-pb.left):0)+"px");}catch{}}
   // R19d: 거리뷰 창 — 머리줄을 잡고 옮기고, 오른쪽 아래 모서리로 크기 조절(PC). 창 크기가 바뀌면 파노라마도 맞춰 다시 그림.
   function roadDrag(){
     const panel=$("r6RoadPanel"),head=panel&&panel.firstElementChild;if(!panel||!head||panel.dataset.drag)return;panel.dataset.drag="1";
@@ -234,8 +236,8 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     const selectedRow=byId.get(selected),p=chosen||(selectedRow?pos(selectedRow.coords):map.getCenter()),seq=++roadSeq;
     {const panel=$("r6RoadPanel");if(!panel.dataset.sized){panel.hidden=false;const host=panel.offsetParent||document.body,hb=host.getBoundingClientRect(),mob=hb.width<768;
       // 12/19 대표: 작게 시작 — 화면을 꽉 채우면 가로로 너무 넓어져 초점이 흐려짐. PC 4:3 작은 창(오른쪽 위), 휴대폰은 아래쪽 절반.
-      const w=mob?hb.width-16:Math.min(460,Math.max(360,Math.round(hb.width*.28))),h=mob?Math.round(Math.min(hb.height*.5,w*.85)):hb.height;/* 12/20 대표 캡처 기준: 지도 오른쪽에 위아래 꽉, 오른쪽 끝에 붙여 정돈 *//* 12/19 대표: PC는 세로 최대가 기본 */
-      if(!mob)panel.classList.add("docked");Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w)+"px",top:(mob?hb.height-h-12:0)+"px"});panel.dataset.sized="1";}}
+      const w=mob?hb.width-16:Math.min(460,Math.max(360,Math.round(hb.width*.28))),h=mob?Math.max(300,Math.round(hb.height*.8)):hb.height;/* 12/20 대표 캡처 기준: 지도 오른쪽에 위아래 꽉, 오른쪽 끝에 붙여 정돈 *//* 12/19 대표: PC는 세로 최대가 기본 */
+      if(!mob)panel.classList.add("docked");Object.assign(panel.style,{inset:"auto",width:w+"px",height:h+"px",left:(mob?8:hb.width-w)+"px",top:(mob?8:0)+"px"});panel.dataset.sized="1";}}
     /* 창이 지도를 덮어 목표가 가려지지 않게: 목표를 남은 지도 영역 가운데로(지점을 직접 고른 경우는 지도를 움직이지 않음) */
     try{const pn=$("r6RoadPanel");const tg=roadTarget();if(pn.classList.contains("docked")&&tg&&(!chosen||Math.abs(chosen.lat()-tg.coords[0])+Math.abs(chosen.lng()-tg.coords[1])<1e-6)){{map.setCenter(pos(tg.coords));map.panBy(new maps.Point(Math.round(pn.offsetWidth/2),0));}}}catch{}
     $("r6RoadPanel").hidden=false;press("r7Roadview",true);press("r11Road",true);$("r6RoadStatus").textContent="네이버 거리뷰 확인 중";
