@@ -121,6 +121,35 @@ async function requireLogin(reason) {
   login(reason); return false;
 }
 
+/* ── 1220pu: 문의 알림 켜기/끄기(계정 시트·받은 문의함). 누를 때만 권한을 물음 ── */
+function pushBox() {
+  const d = D(), P = d.push;
+  if (!P || !live() || !d.user) return null;
+  const box = el("div", "yjd-push"), st = el("p", "yjd-push-st"), btn = el("button", "yjd-sub-btn yjd-push-btn"), hint = el("p", "yjd-hint");
+  btn.type = "button"; btn.hidden = true; box.append(st, btn, hint);
+  const paint = async () => {
+    if (!P.supported()) {
+      st.textContent = "문의 알림: 이 화면에서는 켤 수 없어요"; btn.hidden = true;
+      hint.textContent = IS_IOS ? "아이폰은 사파리 공유 버튼 → ‘홈 화면에 추가’로 요기조기를 연 다음 켤 수 있어요." : "크롬에서 열면 켤 수 있어요.";
+      return;
+    }
+    let s = "off"; try { s = await P.state(); } catch {}
+    if (s === "blocked") { st.textContent = "문의 알림: 꺼짐(알림 차단됨)"; btn.hidden = true; hint.textContent = "브라우저 설정 → 사이트 설정 → 알림에서 yogijogi.kr을 허용해 주세요."; return; }
+    const on = s === "on";
+    st.textContent = on ? "문의 알림: 켜짐" : "문의 알림: 꺼짐";
+    btn.hidden = false; btn.textContent = on ? "알림 끄기" : "문의 오면 폰으로 알림 받기"; btn.setAttribute("aria-pressed", String(on));
+    hint.textContent = on ? "새 문의가 오면 이 기기로 알려 드려요." : (IS_IOS ? "아이폰은 ‘홈 화면에 추가’한 요기조기에서만 알림을 받을 수 있어요." : "누르면 알림 허용을 한 번 물어봐요.");
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try { if (on) { await P.disable(); toast("알림을 껐어요."); } else { await P.enable(); toast("알림을 켰어요. 새 문의가 오면 알려 드릴게요."); } }
+      catch (e) { toast(e && e.code === "denied" ? "알림이 허용되지 않았어요. 브라우저 설정에서 허용해 주세요." : "알림을 켜지 못했어요. 잠시 후 다시 눌러 주세요."); }
+      btn.disabled = false; paint();
+    };
+  };
+  paint();
+  return box;
+}
+
 /* ── 계정 버튼(헤더) ── */
 function account() {
   sheet("내 계정", b => {
@@ -139,6 +168,7 @@ function account() {
       catch { quit.disabled = false; toast("탈퇴하지 못했어요. 잠시 후 다시 눌러 주세요."); }
     };
     b.append(ln, out, legalLine(), quit);
+    { const pb = pushBox(); if (pb) ln.after(pb); }
     /* 12/20op: 운영자만 '운영' 진입점 */
     if (D().isAdmin) D().isAdmin().then(ok => { if (ok && ln.isConnected && !b.querySelector(".yjd-admin-link")) ln.after(adminLink()); }).catch(() => {});
   });
@@ -277,6 +307,7 @@ function mountInbox() {
     list.replaceChildren();
     if (!live()) { list.append(localNote()); return; }
     if (!d.user) { const p = el("p", "yjd-empty", "로그인하면 내 공간에 온 문의가 여기에 모여요. "); const go = el("button", "yjd-inline", "로그인"); go.type = "button"; go.onclick = () => login("inbox"); p.append(go); list.append(p); return; }
+    { const pb = pushBox(); if (pb) list.append(pb); }
     const rows = d.inbox();
     if (!rows.length) { list.append(el("p", "yjd-empty", "아직 받은 문의가 없어요. 공간을 올리면 문의가 여기로 와요.")); return; }
     for (const q of rows) {

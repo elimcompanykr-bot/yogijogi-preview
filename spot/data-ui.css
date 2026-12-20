@@ -109,3 +109,9 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 .yjd-safe{margin:4px 0 0;padding:10px 12px;border-radius:6px;background:#fff4f6;color:#141416;font:700 13px/1.5 var(--sans,sans-serif)}
 .yjd-link{min-height:44px;display:flex;align-items:center}
 .yj-legal a{display:inline-block;padding:12px 4px}
+
+/* 1220pu: 문의 알림 켜기 */
+.yjd-push{margin:12px 0;padding:12px 14px;border:1px solid rgba(0,0,0,.1);border-radius:12px;background:#fafafa}
+.yjd-push-st{margin:0 0 8px;font-weight:700;font-size:15px}
+.yjd-push .yjd-push-btn{width:100%}
+.yjd-push .yjd-hint{margin:8px 0 0}

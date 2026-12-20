@@ -517,4 +517,46 @@ window.YogiData = {
     return true;
   }
 };
+
+/* ── 1220pu: 문의 알림(웹 푸시) — 부가 기능이라 어떤 오류도 문의 전송·화면을 막지 않음 ── */
+const VAPID = String((window.YOGI_PUSH || {}).vapidPublicKey || "");
+const PUSH_FLAG = "yogijogi-push-v1";
+const b64u = v => { const p = "=".repeat((4 - v.length % 4) % 4); const r = atob((v + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, ch => ch.charCodeAt(0)); };
+const u64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const pushOk = () => { try { return enabled && !!VAPID && window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; } catch { return false; } };
+async function pushSub() { try { const r = await navigator.serviceWorker.getRegistration("sw.js"); return r ? await r.pushManager.getSubscription() : null; } catch { return null; } }
+window.YogiData.push = {
+  supported: pushOk,
+  async state() {
+    if (!pushOk() || !user) return "off";
+    try { if (Notification.permission === "denied") return "blocked"; } catch {}
+    const sub = await pushSub(); let flag = ""; try { flag = localStorage.getItem(PUSH_FLAG) || ""; } catch {}
+    return sub && flag === user.id ? "on" : "off";
+  },
+  async enable() {
+    await ready; need();
+    if (!pushOk()) throw Object.assign(Error("unsupported"), { code: "unsupported" });
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw Object.assign(Error("denied"), { code: "denied" });
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    try { const k = sub && sub.options && sub.options.applicationServerKey; if (k && u64(k) !== VAPID) { await sub.unsubscribe(); sub = null; } } catch {}
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    const { error } = await client.rpc("push_subscribe", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    if (error) throw error;
+    try { localStorage.setItem(PUSH_FLAG, user.id); } catch {}
+    emit("push"); return true;
+  },
+  async disable() {
+    const sub = await pushSub();
+    if (sub) {
+      try { if (client && user) await client.rpc("push_unsubscribe", { p_endpoint: sub.endpoint }); } catch (e) { warn("알림 끄기", e && e.message || e); }
+      try { await sub.unsubscribe(); } catch {}
+    }
+    try { localStorage.removeItem(PUSH_FLAG); } catch {}
+    emit("push"); return true;
+  }
+};
 })();
