@@ -26,7 +26,7 @@ html.yjd-lock,html.yjd-lock body{overflow:hidden}
 .yjd-local b{font-size:16px}
 .yjd-main{display:block;width:100%;min-height:52px;margin-top:14px;border:2px solid var(--asp,#141416);border-radius:var(--r-ctl,6px);background:#FF2D87;color:#141416;font:800 17px var(--sans,sans-serif);cursor:pointer}
 .yjd-main[disabled]{opacity:.6;cursor:wait}
-.yjd-ghost{display:block;width:100%;min-height:48px;margin-top:10px;border:2px solid var(--asp,#141416);border-radius:var(--r-ctl,6px);background:#fff;font:700 15px var(--sans,sans-serif);cursor:pointer;color:#141416}
+.yjd-sub-btn{display:block;width:100%;min-height:48px;margin-top:10px;border:2px solid var(--asp,#141416);border-radius:var(--r-ctl,6px);background:#fff;font:700 15px var(--sans,sans-serif);cursor:pointer;color:#141416}
 .yjd-link{display:block;padding:12px 0;font-weight:800;color:#141416}
 .yjd-form{display:flex;flex-direction:column;gap:14px}
 .yjd-what{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;background:#fff;border:1px solid var(--con2,#D3CEC4);border-radius:10px}
