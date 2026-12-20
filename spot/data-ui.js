@@ -252,7 +252,7 @@ function ask(f) {
 }
 
 /* ── 신고 ── */
-const REASONS = ["사기·거짓 정보", "불법·위험한 공간", "욕설·불쾌한 내용", "개인정보 노출", "기타"];
+const REASONS = ["사기·거짓 정보", "내 공간이 아닌데 올림", "중개 영업·수수료 요구", "불법·위험한 공간", "욕설·불쾌한 내용", "개인정보 노출", "기타"];
 function report(type, item) {
   return sheet("신고하기", (b, api) => {
     if (item && item.sample) { b.append(el("p", "yjd-lead", "예시로 넣어 둔 " + (type === "want" ? "글" : "공간") + "이라 신고를 받지 않아요.")); return; }
