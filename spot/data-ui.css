@@ -91,3 +91,10 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 .yjd-admin-card b{padding:2px 8px;border-radius:6px;background:#FF2D87;color:#141416;font-size:14px}
 .yjd-admin-card::after{content:"›";margin-left:auto;font-size:22px;line-height:1}
 .yjd-admin-card:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
+/* 1220kk: 로그인 오류·앱 안 브라우저 안내 */
+.yjd-errbox{margin:0 0 12px;padding:12px 14px;border:2px solid #c8102e;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.yjd-errbox p{margin:0;font-size:14px;line-height:1.5;font-weight:700;color:#c8102e}
+.yjd-errbox small{font-size:12px;color:#5d5a54;word-break:break-all}
+.yjd-inapp{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:14px;border:2px solid var(--asp,#141416);border-radius:10px;background:#fff;font-size:14px;line-height:1.5}
+.yjd-inapp b{font-size:16px}
+.yjd-inapp .yjd-main{margin-top:6px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}

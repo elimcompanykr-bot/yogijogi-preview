@@ -25,6 +25,18 @@ const PHOTO_MAX = 1280, PHOTO_Q = 0.75;
 const warn = (...a) => { try { console.warn("[요기조기 서버]", ...a); } catch {} };
 const emit = (what) => { try { dispatchEvent(new CustomEvent("yogi-data", { detail: { what } })); } catch {} };
 
+/* 1220kk: 로그인에서 돌아올 때 주소에 #error=… 가 붙어 오면(지금까지는 조용히 무시) 먼저 챙겨 두고 주소에서 지움 → 로그인 창이 쉬운 말로 보여 줌 */
+let authError = null;
+try {
+  const hp = new URLSearchParams((location.hash || "").replace(/^#/, "")), qp = new URLSearchParams(location.search);
+  const src = (hp.get("error") || hp.get("error_description")) ? hp : (qp.get("error_description") ? qp : null);
+  if (src) {
+    authError = { error: String(src.get("error") || "").slice(0, 60), code: String(src.get("error_code") || "").slice(0, 60), description: String(src.get("error_description") || "").replace(/\+/g, " ").slice(0, 160) };
+    if (src === hp) history.replaceState(history.state, "", location.pathname + location.search);
+    else { ["error", "error_code", "error_description"].forEach(k => qp.delete(k)); const q = qp.toString(); history.replaceState(history.state, "", location.pathname + (q ? "?" + q : "") + location.hash); }
+  }
+} catch {}
+
 /* ── 운영자 정보 채우기(config.js의 YOGI_OPERATOR, 비어 있으면 '추후 기재' 그대로) ── */
 function fillOperator() {
   const op = window.YOGI_OPERATOR || {};
@@ -434,6 +446,13 @@ window.YogiData = {
     if (error) throw error;
   },
   async signOut() { await ready; if (client) await client.auth.signOut(); },
+  takeAuthError() { const e = authError; authError = null; return e; },
+  /* 1220kk: 카톡 앱·다른 탭에서 로그인을 마치고 돌아왔을 때 저장된 로그인을 다시 확인 */
+  async recheck() {
+    await ready; if (!client) return !!user;
+    try { const { data } = await client.auth.getSession(); const nu = data && data.session ? data.session.user : null; if (nu && !user) { user = nu; adminP = null; afterLogin(); } } catch {}
+    return !!user;
+  },
   async sendInquiry(space, { body, period, method, contact }) {
     await ready; need();
     const sid = space && (space.sid || String(space.id || "").replace(/^sv-/, ""));
