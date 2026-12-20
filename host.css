@@ -122,3 +122,7 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
 .yj-notice-x{width:44px;height:44px;margin:-8px 0 -8px;border:0;background:none;font-size:24px;line-height:1;color:#141416;cursor:pointer;border-radius:50%}
 .yj-notice-x:hover{background:#0000000f}
 .yj-notice-x:focus-visible{outline:3px solid #FF2D87;outline-offset:-3px}
+
+/* 12/20p1 */
+.host-info small.yj-paused{color:#c0264b;font-weight:800}
+.host-listing.is-paused img{opacity:.5}

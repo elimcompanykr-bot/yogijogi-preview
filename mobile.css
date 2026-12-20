@@ -252,3 +252,10 @@ body[data-view=map] .space-card[data-selected=true]>.card-share{display:grid;pos
 .h-kinds .h-kind-tx{display:grid;line-height:1.25}
 .h-kinds .h-kind-tx small{font-size:12px;font-weight:600;color:#5E5A52}
 .h-tools .h-share{flex:none}
+
+/* 12/20p1: 폰 지도에서도 로그인/계정 버튼 보이기, 탭 글자 12px */
+@media (max-width:767px){
+  body.m-app .masthead .yj-head-tools{display:flex!important}
+  body.m-app .masthead .yj-head-tools>:not(.yjd-acct){display:none!important}
+  body.m-app .m-lb{font-size:12px!important}
+}

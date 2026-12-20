@@ -131,7 +131,14 @@ function account() {
     const ln = el("a", "yjd-link", "받은 문의 보기"); ln.href = "host.html?tab=inbox";
     const out = el("button", "yjd-sub-btn", "로그아웃"); out.type = "button";
     out.onclick = async () => { out.disabled = true; try { await D().signOut(); } catch {} if (openSheet) openSheet.close(); toast("로그아웃했어요."); };
-    b.append(ln, out, legalLine());
+    const quit = el("button", "yjd-quit", "회원 탈퇴"); quit.type = "button";
+    quit.onclick = async () => {
+      if (!confirm("탈퇴하면 올린 공간·받은 문의·구해요 글이 모두 지워지고 되돌릴 수 없어요.\n정말 탈퇴할까요?")) return;
+      quit.disabled = true;
+      try { await D().deleteAccount(); if (openSheet) openSheet.close(); toast("탈퇴했어요. 그동안 고마웠어요."); }
+      catch { quit.disabled = false; toast("탈퇴하지 못했어요. 잠시 후 다시 눌러 주세요."); }
+    };
+    b.append(ln, out, legalLine(), quit);
     /* 12/20op: 운영자만 '운영' 진입점 */
     if (D().isAdmin) D().isAdmin().then(ok => { if (ok && ln.isConnected && !b.querySelector(".yjd-admin-link")) ln.after(adminLink()); }).catch(() => {});
   });
@@ -180,7 +187,8 @@ function inquiry(f) {
     const note = el("p", "yjd-notice", NOTICE);
     const err = el("p", "yjd-err"); err.setAttribute("role", "alert"); err.hidden = true;
     const send = el("button", "yjd-main", "문의 보내기"); send.type = "submit";
-    fm.append(pf, bf, mf, note, err, send);
+    const safe = el("p", "yjd-safe", "직접 공간을 보고 확인하기 전에는 돈을 먼저 보내지 마세요.");
+    fm.append(pf, bf, mf, note, safe, err, send);
     fm.onsubmit = async e => {
       e.preventDefault(); err.hidden = true;
       const m = fm.querySelector('input[name="yjdMethod"]:checked'), body = ta.value.trim(), contact = cin.value.trim();
@@ -328,7 +336,7 @@ function mount() {
     addEventListener("yogi-data", once);
   }
   const sn = document.querySelector(".sample-note");
-  if (sn) addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "spaces" && D().spaces().length) sn.textContent = "‘예시’ 표시가 있는 곳은 예시 공간이에요"; });
+  /* 12/20p1: 예시 공간을 숨겨서 안내 문구도 안 띄움 */
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 /* 1220kk: 로그인에서 돌아왔는데 주소에 오류가 붙어 있었으면 로그인 창에 쉬운 말로 보여 줌 */

@@ -255,7 +255,7 @@
     else if (!period) msg = '기간을 골라 주세요.';
     else if (!text) msg = '한 줄 설명을 써 주세요.';
     var err = $('formError');
-    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    if (msg) { err.textContent = msg; err.hidden = false; try { err.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} return; }
     var b = parseInt($('wBudget').value, 10);
     var draft = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gu: gu, dong: dong, form: form, use: use, period: period,
       budget: b > 0 ? b : null, text: text.slice(0, 60), created: new Date().toISOString() };
