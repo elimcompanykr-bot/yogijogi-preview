@@ -380,7 +380,17 @@ const adminApi = {
   async members() {
     await needAdmin();
     const rows = chk(await client.from("profiles").select("id,nickname,banned,created_at").order("created_at", { ascending: false }).limit(1000));
-    return rows.map(r => ({ id: r.id, nickname: cleanText(r.nickname, 20) || "요기조기 회원", banned: !!r.banned, created: r.created_at, me: r.id === user.id }));
+    let adm = new Set();
+    try { adm = new Set(chk(await client.from("admins").select("user_id")).map(a => a.user_id)); } catch (e) { warn("운영자 명단", e && e.message); }
+    return rows.map(r => ({ id: r.id, nickname: cleanText(r.nickname, 20) || "요기조기 회원", banned: !!r.banned, isAdmin: adm.has(r.id), created: r.created_at, me: r.id === user.id }));
+  },
+  async setAdmin(id, make) {
+    await needAdmin();
+    if (!UUID.test(String(id))) throw Error("회원 정보가 올바르지 않아요.");
+    if (!make && id === user.id) throw Error("나 자신은 운영자에서 뺄 수 없어요.");
+    const { error } = await client.rpc("set_admin", { target: id, make: !!make });
+    if (error) throw error;
+    return !!make;
   },
   async setHidden(kind, id, hidden) {
     await needAdmin();
