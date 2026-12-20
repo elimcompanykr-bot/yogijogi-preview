@@ -126,3 +126,6 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
 /* 12/20p1 */
 .host-info small.yj-paused{color:#c0264b;font-weight:800}
 .host-listing.is-paused img{opacity:.5}
+
+/* 12/20 공간 올리기 필수 확인: 빌려줄 권리 */
+.yj-rights{display:flex;align-items:center;gap:12px;min-height:56px;margin:16px 0 4px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}.yj-rights input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brand);cursor:pointer}.yj-rights span{display:flex;flex-direction:column;gap:2px;line-height:1.35}.yj-rights b{font-size:15.5px;font-weight:800}.yj-rights b em{font-style:normal;color:var(--brand);font-size:13px;margin-left:2px}.yj-rights small{font-size:13.5px;color:var(--muted)}.yj-rights:has(input:checked){border-color:var(--brand)}.yj-rights.is-err{border-color:#E5484D;background:#FFF4F4}

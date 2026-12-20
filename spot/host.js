@@ -238,8 +238,10 @@ function checkStep(n){
  if(n===4){if(mode==='fixed'){const on=RATE_UNITS.filter(u=>$('rateOn-'+u).checked);if(!on.length){fail('요금 단위를 하나 이상 켜고 가격을 적어 주세요.','rateOn-hour');return false}const bad=on.find(u=>{const v=rateNum(u);return !Number.isInteger(v)||v<1||v>100000000});if(bad){fail(Yogi.UNIT_KR[bad]+' 가격을 1원부터 1억 원까지 숫자로 적어 주세요.','rate-'+bad);return false}if(!Yogi.okPrices(readRates())){fail('요금 단위를 다시 확인해 주세요.','rateOn-hour');return false}}
   if($('regArea').value&&(!Number.isFinite(Number($('regArea').value))||Number($('regArea').value)<0.1||Number($('regArea').value)>1000000)){fail('면적은 0.1㎡부터 1,000,000㎡까지 입력할 수 있어요.','regArea');return false}
   if(Boolean($('regStart').value)!==Boolean($('regEnd').value)||($('regStart').value&&$('regStart').value===$('regEnd').value)){fail(Boolean($('regStart').value)!==Boolean($('regEnd').value)?'시작과 종료 시간을 모두 입력해 주세요.':'시작과 종료 시간이 같아요. 서로 다르게 입력해 주세요.',$('regStart').value?'regEnd':'regStart');return false}return true}
+ if(n===STEPS){if(!$('rightsOk').checked){const w=$('rightsWrap');$('regError').textContent='빌려줄 권리가 있는 공간인지 확인하고 체크해 주세요.';w.classList.add('is-err');w.classList.remove('yj-shake');void w.offsetWidth;w.classList.add('yj-shake');setTimeout(()=>w.classList.remove('yj-shake'),600);w.scrollIntoView({block:'center',behavior:REDUCE?'auto':'smooth'});$('rightsOk').focus({preventScroll:true});return false}return true}
  return true;
 }
+$('rightsOk').addEventListener('change',()=>{$('rightsWrap').classList.remove('is-err');if($('rightsOk').checked)$('regError').textContent=''});
 $('regForm').addEventListener('submit',async e=>{e.preventDefault();$('regError').textContent='';for(const id of failIds)clearFieldError(id);
  if($('regNext').getAttribute('aria-disabled')==='true'){if(step===1&&!$('address').value.trim()){checkStep(1);return}if(!checkStep(step))return}
  if(step===1&&!addressReady()){if(!$('address').value.trim()&&!$('postcodePanel').hidden)return;searchAddress();return}
@@ -247,6 +249,8 @@ $('regForm').addEventListener('submit',async e=>{e.preventDefault();$('regError'
  const f=await saveListing();if(!f)return;const wasEdit=!!editId;if(!wasEdit)clearDraft();editId=null;lastSavedId=f.id;showTab('manage');showSaved(f,wasEdit);toast(wasEdit?'수정 내용을 저장했어요.':'내 공간에 올렸어요.');$('manageTab').focus({preventScroll:true});const mt=$('managePanel').getBoundingClientRect().top+scrollY-72;scrollTo({top:Math.max(0,mt),behavior:REDUCE?'auto':'smooth'})});
 async function saveListing(){
  for(let n=1;n<STEPS;n++)if(!checkStep(n)){step=n;renderStep();checkStep(n);return null}
+ /* 12/20 마지막 단계 필수 확인: 빌려줄 권리 (체크 안 하면 저장 안 함) */
+ if(step===STEPS&&!checkStep(STEPS))return null;
  /* 12/20s 서버 모드면 마지막 '등록' 때만 로그인 요구(작성 중인 내용은 이 탭에 남아 있어 로그인 후 다시 누르면 돼요) */
  if(window.YogiUI&&!editId){markDraft();try{saveDraft()}catch{}if(!(await YogiUI.requireLogin('register')))return null}
  let f=currentDraft(),gone=false;
