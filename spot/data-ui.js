@@ -70,7 +70,7 @@ const REASON = { register: "공간을 올리려면 로그인이 필요해요", i
 const UA = navigator.userAgent || "";
 const IS_ANDROID = /Android/i.test(UA), IS_IOS = /iPhone|iPad|iPod/i.test(UA);
 const INAPP = (() => { for (const [re, name] of [[/KAKAOTALK/i, "카카오톡"], [/NAVER\(inapp/i, "네이버 앱"], [/Instagram/i, "인스타그램"], [/FBAN|FBAV|FB_IAB/i, "페이스북"], [/\bLine\//i, "라인"], [/DaumApps/i, "다음 앱"], [/everytimeApp/i, "에브리타임"], [/; wv\)/, "앱 안 브라우저"]]) if (re.test(UA)) return name; return ""; })();
-const chromeIntent = () => "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=" + location.protocol.replace(":", "") + ";package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href.split("#")[0]) + ";end";
+const chromeIntent = () => "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=" + location.protocol.replace(":", "") + ";S.browser_fallback_url=" + encodeURIComponent(location.href.split("#")[0]) + ";end";
 function authMsg(e) {
   const t = ((e.error || "") + " " + (e.code || "") + " " + (e.description || "")).toLowerCase();
   if (/access_denied|cancel/.test(t)) return "로그인을 중간에 취소했거나 동의하지 않으셨어요. 다시 눌러 주세요.";
@@ -88,8 +88,8 @@ function login(reason, opts = {}) {
     }
     if (INAPP) {
       const nb = el("div", "yjd-inapp"); nb.setAttribute("role", "note");
-      nb.append(el("b", "", INAPP + " 안에서 열려 있어요"), el("span", "", "이 안에서는 로그인이 끝나지 않을 수 있어요. " + (IS_IOS ? "오른쪽 아래 공유·더보기 메뉴에서 ‘Safari로 열기’를 눌러 주세요." : "크롬에서 열어 주세요.")));
-      if (IS_ANDROID) { const a = el("a", "yjd-main yjd-inapp-go", "크롬으로 열기"); a.href = chromeIntent(); nb.append(a); }
+      nb.append(el("b", "", INAPP + " 안에서 열려 있어요"), el("span", "", "이 안에서는 로그인이 끝나지 않을 수 있어요. " + (IS_IOS ? "오른쪽 아래 공유·더보기 메뉴에서 ‘Safari로 열기’를 눌러 주세요." : "크롬·삼성 인터넷 같은 기본 브라우저에서 열어 주세요.")));
+      if (IS_ANDROID) { const a = el("a", "yjd-main yjd-inapp-go", "기본 브라우저로 열기"); a.href = chromeIntent(); nb.append(a); }
       const cp = el("button", "yjd-inline", "주소 복사"); cp.type = "button";
       cp.onclick = async () => { try { await navigator.clipboard.writeText(location.href.split("#")[0]); cp.textContent = "복사했어요"; } catch { cp.textContent = "길게 눌러 복사해 주세요"; } };
       nb.append(cp); b.append(nb);
@@ -130,7 +130,7 @@ function pushBox() {
   const paint = async () => {
     if (!P.supported()) {
       st.textContent = "문의 알림: 이 화면에서는 켤 수 없어요"; btn.hidden = true;
-      hint.textContent = IS_IOS ? "아이폰은 사파리 공유 버튼 → ‘홈 화면에 추가’로 요기조기를 연 다음 켤 수 있어요." : "크롬에서 열면 켤 수 있어요.";
+      hint.textContent = IS_IOS ? "아이폰은 사파리 공유 버튼 → ‘홈 화면에 추가’로 요기조기를 연 다음 켤 수 있어요." : "이 브라우저는 알림을 지원하지 않아요. 크롬·삼성 인터넷에서 열면 켤 수 있어요.";
       return;
     }
     let s = "off"; try { s = await P.state(); } catch {}
