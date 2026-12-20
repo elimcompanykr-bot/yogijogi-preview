@@ -129,7 +129,7 @@ function account() {
     if (!u) { b.append(el("p", "yjd-lead", "로그인하지 않았어요.")); const go = el("button", "yjd-main", "로그인"); go.type = "button"; go.onclick = () => login(); b.append(go); return; }
     b.append(el("p", "yjd-lead", u.nickname + "님, 반가워요."));
     const ln = el("a", "yjd-link", "받은 문의 보기"); ln.href = "host.html?tab=inbox";
-    const out = el("button", "yjd-ghost", "로그아웃"); out.type = "button";
+    const out = el("button", "yjd-sub-btn", "로그아웃"); out.type = "button";
     out.onclick = async () => { out.disabled = true; try { await D().signOut(); } catch {} if (openSheet) openSheet.close(); toast("로그아웃했어요."); };
     b.append(ln, out, legalLine());
     /* 12/20op: 운영자만 '운영' 진입점 */
