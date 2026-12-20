@@ -196,9 +196,20 @@ async function syncAll() {
     let rawOk = true; try { const r = localStorage.getItem(Yogi.key); if (r !== null && !Array.isArray(JSON.parse(r))) rawOk = false; } catch { rawOk = false; }
     if (!rawOk) return;
     const rows = (Yogi.listingsRaw || Yogi.listings)(), map = readSync(), seen = new Set();
+    /* 로그인 전에 이 기기에만 저장해 둔 공간은 한 번 물어본 뒤에만 공개 */
+    const askKey = "yogi-sync-asked-" + user.id;
+    if (!localStorage.getItem(askKey)) {
+      const fresh = rows.filter(f => !map[f.id]);
+      if (fresh.length) {
+        const ok = window.confirm("이 기기에 저장해 둔 공간 " + fresh.length + "개가 있어요.\n지금 로그인한 계정으로 공개할까요?\n(취소하면 이 기기에만 남아요)");
+        if (!ok) { for (const f of fresh) map[f.id] = { uid: user.id, skip: true }; writeSync(map); }
+      }
+      localStorage.setItem(askKey, "1");
+    }
     for (const f of rows) {
       seen.add(f.id);
       const sig = sigOf(f), m = map[f.id];
+      if (m && m.skip) continue;
       if (m && m.uid === user.id && m.sig === sig) continue;
       if (m && m.uid !== user.id) continue;      // 다른 계정이 올린 기기 공간은 건드리지 않음
       try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths }; writeSync(map); }
@@ -206,6 +217,7 @@ async function syncAll() {
     }
     for (const id of Object.keys(map)) {
       if (seen.has(id) || map[id].uid !== user.id) continue;
+      if (map[id].skip) { delete map[id]; writeSync(map); continue; }
       try {
         const paths = Object.values(map[id].paths || {}).filter(p => !/^https?:/.test(p));
         const { error } = await client.from("spaces").delete().eq("id", map[id].sid);
@@ -323,6 +335,7 @@ window.YogiData = {
     await ready; if (!client) throw Error("서버에 연결되지 않았어요.");
     const redirectTo = location.href.split("#")[0];
     const opt = { redirectTo };
+    if (provider === "kakao") opt.scopes = "profile_nickname profile_image";
     const { error } = await client.auth.signInWithOAuth({ provider, options: opt });
     if (error) throw error;
   },
