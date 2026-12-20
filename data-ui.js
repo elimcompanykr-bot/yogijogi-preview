@@ -1,4 +1,4 @@
-/* 요기조기 로그인·문의·받은 문의·신고 화면 — data-ui.js (12/20s)
+/* 요기조기 로그인·문의·받은 문의·신고 화면 — data-ui.js (12/20s · 12/20op 운영 진입점)
    data-store.js 다음에 불러오기. 서버 설정이 비어 있으면 로그인 버튼 대신 '지금은 이 기기에 저장돼요' 안내만 보여 줌. */
 (() => {
 "use strict";
@@ -104,6 +104,8 @@ function account() {
     const out = el("button", "yjd-ghost", "로그아웃"); out.type = "button";
     out.onclick = async () => { out.disabled = true; try { await D().signOut(); } catch {} if (openSheet) openSheet.close(); toast("로그아웃했어요."); };
     b.append(ln, out, legalLine());
+    /* 12/20op: 운영자만 '운영' 진입점 */
+    if (D().isAdmin) D().isAdmin().then(ok => { if (ok && ln.isConnected && !b.querySelector(".yjd-admin-link")) ln.after(adminLink()); }).catch(() => {});
   });
 }
 function mountAccount() {
@@ -117,6 +119,8 @@ function mountAccount() {
   tools.prepend(b); sync();
   addEventListener("yogi-data", e => { if (["auth", "inbox"].includes(e.detail && e.detail.what)) sync(); });
 }
+
+const adminLink = () => { const a = el("a", "yjd-link yjd-admin-link", "운영 화면 열기"); a.href = "admin.html"; return a; };
 
 /* ── 문의 보내기 ── */
 const METHODS = [["전화", "전화번호", "tel"], ["문자", "휴대폰 번호", "tel"], ["카카오톡", "카카오톡 아이디", "text"], ["이메일", "이메일 주소", "email"]];
@@ -258,6 +262,13 @@ function mountInbox() {
   }
   render();
   addEventListener("yogi-data", e => { if (["auth", "inbox"].includes(e.detail && e.detail.what)) render(); });
+  /* 12/20op: 운영자면 '내 공간' 탭 맨 위에 운영 진입점 */
+  const op = el("a", "yjd-admin-card"); op.id = "yjdAdminEntry"; op.href = "admin.html"; op.hidden = true;
+  op.append(el("b", "", "운영"), el("span", "", "신고·공간·구해요·회원 관리"));
+  panel.insertBefore(op, sec);
+  const opSync = () => { const d = D(); if (!d.isAdmin || !d.user) { op.hidden = true; return; } d.isAdmin().then(ok => { op.hidden = !ok; }).catch(() => { op.hidden = true; }); };
+  opSync();
+  addEventListener("yogi-data", e => { if (["auth", "admin"].includes(e.detail && e.detail.what)) opSync(); });
   /* host.html?tab=inbox → 내 공간 탭 열고 받은 문의로 */
   if (new URLSearchParams(location.search).get("tab") === "inbox" && tab) setTimeout(() => { tab.click(); sec.scrollIntoView({ block: "start" }); }, 300);
 }
@@ -278,6 +289,16 @@ function mount() {
   mountAccount(); mountInbox();
   if (D().enabled) D().ready.then(wording);
   /* 탐색 화면: 서버 공간이 있으면 '예시 공간이에요' 안내를 바꿈 */
+  /* 12/20op: 공유 링크(map.html?space=sv-…)의 공간이 숨겨졌거나 지워졌으면 조용히 안내 */
+  const want = new URLSearchParams(location.search).get("space");
+  if (want && /^sv-/.test(want) && D().enabled) {
+    const once = e => {
+      if (!(e.detail && e.detail.what === "spaces")) return;
+      removeEventListener("yogi-data", once);
+      if (!D().spaces().some(f => f.id === want)) setTimeout(() => toast("이 공간은 지금 볼 수 없어요."), 300);
+    };
+    addEventListener("yogi-data", once);
+  }
   const sn = document.querySelector(".sample-note");
   if (sn) addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "spaces" && D().spaces().length) sn.textContent = "‘예시’ 표시가 있는 곳은 예시 공간이에요"; });
 }

@@ -1,0 +1,39 @@
+/* 요기조기 운영 화면 — admin.css (12/20op). 폰 우선, 분홍 #FF2D87 · 검정 #141416 · 콘크리트 #F6F4EF */
+.ad-shell{box-sizing:border-box;max-width:760px;margin:0 auto;padding:16px 14px calc(40px + env(safe-area-inset-bottom))}
+.ad-h{margin:4px 0 12px;font-size:30px;line-height:1.1}
+.ad-state{margin:0 0 12px;padding:16px;border:2px solid var(--asp,#141416);border-radius:12px;background:#fff;font-weight:700;font-size:16px;line-height:1.5}
+.ad-state[hidden]{display:none}
+.ad-state .ad-btn{margin-top:12px}
+.ad-tabs{position:sticky;top:56px;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:6px 0;background:var(--con,#ECE8E1)}
+.ad-tabs button{min-height:46px;border:2px solid var(--asp,#141416);border-radius:10px;background:#fff;color:#141416;font:800 15px var(--sans,sans-serif);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
+.ad-tabs button[aria-selected=true]{background:#141416;color:#F6F4EF}
+.ad-tabs button:focus-visible,.ad-btn:focus-visible,.ad-item a:focus-visible,.ad-seg button:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
+.ad-n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#FF2D87;color:#141416;font-size:12px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.ad-n[hidden]{display:none}
+.ad-seg{display:flex;gap:6px;margin:0 0 12px}
+.ad-seg button{min-height:38px;padding:0 14px;border:2px solid var(--asp,#141416);border-radius:999px;background:#fff;font:700 14px var(--sans,sans-serif);color:#141416;cursor:pointer}
+.ad-seg button[aria-pressed=true]{background:#FF2D87}
+.ad-list{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.ad-item{padding:14px;border:2px solid var(--asp,#141416);border-radius:12px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.ad-item.off{background:#F6F4EF;border-style:dashed}
+.ad-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#5d5a54}
+.ad-top time{margin-left:auto}
+.ad-tag{padding:2px 8px;border-radius:6px;background:#141416;color:#F6F4EF;font-weight:800;font-size:12px}
+.ad-tag.pink{background:#FF2D87;color:#141416}
+.ad-tag.gray{background:#D3CEC4;color:#141416}
+.ad-title{margin:0;font-size:17px;font-weight:800;line-height:1.35;word-break:break-all}
+.ad-title a{color:inherit}
+.ad-meta{margin:0;font-size:14px;color:#3d3b37;line-height:1.5;word-break:break-all}
+.ad-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.ad-btn{min-height:44px;padding:0 16px;border:2px solid var(--asp,#141416);border-radius:8px;background:#fff;color:#141416;font:800 15px var(--sans,sans-serif);cursor:pointer}
+.ad-btn.main{background:#FF2D87}
+.ad-btn.danger{background:#141416;color:#F6F4EF}
+.ad-btn[disabled]{opacity:.55;cursor:wait}
+.ad-empty{margin:0;padding:22px 14px;border:2px dashed var(--asp,#141416);border-radius:12px;text-align:center;color:#5d5a54;font-size:15px;background:#fff}
+.ad-more{margin:12px 0 0;font-size:13px;color:#5d5a54;text-align:center}
+.ad-confirm{box-sizing:border-box;width:min(420px,calc(100vw - 28px));padding:20px;border:2px solid var(--asp,#141416);border-radius:14px;background:#F6F4EF;color:#141416}
+.ad-confirm::backdrop{background:rgba(20,20,22,.55)}
+.ad-confirm h2{margin:0 0 8px;font-size:19px}
+.ad-confirm p{margin:0 0 16px;font-size:15px;line-height:1.55;color:#3d3b37}
+.ad-confirm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (min-width:768px){.ad-shell{padding-top:24px}.ad-h{font-size:36px}.ad-tabs{top:56px}}

@@ -85,3 +85,9 @@ html.yjd-lock,html.yjd-lock body{overflow:hidden}
 .yj-legal .yj-op{color:#6b675f}
 /* 찾기 화면 지도 보기에서는 지도를 가리지 않게 숨김(목록 보기·상세 고지·로그인 창에 링크가 있음) */
 body.yj-explore[data-view="map"] .yj-legal{display:none}
+/* 12/20op 운영 진입점(내 공간 탭) */
+.yjd-admin-card{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:14px 16px;border:2px solid var(--asp,#141416);border-radius:12px;background:#141416;color:#F6F4EF;text-decoration:none;font-size:14px}
+.yjd-admin-card[hidden]{display:none}
+.yjd-admin-card b{padding:2px 8px;border-radius:6px;background:#FF2D87;color:#141416;font-size:14px}
+.yjd-admin-card::after{content:"›";margin-left:auto;font-size:22px;line-height:1}
+.yjd-admin-card:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
