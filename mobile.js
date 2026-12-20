@@ -176,10 +176,13 @@
   back.onclick = () => { $("resetSelection")?.click(); };
 
   /* 제목·선택 상태 따라가기 */
+  let noneOpened = false;
   function syncTitle() {
     const n = countNum(), area = /이 지역/.test($("count")?.textContent || "");
     const grp = body.dataset.group === "true";
-    title.textContent = selectedOn() ? "선택한 공간" : grp ? ($("mapListLabel")?.textContent || "같은 위치") : (area ? "이 화면 " : "") + n + "곳";
+    const none = !!document.querySelector("#cards .empty-none");   /* 1220kk: 전체 0곳이면 제목을 안내로 바꾸고 시트를 한 번 펼쳐 안내가 보이게 */
+    title.textContent = selectedOn() ? "선택한 공간" : grp ? ($("mapListLabel")?.textContent || "같은 위치") : none ? "아직 올라온 공간이 없어요" : (area ? "이 화면 " : "") + n + "곳";
+    if (none && !noneOpened && snap === "peek") { noneOpened = true; setSnap("half", { remember: false }); }
     back.hidden = !selectedOn() && !grp;
     mapPill.textContent = "지도 보기";
     syncFilter();

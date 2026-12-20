@@ -66,10 +66,37 @@ const localNote = () => { const p = el("p", "yjd-local"); p.append(el("b", "", "
 
 /* ── 로그인 시트 ── */
 const REASON = { register: "공간을 올리려면 로그인이 필요해요", inquiry: "문의를 보내려면 로그인이 필요해요", want: "구해요 글을 올리려면 로그인이 필요해요", report: "신고하려면 로그인이 필요해요", inbox: "받은 문의를 보려면 로그인이 필요해요" };
-function login(reason) {
+/* 1220kk: 앱 안 브라우저(카톡·네이버·인스타 등) 판별, 로그인 오류 쉬운 말 */
+const UA = navigator.userAgent || "";
+const IS_ANDROID = /Android/i.test(UA), IS_IOS = /iPhone|iPad|iPod/i.test(UA);
+const INAPP = (() => { for (const [re, name] of [[/KAKAOTALK/i, "카카오톡"], [/NAVER\(inapp/i, "네이버 앱"], [/Instagram/i, "인스타그램"], [/FBAN|FBAV|FB_IAB/i, "페이스북"], [/\bLine\//i, "라인"], [/DaumApps/i, "다음 앱"], [/everytimeApp/i, "에브리타임"], [/; wv\)/, "앱 안 브라우저"]]) if (re.test(UA)) return name; return ""; })();
+const chromeIntent = () => "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=" + location.protocol.replace(":", "") + ";package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href.split("#")[0]) + ";end";
+function authMsg(e) {
+  const t = ((e.error || "") + " " + (e.code || "") + " " + (e.description || "")).toLowerCase();
+  if (/access_denied|cancel/.test(t)) return "로그인을 중간에 취소했거나 동의하지 않으셨어요. 다시 눌러 주세요.";
+  if (/state|bad_oauth|flow_state|code verifier/.test(t)) return "로그인 확인이 맞지 않았어요. 다른 브라우저나 앱으로 넘어갔다 돌아왔을 수 있어요. 처음 연 브라우저에서 다시 눌러 주세요.";
+  return "로그인을 끝내지 못했어요. 한 번 더 눌러 주세요. 계속 안 되면 카카오 화면에서 ‘카카오계정으로 로그인’(아이디·비밀번호)을 골라 보세요.";
+}
+function login(reason, opts = {}) {
   return sheet("로그인", (b, api) => {
-    b.append(el("p", "yjd-lead", REASON[reason] || "로그인하고 계속해요"));
+    b.append(el("p", "yjd-lead", opts.error ? "로그인이 끝나지 않았어요" : (REASON[reason] || "로그인하고 계속해요")));
     if (!live()) { b.append(localNote()); return; }
+    if (opts.error) {
+      const eb = el("div", "yjd-errbox"); eb.setAttribute("role", "alert"); eb.append(el("p", "", authMsg(opts.error)));
+      const why = [opts.error.error, opts.error.description].filter(Boolean).join(" · "); if (why) eb.append(el("small", "", "오류 내용: " + why.slice(0, 140)));
+      b.append(eb);
+    }
+    if (INAPP) {
+      const nb = el("div", "yjd-inapp"); nb.setAttribute("role", "note");
+      nb.append(el("b", "", INAPP + " 안에서 열려 있어요"), el("span", "", "이 안에서는 로그인이 끝나지 않을 수 있어요. " + (IS_IOS ? "오른쪽 아래 공유·더보기 메뉴에서 ‘Safari로 열기’를 눌러 주세요." : "크롬에서 열어 주세요.")));
+      if (IS_ANDROID) { const a = el("a", "yjd-main yjd-inapp-go", "크롬으로 열기"); a.href = chromeIntent(); nb.append(a); }
+      const cp = el("button", "yjd-inline", "주소 복사"); cp.type = "button";
+      cp.onclick = async () => { try { await navigator.clipboard.writeText(location.href.split("#")[0]); cp.textContent = "복사했어요"; } catch { cp.textContent = "길게 눌러 복사해 주세요"; } };
+      nb.append(cp); b.append(nb);
+    }
+    const recheck = () => { if (openSheet !== api) { removeEventListener("pageshow", recheck); document.removeEventListener("visibilitychange", vis); removeEventListener("focus", recheck); return; } D().recheck && D().recheck().then(ok => { if (ok && openSheet === api) { api.close(); toast("로그인됐어요."); } }); };
+    const vis = () => { if (document.visibilityState === "visible") recheck(); };
+    addEventListener("pageshow", recheck); addEventListener("focus", recheck); document.addEventListener("visibilitychange", vis);
     const err = el("p", "yjd-err"); err.setAttribute("role", "alert"); err.hidden = true;
     const btn = (prov, label, cls) => {
       const x = el("button", "yjd-oauth " + cls); x.type = "button"; x.dataset.provider = prov;
@@ -81,7 +108,8 @@ function login(reason) {
       return x;
     };
     b.append(btn("kakao", "카카오로 계속하기", "kakao"), ...((window.YOGI_SUPABASE || {}).google ? [btn("google", "Google로 계속하기", "google")] : []), err,
-      el("p", "yjd-sub", "둘러보기는 로그인 없이 할 수 있어요. 로그인하면 쓰던 화면으로 돌아와요."), legalLine());
+      el("p", "yjd-sub", "둘러보기는 로그인 없이 할 수 있어요. 로그인하면 쓰던 화면으로 돌아와요."),
+      ...((IS_ANDROID || IS_IOS) && !INAPP ? [el("p", "yjd-hint", "카카오톡 앱에서 인증한 뒤에도 이 화면이 그대로면, 이 브라우저로 돌아와 주세요. 그래도 로그인 전이면 카카오 화면에서 ‘카카오계정으로 로그인’을 골라 주세요.")] : []), legalLine());
   }, { id: "yjdLogin" });
 }
 async function requireLogin(reason) {
@@ -303,6 +331,9 @@ function mount() {
   if (sn) addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "spaces" && D().spaces().length) sn.textContent = "‘예시’ 표시가 있는 곳은 예시 공간이에요"; });
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+/* 1220kk: 로그인에서 돌아왔는데 주소에 오류가 붙어 있었으면 로그인 창에 쉬운 말로 보여 줌 */
+const bootErr = () => { const d = D(), ae = d.takeAuthError && d.takeAuthError(); if (ae) Promise.resolve(d.ready).then(() => login(null, { error: ae })); };
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootErr); else bootErr();
 
 window.YogiUI = { NOTICE, login, requireLogin, inquiry, ask, report, detail, wantCard, toast, account };
 })();

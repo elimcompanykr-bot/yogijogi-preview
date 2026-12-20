@@ -66,7 +66,8 @@ function applyScope(){
  const active=new Set(scoped().map(f=>f.id));
  for(const c of cards.values())c.hidden=!active.has(c.dataset.id);
  document.querySelector(".empty")?.remove();
- if(!active.size){const e=create("div","empty");e.append(create("strong","",onlyFavorites&&!savedIds.size?"관심 공간이 아직 없어요.":locationMode?(locationCenter?"주변에 등록된 공간이 없어요.":"지도 위 목록에서 장소를 골라 주세요."):"조건에 맞는 공간이 없어요."),create("p","",onlyFavorites&&!savedIds.size?"마음에 드는 공간의 ♡를 누르면 여기에 모여요.":areaIds?"지도를 옮기거나 전체 지역으로 넓혀 보세요.":"지역이나 조건을 바꿔 보세요."));const b=create("button","btn outline",areaIds?"전체 지역 보기":"조건 초기화");b.onclick=areaIds?clearArea:reset;e.append(b);const explore=create("button","btn primary",onlyFavorites?"전체 공간 보기":"내 공간 등록하기");explore.type="button";explore.onclick=()=>onlyFavorites?setFavorites(false):$("register").click();e.append(explore);$("cards").append(e)}
+ if(!active.size&&!fixtures.length&&!PREVIEW){const e=create("div","empty empty-none");e.append(create("strong","","아직 올라온 공간이 없어요"),create("p","","첫 공간을 올리면 여기 지도에 보여요."));const go=create("a","btn primary","첫 공간 올리기");go.href="host.html";e.append(go);$("cards").append(e)}
+ else if(!active.size){const e=create("div","empty");e.append(create("strong","",onlyFavorites&&!savedIds.size?"관심 공간이 아직 없어요.":locationMode?(locationCenter?"주변에 등록된 공간이 없어요.":"지도 위 목록에서 장소를 골라 주세요."):"조건에 맞는 공간이 없어요."),create("p","",onlyFavorites&&!savedIds.size?"마음에 드는 공간의 ♡를 누르면 여기에 모여요.":areaIds?"지도를 옮기거나 전체 지역으로 넓혀 보세요.":"지역이나 조건을 바꿔 보세요."));const b=create("button","btn outline",areaIds?"전체 지역 보기":"조건 초기화");b.onclick=areaIds?clearArea:reset;e.append(b);const explore=create("button","btn primary",onlyFavorites?"전체 공간 보기":"내 공간 등록하기");explore.type="button";explore.onclick=()=>onlyFavorites?setFavorites(false):$("register").click();e.append(explore);$("cards").append(e)}
  $("count").textContent=(locationMode?"주변 ":areaIds?"이 지역 ":"")+active.size+"개 공간";
  $("areaClear").hidden=!areaIds;
 }
@@ -84,6 +85,7 @@ function updateMapList(){
  $("mapList").hidden=!entries.length;
  if(active||document.body.dataset.sheet==="expanded"&&!selected)$("mapList").open=true;
  if(focused&&desired.has(focused)&&document.activeElement===document.body)old.get(focused)?.focus({preventScroll:true});
+ {const none=!fixtures.length&&!PREVIEW,me=$("mapEmpty");if(none&&!me.dataset.none){me.dataset.none="1";const t=create("strong","","아직 올라온 공간이 없어요"),g=create("a","btn primary","첫 공간 올리기");g.href="host.html";me.replaceChildren(t,create("span","","첫 공간을 올리면 여기 지도에 보여요."),g)}else if(!none&&me.dataset.none){delete me.dataset.none;me.textContent="조건에 맞는 공간이 없어요. 조건을 줄이거나 지도를 옮겨 보세요."}}
  $("mapEmpty").hidden=entries.length!==0;
 }
 function select(id,{keepGroup=false}={}){
@@ -93,7 +95,7 @@ function select(id,{keepGroup=false}={}){
  for(const p of pins.values())p.setAttribute("aria-pressed",String(p.dataset.ids.split(",").includes(selected)));
  const f=shown.find(x=>x.id===selected);
  $("mapPreview").hidden=!f;$("resetSelection").hidden=!f&&!groupIds.length;
- $("mapInfo").textContent=f?"선택한 공간":groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
+ $("mapInfo").textContent=f?"선택한 공간":groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":!fixtures.length&&!PREVIEW?"아직 올라온 공간이 없어요":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
  if(f){sheet(true);if($("mapPreview").dataset.id!==f.id){const photo=create("div","preview-photo");const previewImage=makeImage(f);previewImage.loading="eager";photo.append(previewImage);const body=create("div","preview-body");body.append(create("p","type",(f.mine?"내 공간 · ":"")+Yogi.formLabel(f)+(Yogi.usesText(f)?" · "+Yogi.usesText(f):"")),create("h3","",Yogi.titleSpot(f)),priceEl("p","card-price",f.price),create("p","meta",Yogi.address(f)),create("p","meta",Yogi.schedule(f)));const actions=create("div","preview-actions");const b=create("button","btn primary",Yogi.located(f)?"공간 자세히 보기":"상세 보기 · 지도 위치 없음");b.type="button";b.onclick=()=>openDetail(f);actions.append(b);/* 12/20m: 고른 공간 카드 오른쪽 위 — 관심·공유(상세와 같은 아이콘) */const icons=create("div","yj-pv-icons");icons.append(favoriteButton(f,"favorite-toggle yj-pv-fav"),Yogi.shareButton(f,"yj-pv-share"));$("mapPreview").replaceChildren(photo,body,actions,icons);$("mapPreview").dataset.id=f.id;}const card=cards.get(f.id);if(document.body.dataset.view==="map"&&card&&matchMedia("(min-width:768px)").matches)card.scrollIntoView({block:"nearest",inline:"nearest"});}
  else {$("mapPreview").replaceChildren();delete $("mapPreview").dataset.id;}
  updateMapList();

@@ -697,3 +697,11 @@ body[data-view=map]:not([data-filter-open=true]) .period-drop{display:none}
 .yj-types2 .yj-type-sub[hidden]{display:none}
 .yj-types2 .yj-type-sub button{width:auto!important;min-height:44px;padding:0 12px!important;border:1.5px solid #141416!important;border-radius:999px!important}
 .yj-type-cap{flex-basis:100%;font-size:12px;font-weight:800;color:var(--muted,#6b665e)}
+/* 1220kk: 전체가 0곳일 때 안내 */
+.empty-none{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.empty-none strong{font-size:17px}.empty-none p{margin:0;font-size:14px}
+.empty-none .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px}
+#mapEmpty[data-none]{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#mapEmpty[data-none][hidden]{display:none}
+#mapEmpty[data-none] strong{font-size:16px}
+#mapEmpty[data-none] .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px}
