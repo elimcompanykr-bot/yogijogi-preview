@@ -1,15 +1,18 @@
-/* 요기조기 공통 저장 계층 — data-store.js (12/20s)
+/* 요기조기 공통 저장 계층 — data-store.js (12/20s · 12/20op 운영자)
    - config.js의 window.YOGI_SUPABASE에 url·anonKey가 있으면 Supabase(서버) 모드, 비어 있으면 지금처럼 이 기기(localStorage·IndexedDB) 모드.
    - 서버 모드여도 화면 코드는 그대로 동기 함수(Yogi.listings, YogiWants.list)를 쓰고, 서버 데이터는 여기서 받아 두었다가
      'storage'(Yogi.onChange)·'yogi-data' 이벤트로 화면을 다시 그리게 함.
    - 내 공간: 지금처럼 기기에 먼저 저장 → 로그인돼 있으면 서버로 올림(사진은 긴 변 1280px·품질 0.75로 줄여 space-photos 버킷에).
    - 어떤 오류가 나도 화면은 기기 모드처럼 계속 동작(서버 오류는 console.warn만).
-   - <script src="data-store.js" data-lite> 처럼 data-lite가 붙으면(홈) 서버 '깨우기' 가벼운 읽기 1회와 운영자 정보 채우기만 함. */
+   - <script src="data-store.js" data-lite> 처럼 data-lite가 붙으면(홈) 서버 '깨우기' 가벼운 읽기 1회와 운영자 정보 채우기만 함.
+   - 12/20op: data-admin이 붙으면(admin.html) 로그인 확인만 하고 목록은 안 읽음 — 운영 화면은 YogiData.admin.*로 직접 읽음.
+     운영자가 숨긴(hidden) 공간·글은 서버 정책으로 안 오고, 운영자 계정에서도 일반 목록엔 안 보이게 한 번 더 거름. */
 (() => {
 "use strict";
 if (window.YogiData) return;
 const ME = document.currentScript;
 const LITE = !!(ME && ME.hasAttribute("data-lite"));
+const ADMIN_PAGE = !!(ME && ME.hasAttribute("data-admin"));
 const CFG = window.YOGI_SUPABASE || {};
 const URL_OK = typeof CFG.url === "string" && /^https:\/\/[^\s/]+/.test(CFG.url.trim());
 const enabled = URL_OK && typeof CFG.anonKey === "string" && CFG.anonKey.trim().length > 20;
@@ -99,9 +102,9 @@ async function nicknames(ids) {
 }
 async function refreshSpaces() {
   if (!client || !window.Yogi) return;     // 구해요 화면처럼 공간 목록을 안 쓰는 화면은 안 읽음
-  const { data, error } = await client.from("spaces").select(SPACE_COLS).eq("status", "open").order("created_at", { ascending: false }).limit(300);
+  const { data, error } = await client.from("spaces").select("*,space_photos(path,sort)").eq("status", "open").order("created_at", { ascending: false }).limit(300);
   if (error) { warn("공간 목록", error.message); return; }
-  const others = (data || []).filter(r => !user || r.owner !== user.id);
+  const others = (data || []).filter(r => r.hidden !== true && (!user || r.owner !== user.id));   // 숨긴 공간은 운영자 계정에서도 일반 목록엔 안 보임
   const names = await nicknames(others.map(r => r.owner));
   spaceRows = others.map(r => fromServerSpace(r, names));
   pokeListings(); emit("spaces");
@@ -263,9 +266,9 @@ function fromServerWant(r) {
 }
 async function refreshWants() {
   if (!client) return;
-  const { data, error } = await client.from("wants").select("id,author,gu,dong,form,use_type,period,budget,body,created_at").eq("status", "open").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await client.from("wants").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(200);
   if (error) { warn("구해요 목록", error.message); return; }
-  wantRows = (data || []).map(fromServerWant); emit("wants");
+  wantRows = (data || []).filter(r => r.hidden !== true).map(fromServerWant); emit("wants");
 }
 
 /* ── 받은 문의 ── */
@@ -289,6 +292,8 @@ async function loadNick() {
 }
 async function afterLogin() {
   await loadNick(); emit("auth");
+  isAdmin().then(ok => { if (ok) emit("admin"); });
+  if (ADMIN_PAGE) return;
   await Promise.allSettled([pullMine(), refreshInbox(), refreshSpaces(), refreshWants()]);
   scheduleSync(200);
 }
@@ -300,13 +305,100 @@ const ready = !enabled || LITE ? Promise.resolve(false) : (async () => {
     const nu = s && s.user || null;
     if ((nu && nu.id) === (user && user.id)) return;
     user = nu;
-    if (user) afterLogin(); else { nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); refreshSpaces(); refreshWants(); }
+    adminP = null;
+    if (user) afterLogin(); else { nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
   });
   pinged = true;   // 아래 목록 읽기가 '깨우기' 역할
-  await Promise.allSettled([refreshSpaces(), refreshWants()]);
+  if (!ADMIN_PAGE) await Promise.allSettled([refreshSpaces(), refreshWants()]);
   if (user) afterLogin(); else emit("auth");
   return true;
 })().catch(e => { warn("연결 실패 — 이 기기 모드로 계속", e && e.message || e); client = null; return false; });
+
+/* ── 운영자(12/20op): 서버 함수 is_admin()으로만 판단(화면 쪽 판단은 표시용, 실제 권한은 DB 정책) ── */
+let adminP = null, adminUid = null;
+function isAdmin() {
+  if (!client || !user) return Promise.resolve(false);
+  if (adminP && adminUid === user.id) return adminP;
+  adminUid = user.id;
+  adminP = client.rpc("is_admin").then(({ data, error }) => { if (error) { warn("운영자 확인", error.message); return false; } return data === true; }, () => false);
+  return adminP;
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function needAdmin() {
+  await ready; need();
+  if (!(await isAdmin())) throw Object.assign(Error("권한이 없어요."), { code: "admin" });
+}
+const chk = ({ data, error }) => { if (error) throw error; return data || []; };
+async function byIds(table, cols, ids) {
+  ids = [...new Set(ids.filter(x => UUID.test(String(x))))];
+  if (!ids.length) return {};
+  const rows = chk(await client.from(table).select(cols).in("id", ids.slice(0, 200)));
+  return Object.fromEntries(rows.map(r => [r.id, r]));
+}
+const adminApi = {
+  async reports() {
+    await needAdmin();
+    const rows = chk(await client.from("reports").select("id,reporter,target_type,target_id,reason,detail,status,created_at").order("created_at", { ascending: false }).limit(300));
+    const pick = t => rows.filter(r => r.target_type === t).map(r => r.target_id);
+    const [names, sp, wt, iq] = await Promise.all([nicknames(rows.map(r => r.reporter)),
+      byIds("spaces", "id,title,address,hidden", pick("space")), byIds("wants", "id,gu,dong,body,hidden", pick("want")), byIds("inquiries", "id,body,space_id", pick("inquiry"))]);
+    return rows.map(r => {
+      const t = r.target_type === "space" ? sp[r.target_id] : r.target_type === "want" ? wt[r.target_id] : iq[r.target_id];
+      const label = !t ? "지워졌거나 찾을 수 없어요" : r.target_type === "space" ? cleanText(t.title, 60) + (t.address ? " · " + cleanText(t.address, 100) : "")
+        : r.target_type === "want" ? cleanText(t.gu + " " + t.dong, 40) + " · " + cleanText(t.body, 60) : "문의: " + cleanText(t.body, 120);
+      const link = !t ? "" : r.target_type === "space" ? "map.html?space=sv-" + t.id : r.target_type === "want" ? "board.html#sw-" + t.id : "";
+      return { id: r.id, type: r.target_type, targetId: r.target_id, exists: !!t, hidden: !!(t && t.hidden), label, link,
+        reason: r.reason, detail: cleanText(r.detail, 300), reporter: names[r.reporter] || "요기조기 회원", done: r.status === "처리완료", created: r.created_at };
+    });
+  },
+  async spaces() {
+    await needAdmin();
+    const rows = chk(await client.from("spaces").select("id,owner,title,form,address,status,hidden,created_at").order("created_at", { ascending: false }).limit(500));
+    const names = await nicknames(rows.map(r => r.owner));
+    return rows.map(r => ({ id: r.id, title: cleanText(r.title, 60) || "빈자리", form: r.form, address: cleanText(r.address, 100), status: r.status, hidden: !!r.hidden,
+      owner: names[r.owner] || "요기조기 회원", link: "map.html?space=sv-" + r.id, created: r.created_at }));
+  },
+  async wants() {
+    await needAdmin();
+    const rows = chk(await client.from("wants").select("id,author,gu,dong,form,use_type,period,body,status,hidden,created_at").order("created_at", { ascending: false }).limit(500));
+    const names = await nicknames(rows.map(r => r.author));
+    return rows.map(r => ({ id: r.id, text: cleanText(r.body, 60), where: cleanText(r.gu + " " + r.dong, 40), form: r.form, use: r.use_type, period: r.period, status: r.status,
+      hidden: !!r.hidden, author: names[r.author] || "요기조기 회원", created: r.created_at }));
+  },
+  async members() {
+    await needAdmin();
+    const rows = chk(await client.from("profiles").select("id,nickname,banned,created_at").order("created_at", { ascending: false }).limit(1000));
+    return rows.map(r => ({ id: r.id, nickname: cleanText(r.nickname, 20) || "요기조기 회원", banned: !!r.banned, created: r.created_at, me: r.id === user.id }));
+  },
+  async setHidden(kind, id, hidden) {
+    await needAdmin();
+    const rows = chk(await client.from(kind === "want" ? "wants" : "spaces").update({ hidden: !!hidden }).eq("id", id).select("id,hidden"));
+    if (!rows.length) throw Error("바꾸지 못했어요.");
+    return !!rows[0].hidden;
+  },
+  async remove(kind, id) {
+    await needAdmin();
+    let paths = [];
+    if (kind !== "want") { try { paths = chk(await client.from("space_photos").select("path").eq("space_id", id)).map(x => x.path).filter(p => p && !/^https?:/.test(p)); } catch {} }
+    const rows = chk(await client.from(kind === "want" ? "wants" : "spaces").delete().eq("id", id).select("id"));
+    if (!rows.length) throw Error("지우지 못했어요.");
+    if (paths.length) client.storage.from(BUCKET).remove(paths).catch(() => {});
+    return true;
+  },
+  async setReport(id, done) {
+    await needAdmin();
+    const rows = chk(await client.from("reports").update({ status: done ? "처리완료" : "접수" }).eq("id", id).select("id,status"));
+    if (!rows.length) throw Error("바꾸지 못했어요.");
+    return rows[0].status === "처리완료";
+  },
+  async setBanned(id, banned) {
+    await needAdmin();
+    if (id === user.id) throw Error("나 자신은 차단할 수 없어요.");
+    const rows = chk(await client.from("profiles").update({ banned: !!banned }).eq("id", id).select("id,banned"));
+    if (!rows.length) throw Error("바꾸지 못했어요.");
+    return !!rows[0].banned;
+  }
+};
 
 /* 기기 저장(Yogi.update)이 일어나면 서버로도 올림 */
 function hookYogi() {
@@ -329,6 +421,8 @@ window.YogiData = {
   inbox: () => inboxRows.slice(),
   unread: () => inboxRows.filter(x => !x.read).length,
   refresh: () => Promise.allSettled([refreshSpaces(), refreshWants(), refreshInbox()]),
+  async isAdmin() { await ready; return isAdmin(); },
+  admin: adminApi,
   sync: () => syncAll(),
   photoUrl, shrink,
   async signIn(provider) {
