@@ -32,7 +32,7 @@ function confirmBox(title, text, yes = "지우기") {
 /* 버튼 하나 = 동작 하나. 누르는 동안 막고, 실패하면 알림 */
 function act(label, cls, fn) {
   const b = el("button", "ad-btn" + (cls ? " " + cls : ""), label); b.type = "button";
-  b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast((e && e.code === "admin") ? "권한이 없어요." : "처리하지 못했어요. 잠시 후 다시 눌러 주세요."); } finally { b.disabled = false; } };
+  b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast((e && e.code === "admin") ? "권한이 없어요." : (e && e.code === "P0001" && e.message) ? e.message : "처리하지 못했어요. 잠시 후 다시 눌러 주세요."); } finally { b.disabled = false; } };
   return b;
 }
 function seg(key, opts) {
@@ -125,10 +125,18 @@ async function members(my) {
     const li = item(r.banned);
     const tags = [];
     if (r.me) tags.push(el("span", "ad-tag pink", "나"));
+    if (r.isAdmin) tags.push(el("span", "ad-tag pink", "운영자"));
     if (r.banned) tags.push(el("span", "ad-tag", "차단됨"));
     li.append(top(...tags, el("span", "", "가입 " + day(r.created))), title(r.nickname));
     if (!r.me) {
       const row = el("div", "ad-row");
+      row.append(act(r.isAdmin ? "운영자 해제" : "운영자로 지정", r.isAdmin ? "" : "main", async () => {
+        const ok = r.isAdmin
+          ? await confirmBox("‘" + r.nickname + "’ 님을 운영자에서 뺄까요?", "더 이상 신고 처리·공간 숨기기·회원 차단을 할 수 없어요.", "해제")
+          : await confirmBox("‘" + r.nickname + "’ 님을 운영자로 지정할까요?", "신고 처리·공간 숨기기·회원 차단을 할 수 있게 돼요.", "지정");
+        if (!ok) return;
+        await D().admin.setAdmin(r.id, !r.isAdmin); toast(r.isAdmin ? "운영자에서 뺐어요." : "운영자로 지정했어요."); draw();
+      }));
       row.append(act(r.banned ? "차단 풀기" : "차단", r.banned ? "main" : "danger", async () => {
         if (!r.banned && !(await confirmBox("‘" + r.nickname + "’ 님을 차단할까요?", "차단하면 공간·구해요 글·문의를 새로 올릴 수 없어요. 이미 올린 건 그대로라, 필요하면 따로 숨겨 주세요.", "차단"))) return;
         await D().admin.setBanned(r.id, !r.banned); toast(r.banned ? "차단을 풀었어요." : "차단했어요."); draw();
