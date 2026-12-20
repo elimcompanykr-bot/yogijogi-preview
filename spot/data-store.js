@@ -452,6 +452,12 @@ window.YogiData = {
   admin: adminApi,
   sync: () => syncAll(),
   photoUrl, shrink,
+  /* 12/20kt: 카카오 회원이 카톡 알림(나에게 보내기) 준비가 됐는지. 확인 실패 시엔 막지 않음 */
+  async kakaoMsgOk() {
+    await ready; if (!client || !user) return true;
+    if (!(user.app_metadata && user.app_metadata.provider === "kakao")) return true;
+    try { const { data, error } = await client.rpc("kakao_msg_ok"); return error ? true : !!data; } catch { return true; }
+  },
   async signIn(provider) {
     await ready; if (!client) throw Error("서버에 연결되지 않았어요.");
     const redirectTo = location.href.split("#")[0];
