@@ -513,11 +513,26 @@ function bootChat() {
   });
 }
 /* 공간 올리기 '저장' 누를 때도 알림 권한을 그 자리에서 한 번 물음 */
+let kakaoNeed = false;   /* 12/20kt: 공간 주인 카톡 알림 동의 필수 */
+const syncKakaoNeed = () => { kakaoNeed = false; if (D().user && D().kakaoMsgOk) D().kakaoMsgOk().then(ok => { kakaoNeed = !ok; }).catch(() => {}); };
+function kakaoConsent(after) {
+  return sheet("카톡 알림 켜기", b => {
+    b.append(el("p", "yjd-lead", "문의가 오면 카톡으로 바로 알려 드려요"),
+      el("p", "yjd-hint", "공간을 올리는 분은 꼭 켜야 해요. 카카오 화면에서 ‘카카오톡 메시지 전송’에 동의하면 하던 화면으로 돌아와요."));
+    const go = el("button", "yjd-main", "카카오로 동의하기"); go.type = "button";
+    go.onclick = async () => { go.disabled = true; try { await D().signIn("kakao"); } catch { go.disabled = false; toast("카카오 화면을 열지 못했어요. 잠시 후 다시 눌러 주세요."); } };
+    b.append(go);
+    if (after) { const later = el("button", "yjd-sub-btn", "나중에"); later.type = "button"; later.onclick = () => { if (openSheet) openSheet.close(); }; b.append(later); }
+  }, { id: "yjdKakaoMsg" });
+}
 function hookSavePush() {
+  if (D().enabled) { syncKakaoNeed(); addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "auth") syncKakaoNeed(); }); }
   document.addEventListener("click", e => {
     const b = e.target && e.target.closest && e.target.closest("#registerDialog button, #saveMore");
     if (!b || /사진|다음|이전|취소|주소|닫기/.test(b.textContent || "")) return;
-    if (/저장|올리기|등록/.test(b.textContent || "")) askPush();
+    if (!/저장|올리기|등록/.test(b.textContent || "")) return;
+    if (kakaoNeed) { e.preventDefault(); e.stopImmediatePropagation(); kakaoConsent(false); return; }
+    askPush();
   }, true);
 }
 
