@@ -80,7 +80,7 @@ function login(reason) {
       };
       return x;
     };
-    b.append(btn("kakao", "카카오로 계속하기", "kakao"), btn("google", "Google로 계속하기", "google"), err,
+    b.append(btn("kakao", "카카오로 계속하기", "kakao"), ...((window.YOGI_SUPABASE || {}).google ? [btn("google", "Google로 계속하기", "google")] : []), err,
       el("p", "yjd-sub", "둘러보기는 로그인 없이 할 수 있어요. 로그인하면 쓰던 화면으로 돌아와요."), legalLine());
   }, { id: "yjdLogin" });
 }
