@@ -26,6 +26,8 @@ const warn = (...a) => { try { console.warn("[요기조기 서버]", ...a); } ca
 const emit = (what) => { try { dispatchEvent(new CustomEvent("yogi-data", { detail: { what } })); } catch {} };
 
 /* 1220kk: 로그인에서 돌아올 때 주소에 #error=… 가 붙어 오면(지금까지는 조용히 무시) 먼저 챙겨 두고 주소에서 지움 → 로그인 창이 쉬운 말로 보여 줌 */
+/* 1220ch: 카카오 로그인에서 막 돌아온 순간인지(이때만 카카오 refresh token 저장) */
+const FRESH_LOGIN = /(^|[#&])provider_refresh_token=/.test(location.hash || "");
 let authError = null;
 try {
   const hp = new URLSearchParams((location.hash || "").replace(/^#/, "")), qp = new URLSearchParams(location.search);
@@ -71,6 +73,7 @@ function loadSdk() {
 
 let client = null, user = null, nickname = "";
 let spaceRows = [], wantRows = [], inboxRows = [];
+let threadRows = [], chatChan = null, chatPoll = null, chatLive = false, threadT = null;   // 1220ch 채팅
 const cleanText = (v, n) => typeof v === "string" ? v.replace(/[<>]/g, "").trim().slice(0, n) : "";
 
 /* ── 공간: 서버 행 → 화면용(예시 공간과 같은 모양) ── */
@@ -304,9 +307,11 @@ async function loadNick() {
 }
 async function afterLogin() {
   await loadNick(); emit("auth");
+  saveKakaoToken();
   isAdmin().then(ok => { if (ok) emit("admin"); });
   if (ADMIN_PAGE) return;
-  await Promise.allSettled([pullMine(), refreshInbox(), refreshSpaces(), refreshWants()]);
+  chatListen();
+  await Promise.allSettled([pullMine(), refreshInbox(), refreshThreads(), refreshSpaces(), refreshWants()]);
   scheduleSync(200);
 }
 const ready = !enabled || LITE ? Promise.resolve(false) : (async () => {
@@ -318,7 +323,7 @@ const ready = !enabled || LITE ? Promise.resolve(false) : (async () => {
     if ((nu && nu.id) === (user && user.id)) return;
     user = nu;
     adminP = null;
-    if (user) afterLogin(); else { nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
+    if (user) afterLogin(); else { nickname = ""; inboxRows = []; threadRows = []; chatStop(); emit("auth"); emit("inbox"); emit("chats"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
   });
   pinged = true;   // 아래 목록 읽기가 '깨우기' 역할
   if (!ADMIN_PAGE) await Promise.allSettled([refreshSpaces(), refreshWants()]);
@@ -441,7 +446,7 @@ window.YogiData = {
   spaces: () => spaceRows.slice(),
   wants: () => wantRows.slice(),
   inbox: () => inboxRows.slice(),
-  unread: () => inboxRows.filter(x => !x.read).length,
+  unread: () => threadRows.reduce((n, t) => n + t.unread, 0),
   refresh: () => Promise.allSettled([refreshSpaces(), refreshWants(), refreshInbox()]),
   async isAdmin() { await ready; return isAdmin(); },
   admin: adminApi,
@@ -451,7 +456,7 @@ window.YogiData = {
     await ready; if (!client) throw Error("서버에 연결되지 않았어요.");
     const redirectTo = location.href.split("#")[0];
     const opt = { redirectTo };
-    if (provider === "kakao") opt.scopes = "profile_nickname profile_image";
+    if (provider === "kakao") opt.scopes = "profile_nickname profile_image talk_message";
     const { error } = await client.auth.signInWithOAuth({ provider, options: opt });
     if (error) throw error;
   },
@@ -461,6 +466,9 @@ window.YogiData = {
       for (const d of dirs || []) { const { data: fs } = await st.list(uid + "/" + d.name, { limit: 200 });
         const ps = (fs || []).map(x => uid + "/" + d.name + "/" + x.name); if (ps.length) await st.remove(ps); } }
     catch (e) { warn("사진 지우기", e && e.message || e); }
+    try { const cs = client.storage.from(CHAT_BUCKET);   /* 1220ch: 내가 보낸 채팅 사진 */
+      for (const t of threadRows) { const { data: fs } = await cs.list(t.id, { limit: 500 }); const ps = (fs || []).map(x => t.id + "/" + x.name); if (ps.length) await cs.remove(ps); } }
+    catch (e) { warn("채팅 사진 지우기", e && e.message || e); }
     const { error } = await client.rpc("delete_me"); if (error) throw error;
     try { localStorage.removeItem(SYNC_KEY); } catch {}
     try { if (window.Yogi && Yogi.update) Yogi.update(() => []); } catch {}
@@ -470,7 +478,7 @@ window.YogiData = {
     await ready; if (!client) return;
     try { await client.auth.signOut({ scope: "local" }); } catch (e) { warn("로그아웃", e && e.message || e); }
     try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
-    if (user) { user = null; adminP = null; nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
+    if (user) { user = null; adminP = null; nickname = ""; inboxRows = []; threadRows = []; chatStop(); emit("auth"); emit("inbox"); emit("chats"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
   },
   takeAuthError() { const e = authError; authError = null; return e; },
   /* 1220kk: 카톡 앱·다른 탭에서 로그인을 마치고 돌아왔을 때 저장된 로그인을 다시 확인 */
@@ -483,10 +491,11 @@ window.YogiData = {
     await ready; need();
     const sid = space && (space.sid || String(space.id || "").replace(/^sv-/, ""));
     if (!sid) throw Error("문의할 수 없는 공간이에요.");
-    const { error } = await client.from("inquiries").insert({ space_id: sid, from_user: user.id, body: cleanText(body, 500), period: cleanText(period, 40) || null,
-      contact_method: method, contact: cleanText(contact, 60) || null });
+    const { data, error } = await client.from("inquiries").insert({ space_id: sid, from_user: user.id, body: cleanText(body, 500), period: cleanText(period, 40) || null,
+      contact_method: method || "요기조기", contact: cleanText(contact, 60) || null }).select("id").single();
     if (error) throw error;
-    return true;
+    refreshThreads();
+    return data && data.id;
   },
   async markRead(id) {
     await ready; need();
@@ -546,7 +555,7 @@ window.YogiData.push = {
     const j = sub.toJSON();
     const { error } = await client.rpc("push_subscribe", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
     if (error) throw error;
-    try { localStorage.setItem(PUSH_FLAG, user.id); } catch {}
+    try { localStorage.setItem(PUSH_FLAG, user.id); localStorage.setItem(PUSH_ASKED, "on"); } catch {}
     emit("push"); return true;
   },
   async disable() {
@@ -555,8 +564,119 @@ window.YogiData.push = {
       try { if (client && user) await client.rpc("push_unsubscribe", { p_endpoint: sub.endpoint }); } catch (e) { warn("알림 끄기", e && e.message || e); }
       try { await sub.unsubscribe(); } catch {}
     }
-    try { localStorage.removeItem(PUSH_FLAG); } catch {}
+    try { localStorage.removeItem(PUSH_FLAG); localStorage.setItem(PUSH_ASKED, "off"); } catch {}
     emit("push"); return true;
   }
+};
+
+/* ── 1220ch: 사이트 안 1:1 채팅 ──────────────────────────────
+   문의 1건 = 대화방 1개. 첫 문의 본문(inquiries.body)을 대화의 첫 메시지로 보여 줌(복사 안 함).
+   새 메시지: Supabase Realtime(무료)로 즉시, 연결이 안 되면 10초마다 다시 읽음. 사진: 비공개 chat-photos 버킷, 긴 변 1600px·5MB 이하, 화면은 서명 주소. */
+const CHAT_BUCKET = "chat-photos", CHAT_MAX = 1600, CHAT_BYTES = 5 * 1024 * 1024;
+const PUSH_ASKED = "yogijogi-push-asked";
+const MSG_COLS = "id,inquiry_id,sender,body,photo_path,created_at,read_at";
+const newId = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch {} const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20); };
+const txt = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, n);
+function fromThread(r) {
+  return { id: r.id, spaceId: r.space_id, spaceTitle: txt(r.space_title, 60) || "공간", spacePhoto: r.space_photo ? photoUrl(r.space_photo) : "", spaceOpen: !!r.space_open,
+    owner: !!r.i_am_owner, otherId: r.other_id, other: txt(r.other_name, 20) || "요기조기 회원", firstBody: txt(r.first_body, 500), period: txt(r.period, 40),
+    method: r.contact_method || "", contact: txt(r.contact, 60), created: r.created_at, lastBody: txt(r.last_body, 200), lastPhoto: !!r.last_photo, lastAt: r.last_at,
+    lastMine: !!r.last_mine, unread: Math.max(0, r.unread | 0) };
+}
+async function refreshThreads() {
+  if (!client || !user || ADMIN_PAGE) { threadRows = []; emit("chats"); return; }
+  const { data, error } = await client.rpc("chat_threads", { p_id: null });
+  if (error) { warn("채팅 목록", error.message); return; }
+  threadRows = (data || []).map(fromThread); emit("chats"); emit("inbox");
+}
+function soonThreads() { clearTimeout(threadT); threadT = setTimeout(refreshThreads, 400); }
+function chatEmit(m) { try { dispatchEvent(new CustomEvent("yogi-chat", { detail: m })); } catch {} }
+function chatStop() { clearInterval(chatPoll); chatPoll = null; chatLive = false; if (chatChan && client) { try { client.removeChannel(chatChan); } catch {} } chatChan = null; }
+async function chatListen() {
+  chatStop();
+  if (!client || !user || ADMIN_PAGE) return;
+  chatPoll = setInterval(() => { if (!chatLive && user && document.visibilityState === "visible") { refreshThreads(); emit("chatpoll"); } }, 10000);
+  try {
+    const { data } = await client.auth.getSession(); const tk = data && data.session && data.session.access_token;
+    if (tk && client.realtime && client.realtime.setAuth) { try { await client.realtime.setAuth(tk); } catch {} }
+    chatChan = client.channel("yj-chat-" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, p => { const m = p && p.new; if (m && m.id) chatEmit(m); soonThreads(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "inquiries" }, () => soonThreads())
+      .subscribe(st => { const was = chatLive; chatLive = st === "SUBSCRIBED"; if (was !== chatLive) emit("chatlive"); });
+  } catch (e) { warn("실시간 연결", e && e.message || e); }
+}
+async function chatShrink(file) {
+  if (!file || !/^image\//.test(file.type || "")) throw Object.assign(Error("type"), { code: "type" });
+  let src, url = "";
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch { url = URL.createObjectURL(file); src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, k = Math.min(1, CHAT_MAX / Math.max(w, h, 1));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+  if (url) URL.revokeObjectURL(url);
+  for (const q of [0.82, 0.7, 0.55]) { const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); if (b && b.size <= CHAT_BYTES) return b; }
+  throw Object.assign(Error("size"), { code: "size" });
+}
+/* 카카오 로그인 직후(주소에 토큰이 붙어 돌아온 그 한 번만) refresh token을 서버에 저장 → 새 문의·메시지를 카톡 '나에게 보내기'로 알림. 값은 어디에도 출력 안 함 */
+async function saveKakaoToken() {
+  if (!FRESH_LOGIN || !client || !user) return;
+  try {
+    const { data } = await client.auth.getSession(); const s = data && data.session;
+    if (!s || !s.provider_refresh_token || !(user.app_metadata && user.app_metadata.provider === "kakao")) return;
+    const { error } = await client.rpc("kakao_token_save", { p_token: s.provider_refresh_token });
+    if (error) warn("카톡 알림 준비", error.code || "error");
+  } catch { warn("카톡 알림 준비", "error"); }
+}
+const signed = {};
+window.YogiData.chat = {
+  threads: () => threadRows.slice(),
+  unread: () => threadRows.reduce((n, t) => n + t.unread, 0),
+  get live() { return chatLive; },
+  newId,
+  refresh: () => refreshThreads(),
+  async thread(id) { await ready; need(); const { data, error } = await client.rpc("chat_threads", { p_id: id }); if (error) throw error; return data && data[0] ? fromThread(data[0]) : null; },
+  async messages(id) {
+    await ready; need();
+    const { data, error } = await client.from("messages").select(MSG_COLS).eq("inquiry_id", id).order("created_at", { ascending: false }).limit(300);
+    if (error) throw error; return (data || []).reverse();
+  },
+  async send(id, { body, photo, mid }) {
+    await ready; need();
+    let path = null;
+    if (photo) {
+      const blob = await chatShrink(photo); path = id + "/" + newId() + ".jpg";
+      const { error: ue } = await client.storage.from(CHAT_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false }); if (ue) throw ue;
+    }
+    const row = { id: mid || newId(), inquiry_id: id, sender: user.id, body: txt(body, 1000), photo_path: path };
+    const { data, error } = await client.from("messages").insert(row).select(MSG_COLS).single();
+    if (error) { if (error.code === "23505") return { ...row, created_at: new Date().toISOString() }; if (path) client.storage.from(CHAT_BUCKET).remove([path]).catch(() => {}); throw error; }
+    soonThreads(); return data;
+  },
+  async read(id) {
+    await ready; if (!client || !user) return;
+    const { error } = await client.rpc("chat_read", { p_inq: id }); if (error) { warn("읽음 표시", error.message); return; }
+    threadRows = threadRows.map(t => t.id === id ? { ...t, unread: 0 } : t); emit("chats"); emit("inbox");
+  },
+  async photoUrls(paths) {
+    await ready; need(); const now = Date.now();
+    const want = [...new Set(paths)].filter(p => p && !(signed[p] && signed[p].exp > now));
+    if (want.length) { const { data, error } = await client.storage.from(CHAT_BUCKET).createSignedUrls(want, 3600); if (error) throw error;
+      for (const x of data || []) if (x && x.signedUrl && x.path) signed[x.path] = { url: x.signedUrl, exp: now + 3300e3 }; }
+    const o = {}; for (const p of paths) if (signed[p]) o[p] = signed[p].url; return o;
+  }
+};
+/* 1220ch: 알림 기본 켜기 — 문의 보내기·채팅 보내기·공간 저장을 누른 그 순간에 한 번만 권한을 묻고 바로 구독. 거절·끄기 후엔 다시 안 물음(계정 시트 버튼으로만) */
+window.YogiData.push.autoAsk = function () {
+  try {
+    if (!pushOk() || !user || !client) return false;
+    let asked = "", flag = ""; try { asked = localStorage.getItem(PUSH_ASKED) || ""; flag = localStorage.getItem(PUSH_FLAG) || ""; } catch {}
+    if (asked || flag === user.id) return false;
+    const perm = Notification.permission;
+    try { localStorage.setItem(PUSH_ASKED, perm === "denied" ? "denied" : "auto"); } catch {}
+    if (perm === "denied") return false;
+    const p = perm === "default" ? Notification.requestPermission() : Promise.resolve(perm);
+    Promise.resolve(p).then(r => r === "granted" ? window.YogiData.push.enable() : null).catch(e => warn("알림 자동 켜기", e && e.message || e));
+    return true;
+  } catch (e) { warn("알림 자동 켜기", e && e.message || e); return false; }
 };
 })();

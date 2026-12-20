@@ -65,7 +65,7 @@ const legalLine = () => { const p = el("p", "yjd-legal"); p.append("계속하면
 const localNote = () => { const p = el("p", "yjd-local"); p.append(el("b", "", "지금은 이 기기에 저장돼요"), el("span", "", "로그인·문의 전달은 서버 연결 후 열려요. 둘러보기와 등록은 지금도 그대로 쓸 수 있어요.")); return p; };
 
 /* ── 로그인 시트 ── */
-const REASON = { register: "공간을 올리려면 로그인이 필요해요", inquiry: "문의를 보내려면 로그인이 필요해요", want: "구해요 글을 올리려면 로그인이 필요해요", report: "신고하려면 로그인이 필요해요", inbox: "받은 문의를 보려면 로그인이 필요해요" };
+const REASON = { register: "공간을 올리려면 로그인이 필요해요", inquiry: "카카오로 3초 만에 시작하고 바로 대화해요", chat: "카카오로 3초 만에 시작하고 이 대화를 바로 이어가요", want: "구해요 글을 올리려면 로그인이 필요해요", report: "신고하려면 로그인이 필요해요", inbox: "카카오로 3초 만에 시작하고 받은 문의에 바로 답해요" };
 /* 1220kk: 앱 안 브라우저(카톡·네이버·인스타 등) 판별, 로그인 오류 쉬운 말 */
 const UA = navigator.userAgent || "";
 const IS_ANDROID = /Android/i.test(UA), IS_IOS = /iPhone|iPad|iPod/i.test(UA);
@@ -157,7 +157,8 @@ function account() {
     if (!live()) { b.append(localNote()); return; }
     if (!u) { b.append(el("p", "yjd-lead", "로그인하지 않았어요.")); const go = el("button", "yjd-main", "로그인"); go.type = "button"; go.onclick = () => login(); b.append(go); return; }
     b.append(el("p", "yjd-lead", u.nickname + "님, 반가워요."));
-    const ln = el("a", "yjd-link", "받은 문의 보기"); ln.href = "host.html?tab=inbox";
+    const n0 = D().unread ? D().unread() : 0;
+    const ln = el("a", "yjd-link", "채팅 전체 보기 (받은 문의·내 문의)" + (n0 ? " · 안 읽음 " + n0 : "")); ln.href = "host.html?tab=inbox";
     const out = el("button", "yjd-sub-btn", "로그아웃"); out.type = "button";
     out.onclick = async () => { out.disabled = true; try { await D().signOut(); } catch {} if (openSheet) openSheet.close(); toast("로그아웃했어요."); };
     const quit = el("button", "yjd-quit", "회원 탈퇴"); quit.type = "button";
@@ -169,6 +170,7 @@ function account() {
     };
     b.append(ln, out, legalLine(), quit);
     { const pb = pushBox(); if (pb) ln.after(pb); }
+    { const mini = threadMini(4); if (mini) ln.before(mini); }
     /* 12/20op: 운영자만 '운영' 진입점 */
     if (D().isAdmin) D().isAdmin().then(ok => { if (ok && ln.isConnected && !b.querySelector(".yjd-admin-link")) ln.after(adminLink()); }).catch(() => {});
   });
@@ -205,7 +207,7 @@ function inquiry(f) {
     const cnt = el("small", "yjd-count", "0/500"); ta.oninput = () => { cnt.textContent = ta.value.length + "/500"; };
     bf.append(bl, ta, cnt);
     /* 연락 방법 */
-    const mf = el("fieldset", "yjd-field"), lg = el("legend", "", "답 받을 연락 방법 "); lg.append(el("b", "", "필수"));
+    const mf = el("fieldset", "yjd-field"), lg = el("legend", "", "연락처 "); lg.append(el("small", "yjd-opt-note", "선택"));
     const opts = el("div", "yjd-chips"), cin = el("input"); cin.id = "yjdContact"; cin.maxLength = 60; cin.autocomplete = "off"; cin.placeholder = "먼저 연락 방법을 골라 주세요"; cin.disabled = true;
     cin.setAttribute("aria-label", "연락처");
     for (const [m, ph, type] of METHODS) {
@@ -213,29 +215,30 @@ function inquiry(f) {
       r.onchange = () => { cin.disabled = false; cin.type = type; cin.placeholder = ph; cin.setAttribute("aria-label", ph); cin.inputMode = type === "tel" ? "tel" : type === "email" ? "email" : "text"; cin.focus(); };
       l.append(r, el("span", "", m)); opts.append(l);
     }
-    mf.append(lg, opts, cin, el("p", "yjd-hint", "연락처는 이 공간 주인에게만 보여요."));
+    mf.append(lg, opts, cin, el("p", "yjd-hint", "안 적어도 돼요. 적으면 이 공간 주인에게만 보여요."));
+    const chatNote = el("p", "yjd-chatnote", "답장은 요기조기 채팅으로 와요. 보내면 바로 대화방이 열려요.");
     const note = el("p", "yjd-notice", NOTICE);
     const err = el("p", "yjd-err"); err.setAttribute("role", "alert"); err.hidden = true;
     const send = el("button", "yjd-main", "문의 보내기"); send.type = "submit";
     const safe = el("p", "yjd-safe", "직접 공간을 보고 확인하기 전에는 돈을 먼저 보내지 마세요.");
-    fm.append(pf, bf, mf, note, safe, err, send);
+    fm.append(pf, bf, chatNote, mf, note, safe, err, send);
     fm.onsubmit = async e => {
       e.preventDefault(); err.hidden = true;
       const m = fm.querySelector('input[name="yjdMethod"]:checked'), body = ta.value.trim(), contact = cin.value.trim();
       let msg = "";
       if (!body) msg = "내용을 적어 주세요.";
-      else if (!m) msg = "답 받을 연락 방법을 골라 주세요.";
-      else if (!contact) msg = "연락처를 적어 주세요.";
-      else if ((m.value === "전화" || m.value === "문자") && !/^[0-9+\-\s()]{8,20}$/.test(contact)) msg = "전화번호를 숫자로 적어 주세요.";
-      else if (m.value === "이메일" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) msg = "이메일 주소를 확인해 주세요.";
+      else if (contact && !m) msg = "연락처 종류(전화·문자·카카오톡·이메일)를 골라 주세요.";
+      else if (contact && (m.value === "전화" || m.value === "문자") && !/^[0-9+\-\s()]{8,20}$/.test(contact)) msg = "전화번호를 숫자로 적어 주세요.";
+      else if (contact && m.value === "이메일" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) msg = "이메일 주소를 확인해 주세요.";
       if (msg) { err.textContent = msg; err.hidden = false; return; }
       if (!live()) { err.textContent = LOCAL_NOTE; err.hidden = false; return; }
       if (!D().user) { api.close(true); login("inquiry"); return; }
       send.disabled = true; send.textContent = "보내는 중…";
+      askPush();
       try {
-        await D().sendInquiry(f, { body, period: pin.value.trim(), method: m.value, contact });
-        b.replaceChildren(el("p", "yjd-done", "문의를 보냈어요."), el("p", "yjd-sub", "공간 주인이 적어 주신 연락처로 답할 거예요."), el("p", "yjd-notice", NOTICE));
-        const ok = el("button", "yjd-main", "확인"); ok.type = "button"; ok.onclick = () => api.close(); b.append(ok); ok.focus();
+        const qid = await D().sendInquiry(f, { body, period: pin.value.trim(), method: contact && m ? m.value : "요기조기", contact: contact && m ? contact : "" });
+        api.close(true); toast("문의를 보냈어요. 여기서 바로 대화해요.");
+        if (qid) openChat(qid);
       } catch (e2) {
         send.disabled = false; send.textContent = "문의 보내기";
         err.textContent = e2 && e2.code === "login" ? "로그인이 필요해요." : "보내지 못했어요. 잠시 후 다시 눌러 주세요."; err.hidden = false;
@@ -294,7 +297,7 @@ function mountInbox() {
   const panel = document.getElementById("managePanel"), tab = document.getElementById("manageTab");
   if (!panel || document.getElementById("yjdInbox")) return;
   const sec = el("section", "yjd-inbox"); sec.id = "yjdInbox"; sec.setAttribute("aria-labelledby", "yjdInboxTitle");
-  const h = el("h3", "yjd-inbox-h", "받은 문의"); h.id = "yjdInboxTitle";
+  const h = el("h3", "yjd-inbox-h", "채팅"); h.id = "yjdInboxTitle";
   const cnt = el("span", "yjd-badge"); cnt.hidden = true; h.append(" ", cnt);
   const list = el("div", "yjd-inbox-list");
   sec.append(h, list);
@@ -308,24 +311,10 @@ function mountInbox() {
     if (!live()) { list.append(localNote()); return; }
     if (!d.user) { const p = el("p", "yjd-empty", "로그인하면 내 공간에 온 문의가 여기에 모여요. "); const go = el("button", "yjd-inline", "로그인"); go.type = "button"; go.onclick = () => login("inbox"); p.append(go); list.append(p); return; }
     { const pb = pushBox(); if (pb) list.append(pb); }
-    const rows = d.inbox();
-    if (!rows.length) { list.append(el("p", "yjd-empty", "아직 받은 문의가 없어요. 공간을 올리면 문의가 여기로 와요.")); return; }
-    for (const q of rows) {
-      const card = el("article", "yjd-q" + (q.read ? "" : " unread")); card.dataset.id = q.id;
-      const top = el("div", "yjd-q-top"); top.append(el("b", "", q.spaceTitle), el("time", "", ago(q.created))); top.lastChild.dateTime = q.created;
-      if (!q.read) top.prepend(el("span", "yjd-dot", "새 문의"));
-      const meta = el("p", "yjd-q-meta", q.from + (q.period ? " · 희망 기간 " + q.period : ""));
-      const body = el("p", "yjd-q-body", q.body);
-      const how = el("p", "yjd-q-how"); how.append(el("span", "", q.method + " "));
-      if (q.contact) {
-        const href = q.method === "전화" ? "tel:" + q.contact.replace(/[^0-9+]/g, "") : q.method === "문자" ? "sms:" + q.contact.replace(/[^0-9+]/g, "") : q.method === "이메일" ? "mailto:" + q.contact : "";
-        if (href) { const a = el("a", "", q.contact); a.href = href; how.append(a); } else how.append(el("b", "", q.contact));
-      }
-      card.append(top, meta, body, how);
-      if (!q.read) { const r = el("button", "yjd-inline", "읽음으로 표시"); r.type = "button"; r.onclick = async () => { r.disabled = true; try { await d.markRead(q.id); } catch { r.disabled = false; toast("표시하지 못했어요."); } }; card.append(r); }
-      card.append(reportBtn("inquiry", { id: q.id }, "small"));
-      list.append(card);
-    }
+    const C = d.chat, rows = C ? C.threads() : [];
+    const group = (title, arr, empty) => { const g = el("div", "yjc-group"); g.append(el("h4", "yjc-group-h", title + (arr.length ? " " + arr.length : ""))); if (!arr.length) g.append(el("p", "yjd-empty", empty)); for (const t of arr) g.append(threadRow(t)); list.append(g); };
+    group("받은 문의", rows.filter(t => t.owner), "아직 받은 문의가 없어요. 공간을 올리면 문의가 채팅으로 와요.");
+    group("내 문의", rows.filter(t => !t.owner), "공간 상세에서 ‘문의하기’를 누르면 여기서 대화가 이어져요.");
   }
   render();
   addEventListener("yogi-data", e => { if (["auth", "inbox"].includes(e.detail && e.detail.what)) render(); });
@@ -338,6 +327,198 @@ function mountInbox() {
   addEventListener("yogi-data", e => { if (["auth", "admin"].includes(e.detail && e.detail.what)) opSync(); });
   /* host.html?tab=inbox → 내 공간 탭 열고 받은 문의로 */
   if (new URLSearchParams(location.search).get("tab") === "inbox" && tab) setTimeout(() => { tab.click(); sec.scrollIntoView({ block: "start" }); }, 300);
+}
+
+
+/* ── 1220ch: 채팅 목록·채팅방 ── 참고: 당근 채팅(상단 상대·물건 카드, 말풍선·시간, 사진, 입력창 고정), 직방 문의 채팅(매물 카드 고정·안전 안내) */
+const askPush = () => { try { const P = D().push; if (P && P.autoAsk && D().user) P.autoAsk(); } catch {} };
+const hm = iso => { try { return new Date(iso).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
+const dayKey = iso => { try { return new Date(iso).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" }); } catch { return ""; } };
+function thumb(src, title) { const th = el("span", "yjc-thumb"); if (src) { const i = el("img"); i.src = src; i.alt = ""; i.loading = "lazy"; th.append(i); } else th.textContent = String(title || "공").slice(0, 1); return th; }
+function threadRow(t) {
+  const b = el("button", "yjc-item" + (t.unread ? " unread" : "")); b.type = "button"; b.dataset.id = t.id;
+  const mid = el("span", "yjc-mid"), top = el("span", "yjc-top"); top.append(el("b", "", t.other), el("small", "", t.spaceTitle));
+  mid.append(top, el("span", "yjc-last", (t.lastMine ? "나: " : "") + (t.lastBody || (t.lastPhoto ? "사진" : ""))));
+  const side = el("span", "yjc-side"); side.append(el("time", "", ago(t.lastAt)));
+  if (t.unread) side.append(el("span", "yjc-unread", String(t.unread > 99 ? "99+" : t.unread)));
+  b.append(thumb(t.spacePhoto, t.spaceTitle), mid, side);
+  b.setAttribute("aria-label", t.other + "님과 대화, " + t.spaceTitle + (t.unread ? ", 안 읽은 메시지 " + t.unread + "개" : ""));
+  b.onclick = () => openChat(t.id);
+  return b;
+}
+function threadMini(n) {
+  const C = D().chat; if (!C || !live() || !D().user) return null;
+  const rows = C.threads().slice(0, n), box = el("div", "yjc-mini");
+  box.append(el("p", "yjc-group-h", "채팅"));
+  if (!rows.length) box.append(el("p", "yjd-empty", "아직 대화가 없어요. 공간에 문의하면 여기서 이어져요."));
+  for (const t of rows) box.append(threadRow(t));
+  return box;
+}
+let room = null;
+const SVG_BACK = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SVG_CAM = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+function openChat(id) {
+  const d = D(), C = d.chat;
+  if (!C || !live()) { toast("지금은 채팅을 열 수 없어요."); return; }
+  if (!d.user) { login("chat"); return; }
+  if (room) room.close(true);
+  if (openSheet) openSheet.close(true);
+  const me = d.user.id;
+  const wrap = el("div", "yjc-room"); wrap.id = "yjcRoom"; wrap.dataset.id = id;
+  wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true"); wrap.setAttribute("aria-labelledby", "yjcName");
+  const head = el("div", "yjc-head"), back = el("button", "yjc-back"), who = el("div", "yjc-who"), nm = el("b", "", "불러오는 중…"), st = el("small", "", ""), rep = el("button", "yjc-rep", "신고");
+  nm.id = "yjcName"; back.type = "button"; rep.type = "button"; back.innerHTML = SVG_BACK; back.setAttribute("aria-label", "채팅 닫기");
+  rep.setAttribute("aria-label", "이 대화 신고하기"); rep.hidden = true; who.append(nm, st); head.append(back, who, rep);
+  const card = el("a", "yjc-card"); card.hidden = true;
+  const safe = el("p", "yjc-safe", "직접 보고 확인하기 전에는 돈을 먼저 보내지 마세요.");
+  const list = el("div", "yjc-list"); list.setAttribute("role", "log"); list.setAttribute("aria-live", "polite"); list.tabIndex = 0;
+  const form = el("form", "yjc-form"); form.noValidate = true; form.hidden = true;
+  const pic = el("button", "yjc-pic"); pic.type = "button"; pic.innerHTML = SVG_CAM; pic.setAttribute("aria-label", "사진 보내기"); pic.setAttribute("aria-haspopup", "menu"); pic.setAttribute("aria-expanded", "false");
+  const ta = el("textarea", "yjc-input"); ta.rows = 1; ta.maxLength = 1000; ta.placeholder = "메시지 보내기"; ta.setAttribute("aria-label", "메시지"); ta.enterKeyHint = "send";
+  const go = el("button", "yjc-send", "보내기"); go.type = "submit";
+  const fa = el("input", "yjc-file-album"), fc = el("input", "yjc-file-cam");
+  fa.type = "file"; fc.type = "file"; fa.accept = "image/*"; fc.accept = "image/*"; fc.setAttribute("capture", "environment"); fa.hidden = true; fc.hidden = true;
+  const menu = el("div", "yjc-menu"); menu.hidden = true; menu.setAttribute("role", "menu");
+  const ma = el("button", "", "앨범에서 고르기"), mc = el("button", "", "카메라로 찍기"); ma.type = "button"; mc.type = "button"; ma.setAttribute("role", "menuitem"); mc.setAttribute("role", "menuitem"); menu.append(ma, mc);
+  form.append(pic, ta, go, fa, fc);
+  wrap.append(head, card, safe, list, menu, form);
+  (document.querySelector("dialog[open]") || document.body).append(wrap);
+  document.documentElement.classList.add("yjd-lock");
+  let meta, msgs = [], closed = false, sig = "", lastDay = "";
+  const seen = new Set();
+  /* 폰 키보드가 올라와도 입력창이 가리지 않게: 보이는 화면(visualViewport) 높이에 맞춤 */
+  const vv = window.visualViewport;
+  const atBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+  const toBottom = () => { list.scrollTop = list.scrollHeight; };
+  const fit = () => { if (!vv || closed) return; const keep = atBottom(); wrap.style.height = vv.height + "px"; wrap.style.top = vv.offsetTop + "px"; if (keep) toBottom(); };
+  if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit(); }
+  /* 폰 뒤로 가기 = 채팅 닫기. 대화 링크(?chat=)로 바로 연 경우는 닫으면 채팅 목록으로 */
+  const direct = new URLSearchParams(location.search).get("chat") === id;
+  if (!direct) { try { history.pushState({ yjc: id }, "", location.pathname + "?chat=" + encodeURIComponent(id)); } catch {} }
+  const onPop = () => close(true);
+  const onMsg = e => { const m = e.detail; if (closed || !meta || !m || m.inquiry_id !== id || seen.has(m.id)) return; add(m); if (m.sender !== me) C.read(id); };
+  const onData = e => { if (e.detail && e.detail.what === "chatpoll") reload(); };
+  const onVis = () => { if (document.visibilityState === "visible") reload(); };
+  addEventListener("popstate", onPop); addEventListener("yogi-chat", onMsg); addEventListener("yogi-data", onData); document.addEventListener("visibilitychange", onVis);
+  function close(fromPop) {
+    if (closed) return; closed = true;
+    removeEventListener("popstate", onPop); removeEventListener("yogi-chat", onMsg); removeEventListener("yogi-data", onData); document.removeEventListener("visibilitychange", onVis);
+    if (vv) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); }
+    wrap.remove(); if (!openSheet) document.documentElement.classList.remove("yjd-lock");
+    if (room === api) room = null;
+    if (fromPop !== true) {
+      if (!direct) { try { history.back(); } catch {} }
+      else {
+        const host = /host\.html$/.test(location.pathname);
+        try { const q = new URLSearchParams(location.search); q.delete("chat"); if (host) q.set("tab", "inbox"); const s = q.toString(); history.replaceState(null, "", location.pathname + (s ? "?" + s : "")); } catch {}
+        if (host) { const tb = document.getElementById("manageTab"); if (tb && tb.getAttribute("aria-pressed") !== "true") tb.click(); const ib = document.getElementById("yjdInbox"); if (ib) ib.scrollIntoView({ block: "start" }); }
+      }
+    }
+    C.refresh();
+  }
+  const api = { id, close };
+  room = api;
+  back.onclick = () => close(false);
+  rep.onclick = () => report("inquiry", { id });
+  wrap.addEventListener("keydown", e => { if (e.key === "Escape" && !openSheet) { e.preventDefault(); if (!menu.hidden) { menu.hidden = true; pic.focus(); } else close(false); } });
+  function row(m) {
+    const mine = m.sender === me;
+    const r = el("div", "yjc-row" + (mine ? " me" : "") + (m._first ? " first" : "")); r.dataset.id = m.id;
+    const bub = el("div", "yjc-bub");
+    if (m._first) bub.append(el("small", "yjc-tag", "첫 문의"));
+    if (m.photo_path || m._blob) {
+      const im = el("img", "yjc-img"); im.alt = mine ? "보낸 사진" : "받은 사진";
+      if (m._blob) im.src = m._blob; else im.dataset.path = m.photo_path;
+      im.onclick = () => { if (im.src) window.open(im.src, "_blank", "noopener"); };
+      bub.append(im);
+    }
+    if (m.body) bub.append(el("p", "", m.body));
+    const t = el("time", "yjc-time", m._state === "sending" ? "보내는 중…" : m._state === "fail" ? "전송 실패" : hm(m.created_at));
+    if (m.created_at) t.dateTime = m.created_at; if (m._state === "fail") t.classList.add("bad");
+    r.append(bub, t);
+    if (m._state === "fail") { const rb = el("button", "yjc-retry", "다시 보내기"); rb.type = "button"; rb.onclick = () => { askPush(); deliver(m); }; r.append(rb); }
+    return r;
+  }
+  async function signPhotos() {
+    const imgs = [...list.querySelectorAll("img[data-path]:not([src])")]; if (!imgs.length) return;
+    try { const map = await C.photoUrls(imgs.map(i => i.dataset.path)); for (const i of imgs) if (map[i.dataset.path]) { const keep = atBottom(); i.onload = () => { if (keep) toBottom(); }; i.src = map[i.dataset.path]; } } catch {}
+  }
+  function add(m, quiet) {
+    const keep = quiet || atBottom() || m.sender === me;
+    seen.add(m.id); msgs.push(m);
+    const k = dayKey(m.created_at); if (k && k !== lastDay) { lastDay = k; list.append(el("p", "yjc-day", k)); }
+    list.append(row(m)); if (!quiet) signPhotos(); if (keep) toBottom();
+  }
+  function redraw(m) { if (closed) return; const old = list.querySelector('.yjc-row[data-id="' + m.id + '"]'); if (old) old.replaceWith(row(m)); }
+  function paint(all) { list.replaceChildren(); lastDay = ""; seen.clear(); msgs = []; for (const m of all) add(m, true); signPhotos(); toBottom(); }
+  const first = () => ({ id: "q-" + id, _first: true, sender: meta.owner ? meta.otherId : me, body: meta.firstBody + (meta.period ? "\n희망 기간: " + meta.period : ""), created_at: meta.created });
+  async function reload() {
+    if (closed || !meta) return;
+    try {
+      const rows = await C.messages(id); if (closed) return;
+      const pend = msgs.filter(m => m._state && !rows.some(r => r.id === m.id));
+      const all = [first(), ...rows, ...pend], s = all.map(m => m.id + (m._state || "")).join(",");
+      if (s !== sig) { sig = s; paint(all); }
+      C.read(id);
+    } catch {}
+  }
+  async function deliver(m) {
+    m._state = "sending"; redraw(m);
+    try { const r = await C.send(id, { body: m.body, photo: m._file, mid: m.id }); Object.assign(m, r, { _state: null }); m._file = null; }
+    catch (e) { m._state = "fail"; if (e && e.code === "size") toast("사진이 너무 커요. 다른 사진을 골라 주세요."); else if (e && e.code === "type") toast("사진 파일만 보낼 수 있어요."); }
+    redraw(m);
+  }
+  function sendNew(body, file) {
+    const m = { id: C.newId(), inquiry_id: id, sender: me, body, photo_path: null, created_at: new Date().toISOString(), _state: "sending", _file: file || null, _blob: file ? URL.createObjectURL(file) : "" };
+    add(m); toBottom(); deliver(m);
+  }
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight + 4) + "px"; };
+  ta.addEventListener("input", grow);
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); go.click(); } });
+  form.onsubmit = e => { e.preventDefault(); askPush(); const v = ta.value.trim(); if (!v) { ta.focus(); return; } ta.value = ""; grow(); sendNew(v.slice(0, 1000), null); ta.focus(); };
+  pic.onclick = () => { askPush(); menu.hidden = !menu.hidden; pic.setAttribute("aria-expanded", String(!menu.hidden)); if (!menu.hidden) ma.focus(); };
+  ma.onclick = () => { menu.hidden = true; pic.setAttribute("aria-expanded", "false"); fa.click(); };
+  mc.onclick = () => { menu.hidden = true; pic.setAttribute("aria-expanded", "false"); fc.click(); };
+  const pick = inp => () => { const f = inp.files && inp.files[0]; inp.value = ""; menu.hidden = true; if (!f) return; if (!/^image\//.test(f.type || "")) { toast("사진 파일만 보낼 수 있어요."); return; } if (f.size > 40 * 1024 * 1024) { toast("사진이 너무 커요. 다른 사진을 골라 주세요."); return; } sendNew("", f); };
+  fa.onchange = pick(fa); fc.onchange = pick(fc);
+  (async () => {
+    try { meta = await C.thread(id); } catch { meta = undefined; }
+    if (closed) return;
+    if (!meta) {
+      const gone = meta === null; nm.textContent = gone ? "볼 수 없는 대화예요" : "대화를 불러오지 못했어요"; safe.hidden = true;
+      list.append(el("p", "yjc-none", gone ? "볼 수 없는 대화예요. 이 대화에 참여한 회원만 볼 수 있어요." : "잠시 후 다시 열어 주세요."));
+      return;
+    }
+    nm.textContent = meta.other; st.textContent = (meta.owner ? "내 공간에 문의한 분 · " : "공간 주인 · ") + meta.spaceTitle; rep.hidden = false; form.hidden = false;
+    card.replaceChildren(thumb(meta.spacePhoto, meta.spaceTitle)); const ct = el("span", "yjc-card-t"); ct.append(el("b", "", meta.spaceTitle), el("small", "", meta.spaceOpen ? "공간 보기 ›" : "지금은 내려간 공간이에요")); card.append(ct);
+    if (meta.spaceOpen) card.href = "map.html?space=sv-" + encodeURIComponent(meta.spaceId); card.hidden = false;
+    if (meta.owner && meta.contact) safe.after(el("p", "yjc-contact", "문의한 분이 남긴 연락처(" + meta.method + "): " + meta.contact));
+    let rows = []; try { rows = await C.messages(id); } catch {}
+    if (closed) return;
+    const all = [first(), ...rows]; sig = all.map(m => m.id).join(","); paint(all); C.read(id);
+    if (!matchMedia("(pointer: coarse)").matches) ta.focus();
+  })();
+  return api;
+}
+/* 대화 링크(…/host.html?chat=<id>): 로그인 전이면 바로 로그인 시트 → 로그인 뒤 그 대화방(카카오 로그인은 같은 주소로 돌아옴) */
+function bootChat() {
+  const id = new URLSearchParams(location.search).get("chat");
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id) || !D().enabled) return;
+  Promise.resolve(D().ready).then(() => {
+    if (!live()) return;
+    if (D().user) { openChat(id); return; }
+    login("chat");
+    const on = e => { if (e.detail && e.detail.what === "auth" && D().user) { removeEventListener("yogi-data", on); openChat(id); } };
+    addEventListener("yogi-data", on);
+  });
+}
+/* 공간 올리기 '저장' 누를 때도 알림 권한을 그 자리에서 한 번 물음 */
+function hookSavePush() {
+  document.addEventListener("click", e => {
+    const b = e.target && e.target.closest && e.target.closest("#registerDialog button, #saveMore");
+    if (!b || /사진|다음|이전|취소|주소|닫기/.test(b.textContent || "")) return;
+    if (/저장|올리기|등록/.test(b.textContent || "")) askPush();
+  }, true);
 }
 
 /* ── 구해요 카드에 신고 버튼(board.js에서 부름) ── */
@@ -353,7 +534,7 @@ function wording() {
   set(".bd-note p", "올린 글은 모두에게 보여요. 정확한 주소는 올라가지 않아요.");
 }
 function mount() {
-  mountAccount(); mountInbox();
+  mountAccount(); mountInbox(); bootChat(); hookSavePush();
   if (D().enabled) D().ready.then(wording);
   /* 탐색 화면: 서버 공간이 있으면 '예시 공간이에요' 안내를 바꿈 */
   /* 12/20op: 공유 링크(map.html?space=sv-…)의 공간이 숨겨졌거나 지워졌으면 조용히 안내 */
@@ -374,5 +555,5 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 const bootErr = () => { const d = D(), ae = d.takeAuthError && d.takeAuthError(); if (ae) Promise.resolve(d.ready).then(() => login(null, { error: ae })); };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootErr); else bootErr();
 
-window.YogiUI = { NOTICE, login, requireLogin, inquiry, ask, report, detail, wantCard, toast, account };
+window.YogiUI = { NOTICE, login, requireLogin, inquiry, ask, report, detail, wantCard, toast, account, openChat };
 })();
