@@ -9,3 +9,6 @@ window.YOGI_OPERATOR = { name: '종합건설엘림(주)', owner: '백혜숙', bi
 
 /* 12/20 대표 지시: 예시(가짜) 공간·구해요 글은 실제 사이트에서 숨김. true로 바꾸면 다시 보임 */
 window.YOGI_SHOW_SAMPLES = false;
+
+/* 1220pu: 문의 알림(웹 푸시) 공개키 — 공개용이라 사이트에 있어도 됨. 개인키는 서버(Edge Function 시크릿)에만 */
+window.YOGI_PUSH = { vapidPublicKey: 'BJf2DsvTAUfZpMxxKuUG4uWex4z57JR0l6hPD5lC0ZUZW4i3mrD_yaotJpqGWeDEl6nL-dLxP0YJy-GrsELnL5U' };
