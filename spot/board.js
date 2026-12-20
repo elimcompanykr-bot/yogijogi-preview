@@ -39,6 +39,7 @@
     try { window.localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { mem = a.slice(); }
   }
   function seeds() {
+    if (window.YOGI_SHOW_SAMPLES === false) return [];
     var now = Date.now(), H = 3600e3, D = 24 * H;
     function s(id, ago, gu, dong, form, use, period, budget, text) {
       return { id: id, gu: gu, dong: dong, form: form, use: use, period: period, budget: budget, text: text, created: new Date(now - ago).toISOString(), sample: true };

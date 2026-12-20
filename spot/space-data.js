@@ -9,3 +9,5 @@ window.YogiSpaces=[
 ];
 /* 12/20s 예시 표시: 서버 공간과 함께 보여도 '예시'로 구분 */
 window.YogiSpaces.forEach(s=>{s.sample=true});
+
+if (window.YOGI_SHOW_SAMPLES === false) { window.YogiSampleSpaces = window.YogiSpaces; window.YogiSpaces = []; }
