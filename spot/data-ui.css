@@ -98,3 +98,6 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 .yjd-inapp{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:14px;border:2px solid var(--asp,#141416);border-radius:10px;background:#fff;font-size:14px;line-height:1.5}
 .yjd-inapp b{font-size:16px}
 .yjd-inapp .yjd-main{margin-top:6px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+
+/* 12/20 홈 헤더: 계정 버튼이 들어가면서 폰에서 넘치던 것 — 폰은 '지도에서 찾기'(하단 탭 '찾기'와 같음)를 숨김 */
+@media (max-width:767px){.h-tools .h-maplink{display:none!important}.h-tools{gap:8px}}
