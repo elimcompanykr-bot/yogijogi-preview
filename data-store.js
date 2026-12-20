@@ -445,7 +445,12 @@ window.YogiData = {
     const { error } = await client.auth.signInWithOAuth({ provider, options: opt });
     if (error) throw error;
   },
-  async signOut() { await ready; if (client) await client.auth.signOut(); },
+  async signOut() {   /* 12/20: 서버 응답과 상관없이 이 기기 로그인은 반드시 지움(로그아웃 안 되던 오류) */
+    await ready; if (!client) return;
+    try { await client.auth.signOut({ scope: "local" }); } catch (e) { warn("로그아웃", e && e.message || e); }
+    try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
+    if (user) { user = null; adminP = null; nickname = ""; inboxRows = []; emit("auth"); emit("inbox"); if (!ADMIN_PAGE) { refreshSpaces(); refreshWants(); } }
+  },
   takeAuthError() { const e = authError; authError = null; return e; },
   /* 1220kk: 카톡 앱·다른 탭에서 로그인을 마치고 돌아왔을 때 저장된 로그인을 다시 확인 */
   async recheck() {
