@@ -5,7 +5,7 @@
 window.YOGI_SUPABASE = { url: 'https://zssznhciodbilbjovkxt.supabase.co', anonKey: 'sb_publishable_urG1Uo-foVXfs9FO05sw-g_RawtxPkY' };
 
 /* 운영자 정보 — 모든 페이지 하단·약관·개인정보처리방침의 '추후 기재' 자리에 들어가요(비어 있으면 '추후 기재' 그대로). */
-window.YOGI_OPERATOR = { name: '종합건설엘림(주)', owner: '백혜숙', bizNo: '611-81-20595', address: '울산광역시 중구 다운5길 38-3', contact: '', effective: '' };   // effective = 약관 시행일(예: 2027년 1월 1일)
+window.YOGI_OPERATOR = { name: '종합건설엘림(주)', owner: '백혜숙', bizNo: '611-81-20595', address: '울산광역시 중구 다운5길 38-3', contact: '010-3389-2092 · ssaa5888@naver.com', effective: '' };   // effective = 약관 시행일(예: 2027년 1월 1일)
 
 /* 12/20 대표 지시: 예시(가짜) 공간·구해요 글은 실제 사이트에서 숨김. true로 바꾸면 다시 보임 */
 window.YOGI_SHOW_SAMPLES = false;
