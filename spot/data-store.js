@@ -99,7 +99,7 @@ function fromServerSpace(r, names) {
     outline: Y.okOutline ? (Y.okOutline(r.outline) ? r.outline : null) : (Array.isArray(r.outline) ? r.outline : null),
     photo: photos[0] || PLACEHOLDER, photos: photos.length ? photos : null,
     host: (names && names[r.owner]) || "공간 주인", note: cleanText(r.description, 300) || "편하게 물어보세요.", reply: "",
-    created: r.created_at
+    created: r.created_at, paused: r.status === "hidden"
   };
 }
 const SPACE_COLS = "id,owner,title,form_group,form,form_custom,uses,address,spot,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,land,group_key,local_id,status,created_at,space_photos(path,sort)";
@@ -130,7 +130,7 @@ function writeSync(m) { try { localStorage.setItem(SYNC_KEY, JSON.stringify(m));
 const refsOf = f => Array.isArray(f.photoKeys) && f.photoKeys.length ? f.photoKeys.slice(0, 5) : (window.Yogi ? Yogi.photosOf(f).slice(0, 5) : []);
 const refSig = r => typeof r === "string" && r.startsWith("data:") ? "d" + r.length + ":" + r.slice(-48) : String(r);
 function sigOf(f) {
-  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.outline, f.land, f.groupId, refsOf(f).map(refSig)]);
+  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.outline, f.land, f.groupId, refsOf(f).map(refSig), !!f.paused]);
 }
 function toRow(f) {
   const Y = window.Yogi, form = Y.form(f);
@@ -142,7 +142,7 @@ function toRow(f) {
     area: Number(f.area) > 0 ? Number(f.area) : null,
     price_mode: f.mode, prices: f.mode === "fixed" ? Y.prices(f) : [],
     time_kind: f.time, start_time: /^\d\d:\d\d$/.test(f.start || "") ? f.start : null, end_time: /^\d\d:\d\d$/.test(f.end || "") ? f.end : null,
-    outline: f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: "open"
+    outline: f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: f.paused ? "hidden" : "open"
   };
 }
 /* 사진 줄이기: 긴 변 1280px, JPEG 품질 0.75 (기존 등록 화면과 같은 기준) */
@@ -454,6 +454,17 @@ window.YogiData = {
     if (provider === "kakao") opt.scopes = "profile_nickname profile_image";
     const { error } = await client.auth.signInWithOAuth({ provider, options: opt });
     if (error) throw error;
+  },
+  async deleteAccount() {   /* 12/20p1: 회원 탈퇴 — 내 사진 지우고 계정 삭제(공간·문의·글은 DB에서 함께 지워짐) */
+    await ready; need(); const uid = user.id, st = client.storage.from(BUCKET);
+    try { const { data: dirs } = await st.list(uid, { limit: 200 });
+      for (const d of dirs || []) { const { data: fs } = await st.list(uid + "/" + d.name, { limit: 200 });
+        const ps = (fs || []).map(x => uid + "/" + d.name + "/" + x.name); if (ps.length) await st.remove(ps); } }
+    catch (e) { warn("사진 지우기", e && e.message || e); }
+    const { error } = await client.rpc("delete_me"); if (error) throw error;
+    try { localStorage.removeItem(SYNC_KEY); } catch {}
+    try { if (window.Yogi && Yogi.update) Yogi.update(() => []); } catch {}
+    await this.signOut();
   },
   async signOut() {   /* 12/20: 서버 응답과 상관없이 이 기기 로그인은 반드시 지움(로그아웃 안 되던 오류) */
     await ready; if (!client) return;

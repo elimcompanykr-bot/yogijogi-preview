@@ -95,3 +95,6 @@
 .bd-optrow{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px}
 .bd-optcap{font-size:13px;font-weight:800;color:var(--cem-d,#5E5A52)}
 @media(max-width:420px){.bd-optrow{grid-template-columns:1fr}}
+
+/* 12/20p1 */
+.bd-chip .bd-n{font-size:12px}

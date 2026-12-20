@@ -823,7 +823,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
   function live() {
     if (!open || !map) return;
     try { document.dispatchEvent(new CustomEvent("yj-map-live")); } catch {}
-    setStatus(providerName+" · 예시 공간","live");
+    setStatus(providerName,"live");
     if(custom){
       const vector=!!host.querySelector("canvas");
       $("r6Naver").dataset.vector=String(vector);

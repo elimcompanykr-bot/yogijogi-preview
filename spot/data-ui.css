@@ -101,3 +101,11 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 
 /* 12/20 홈 헤더: 계정 버튼이 들어가면서 폰에서 넘치던 것 — 폰은 '지도에서 찾기'(하단 탭 '찾기'와 같음)를 숨김 */
 @media (max-width:767px){.h-tools .h-maplink{display:none!important}.h-tools{gap:8px}}
+
+/* 12/20p1 검수 반영: 터치 44px, 탈퇴·송금 안내 */
+.yjd-acct{min-height:44px}
+.yjd-chip,.yjd-report{min-height:44px}
+.yjd-quit{display:block;margin:18px auto 0;padding:12px 8px;border:0;background:none;color:#6b6b70;font:600 13px var(--sans,sans-serif);text-decoration:underline;cursor:pointer}
+.yjd-safe{margin:4px 0 0;padding:10px 12px;border-radius:6px;background:#fff4f6;color:#141416;font:700 13px/1.5 var(--sans,sans-serif)}
+.yjd-link{min-height:44px;display:flex;align-items:center}
+.yj-legal a{display:inline-block;padding:12px 4px}
