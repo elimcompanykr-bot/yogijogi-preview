@@ -37,3 +37,19 @@
 .ad-confirm p{margin:0 0 16px;font-size:15px;line-height:1.55;color:#3d3b37}
 .ad-confirm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (min-width:768px){.ad-shell{padding-top:24px}.ad-h{font-size:36px}.ad-tabs{top:56px}}
+.ad-tabs{display:flex;flex-wrap:wrap}
+.ad-tabs button{padding:0 10px}
+.ad-content h2,.ad-copy-preview h2{margin:0;font-size:19px}
+.ad-fields{display:grid;gap:12px;margin:8px 0}
+.ad-field{display:grid;gap:5px;font-weight:700}
+.ad-field input,.ad-field textarea{box-sizing:border-box;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--asp,#141416);border-radius:8px;font:inherit;background:#fff;color:#141416}
+.ad-field textarea{min-height:70px;resize:vertical}
+.ad-copy-preview{margin-top:14px}
+.ad-preview-notice{padding:8px 10px;background:#F6F4EF;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:600px){.ad-fields{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){
+  .ad-page .mast-inner{gap:6px;padding-inline:10px}
+  .ad-page .yj-brand .yj-word{width:86px!important}
+  .ad-page .yj-head-tools{gap:5px}
+  .ad-page .yj-head-tools .btn,.ad-page .yjd-acct{padding-inline:8px}
+}

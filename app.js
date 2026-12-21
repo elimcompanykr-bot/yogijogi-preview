@@ -39,8 +39,8 @@ document.addEventListener("change",e=>{if(e.target.id==="providerSelect")try{ses
 document.addEventListener("yogi-r7-mode-switch",()=>{try{sessionStorage.setItem("yogi-r4-provider-switch",JSON.stringify({type,purpose,period,timeFilter,onlyFavorites,query: $("query").value,selected,areaIds:areaIds?[...areaIds]:null}));}catch{}});
 /* 같은 건물(같은 좌표) 핀: 가장 싼 대표 가격~ · N곳 */
 function formatGroup(rows){const fs=rows.map(r=>fixtures.find(f=>f.id===r.id)).filter(Boolean),paid=fs.filter(f=>f.price.mode==="paid").map(f=>f.price.amount);return (paid.length?shortWon(Math.min(...paid))+"~":fs.some(f=>f.price.mode==="free")?"무료":"가격 협의")+" 외 "+(rows.length-1)+"곳"}
-const siblingsOf=f=>fixtures.filter(g=>g.id!==f.id&&Yogi.sameBuilding(f,g));
-function onPinGroup(ids){const fs=ids.map(id=>fixtures.find(f=>f.id===id)).filter(Boolean);if(fs.length>1&&fs.every(f=>Yogi.sameCoords(f,fs[0])))openBuilding(fs);else openGroup(ids)}
+const siblingsOf=f=>f.approximate?[]:fixtures.filter(g=>!g.approximate&&g.id!==f.id&&Yogi.sameBuilding(f,g));
+function onPinGroup(ids){const fs=ids.map(id=>fixtures.find(f=>f.id===id)).filter(Boolean);if(fs.length>1&&fs.every(f=>!f.approximate&&Yogi.sameCoords(f,fs[0])))openBuilding(fs);else openGroup(ids)}
 /* 같은 건물 공간 고르기 시트(휴대폰은 아래에서, PC는 가운데 작은 창) */
 function openBuilding(list){
  let d=$("bldSheet");if(!d){d=create("dialog","yj-bld");d.id="bldSheet";d.setAttribute("aria-labelledby","bldTitle");document.body.append(d);d.addEventListener("click",e=>{if(e.target===d)d.close()})}
@@ -95,7 +95,7 @@ function select(id,{keepGroup=false}={}){
  for(const p of pins.values())p.setAttribute("aria-pressed",String(p.dataset.ids.split(",").includes(selected)));
  const f=shown.find(x=>x.id===selected);
  $("mapPreview").hidden=!f;$("resetSelection").hidden=!f&&!groupIds.length;
- $("mapInfo").textContent=f?"선택한 공간":groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":!fixtures.length&&!PREVIEW?"아직 올라온 공간이 없어요":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
+ $("mapInfo").textContent=f?(f.approximate?"대략적인 위치":"선택한 공간"):groupIds.length?groupIds.length+"개 공간 · 같은 위치":scoped().length?scoped().length+"개 공간":!fixtures.length&&!PREVIEW?"아직 올라온 공간이 없어요":locationMode?"주변에 등록된 공간이 없어요":"조건에 맞는 공간이 없어요.";
  if(f){sheet(true);if($("mapPreview").dataset.id!==f.id){const photo=create("div","preview-photo");const previewImage=makeImage(f);previewImage.loading="eager";photo.append(previewImage);const body=create("div","preview-body");body.append(create("p","type",(f.mine?"내 공간 · ":"")+Yogi.formLabel(f)+(Yogi.usesText(f)?" · "+Yogi.usesText(f):"")),create("h3","",Yogi.titleSpot(f)),priceEl("p","card-price",f.price),create("p","meta",Yogi.address(f)),create("p","meta",Yogi.schedule(f)));const actions=create("div","preview-actions");const b=create("button","btn primary",Yogi.located(f)?"공간 자세히 보기":"상세 보기 · 지도 위치 없음");b.type="button";b.onclick=()=>openDetail(f);actions.append(b);/* 12/20m: 고른 공간 카드 오른쪽 위 — 관심·공유(상세와 같은 아이콘) */const icons=create("div","yj-pv-icons");icons.append(favoriteButton(f,"favorite-toggle yj-pv-fav"),Yogi.shareButton(f,"yj-pv-share"));$("mapPreview").replaceChildren(photo,body,actions,icons);$("mapPreview").dataset.id=f.id;}const card=cards.get(f.id);if(document.body.dataset.view==="map"&&card&&matchMedia("(min-width:768px)").matches)card.scrollIntoView({block:"nearest",inline:"nearest"});}
  else {$("mapPreview").replaceChildren();delete $("mapPreview").dataset.id;}
  updateMapList();

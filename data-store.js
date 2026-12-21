@@ -43,8 +43,16 @@ try {
 function fillOperator() {
   const op = window.YOGI_OPERATOR || {};
   for (const el of document.querySelectorAll("[data-op]")) {
-    const v = op[el.dataset.op];
-    if (typeof v === "string" && v.trim()) el.textContent = v.trim();
+    const key = el.dataset.op;
+    const contact = typeof op.contact === "string" ? op.contact : "";
+    const v = typeof op[key] === "string" ? op[key].trim() : "";
+    if (key === "phone") {
+      const digits = v.replace(/[ .()-]/g, "");
+      if (/^\+?\d{7,15}$/.test(digits)) { el.textContent = v; el.href = "tel:" + digits; }
+    } else if (key === "email") {
+      const email = v || contact.match(/[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || "";
+      if (/^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) { el.textContent = email; el.href = "mailto:" + email; }
+    } else if (v) el.textContent = v;
   }
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillOperator); else fillOperator();
@@ -83,6 +91,13 @@ function photoUrl(p) {
   if (/^https?:\/\//.test(p)) return p;
   return BASE + "/storage/v1/object/public/" + BUCKET + "/" + p.split("/").map(encodeURIComponent).join("/");
 }
+function bucketPhotoPath(value) {
+  if (typeof value !== "string" || !value) return "";
+  if (!/^https?:\/\//.test(value)) return value;
+  const prefix = BASE + "/storage/v1/object/public/" + BUCKET + "/";
+  if (!value.startsWith(prefix)) return "";
+  try { return decodeURIComponent(value.slice(prefix.length).split(/[?#]/)[0]); } catch { return ""; }
+}
 function fromServerSpace(r, names) {
   const Y = window.Yogi || {};
   const photos = (Array.isArray(r.space_photos) ? r.space_photos : []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).map(x => photoUrl(x.path)).filter(Boolean).slice(0, 5);
@@ -94,14 +109,14 @@ function fromServerSpace(r, names) {
     title: cleanText(r.title, 60) || "빈자리", form, formCustom: cleanText(r.form_custom, 20) || null, uses, purpose: uses[0] || "",
     type: (Y.FORM_TYPE && Y.FORM_TYPE[form]) || "기타 공간",
     address: cleanText(r.address, 100), spot: cleanText(r.spot, 20) || null,
-    coords: located ? [r.lat, r.lng] : null, area: Number(r.area) > 0 ? Number(r.area) : null,
+    coords: located ? [r.lat, r.lng] : null, approximate: !r.owner, area: Number(r.area) > 0 ? Number(r.area) : null,
     mode: ["fixed", "free", "negotiable"].includes(r.price_mode) ? r.price_mode : "negotiable",
     prices: Array.isArray(r.prices) ? r.prices.filter(p => p && Y.UNITS && Y.UNITS.includes(p.unit) && Number.isInteger(p.price) && p.price > 0) : [],
     time: ["평일", "주말", "상시", "협의"].includes(r.time_kind) ? r.time_kind : "협의",
     start: r.start_time || "", end: r.end_time || "",
     outline: Y.okOutline ? (Y.okOutline(r.outline) ? r.outline : null) : (Array.isArray(r.outline) ? r.outline : null),
     photo: photos[0] || PLACEHOLDER, photos: photos.length ? photos : null,
-    host: (names && names[r.owner]) || "공간 주인", note: cleanText(r.description, 300) || "편하게 물어보세요.", reply: "",
+    host: cleanText(r.host_name, 20) || (names && names[r.owner]) || "공간 주인", note: cleanText(r.description, 300) || "편하게 물어보세요.", reply: "",
     created: r.created_at, paused: r.status === "hidden"
   };
 }
@@ -117,11 +132,9 @@ async function nicknames(ids) {
 }
 async function refreshSpaces() {
   if (!client || !window.Yogi) return;     // 구해요 화면처럼 공간 목록을 안 쓰는 화면은 안 읽음
-  const { data, error } = await client.from("spaces").select("*,space_photos(path,sort)").eq("status", "open").order("created_at", { ascending: false }).limit(300);
+  const { data, error } = await client.from("spaces_public").select("id,title,form,form_custom,uses,address,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,created_at,host_name,mine,space_photos").order("created_at", { ascending: false }).limit(300);
   if (error) { warn("공간 목록", error.message); return; }
-  const others = (data || []).filter(r => r.hidden !== true && (!user || r.owner !== user.id));   // 숨긴 공간은 운영자 계정에서도 일반 목록엔 안 보임
-  const names = await nicknames(others.map(r => r.owner));
-  spaceRows = others.map(r => fromServerSpace(r, names));
+  spaceRows = (data || []).filter(r => !r.mine).map(r => fromServerSpace(r, {}));
   pokeListings(); emit("spaces");
 }
 /* 다른 화면(app.js·host.js)은 Yogi.onChange(storage 이벤트)로 다시 그림 */
@@ -161,9 +174,9 @@ async function srcOfRef(ref) {
   if (P && P.isKey(ref)) { await P.load([ref]); const h = P.hydrate({ photoKeys: [ref] }); return h.photo || null; }
   return typeof ref === "string" ? ref : null;
 }
-async function uploadPhoto(src, sid, i) {
+async function uploadPhoto(src) {
   const blob = await shrink(src);
-  const path = user.id + "/" + sid + "/" + Date.now().toString(36) + "-" + i + ".jpg";
+  const path = "published/" + crypto.randomUUID().replaceAll("-", "") + ".jpg";
   const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
   if (error) throw error;
   return path;
@@ -184,22 +197,26 @@ async function pushSpace(f, prev) {
   /* 사진: 이미 올린 건 다시 안 올림 */
   const oldPaths = (prev && prev.sid === sid && prev.paths) || {}, paths = {}, list = [];
   const refs = refsOf(f);
-  for (let i = 0; i < refs.length; i++) {
-    const ref = refs[i];
-    if (oldPaths[refSig(ref)]) { paths[refSig(ref)] = oldPaths[refSig(ref)]; list.push(oldPaths[refSig(ref)]); continue; }
-    if (typeof ref === "string" && /^https?:\/\//.test(ref)) { paths[refSig(ref)] = ref; list.push(ref); continue; }   // 이미 서버 사진
-    try {
-      const src = await srcOfRef(ref); if (!src) continue;
-      const p = await uploadPhoto(src, sid, i); paths[refSig(ref)] = p; list.push(p);
-    } catch (e) { warn("사진 올리기", e && e.message || e); }
+  try {
+    for (const ref of refs) {
+      const key = refSig(ref);
+      const stored = bucketPhotoPath(oldPaths[key]) ||
+        (typeof ref === "string" && /^https?:\/\//.test(ref) ? bucketPhotoPath(ref) : "");
+      if (stored) { paths[key] = stored; list.push(stored); continue; }
+      const src = await srcOfRef(ref);
+      if (!src) throw Error("사진을 불러오지 못했어요.");
+      const path = await uploadPhoto(src);
+      paths[key] = path;
+      list.push(path);
+    }
+    const { error } = await client.rpc("replace_space_photos", { p_space: sid, p_paths: list });
+    if (error) throw error;
+  } catch (error) {
+    // A failed response can follow a committed transaction. Keep uploaded
+    // files intact until owner-scoped reconciliation confirms they are unused.
+    warn("사진 목록 저장", error && error.message || error);
+    return { sid, paths: { ...oldPaths, ...paths }, pendingPhotos: true };
   }
-  await client.from("space_photos").delete().eq("space_id", sid);
-  if (list.length) {
-    const { error } = await client.from("space_photos").insert(list.map((p, i) => ({ space_id: sid, owner: user.id, path: p, sort: i })));
-    if (error) warn("사진 목록", error.message);
-  }
-  const gone = Object.values(oldPaths).filter(p => !list.includes(p) && !/^https?:/.test(p));
-  if (gone.length) client.storage.from(BUCKET).remove(gone).catch(() => {});
   return { sid, paths };
 }
 let syncing = false, again = false, syncT = null;
@@ -228,9 +245,9 @@ async function syncAll() {
       seen.add(f.id);
       const sig = sigOf(f), m = map[f.id];
       if (m && m.skip) continue;
-      if (m && m.uid === user.id && m.sig === sig) continue;
+      if (m && m.uid === user.id && m.sig === sig && !m.pendingPhotos) continue;
       if (m && m.uid !== user.id) continue;      // 다른 계정이 올린 기기 공간은 건드리지 않음
-      try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths }; writeSync(map); }
+      try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths, pendingPhotos: !!r.pendingPhotos }; writeSync(map); }
       catch (e) { warn("공간 올리기", e && e.message || e); }
     }
     for (const id of Object.keys(map)) {
@@ -277,13 +294,13 @@ async function pullMine() {
 /* ── 구해요 ── */
 function fromServerWant(r) {
   return { id: "sw-" + r.id, sid: r.id, server: true, gu: r.gu, dong: r.dong, form: r.form, use: r.use_type, period: r.period,
-    budget: Number.isInteger(r.budget) && r.budget > 0 ? r.budget : null, text: cleanText(r.body, 60), created: r.created_at, sample: false, mine: !!user && r.author === user.id };
+    budget: Number.isInteger(r.budget) && r.budget > 0 ? r.budget : null, text: cleanText(r.body, 60), created: r.created_at, sample: false, mine: r.mine === true || (!!user && r.author === user.id) };
 }
 async function refreshWants() {
   if (!client) return;
-  const { data, error } = await client.from("wants").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await client.from("wants_public").select("id,gu,dong,form,use_type,period,budget,body,created_at,mine").order("created_at", { ascending: false }).limit(200);
   if (error) { warn("구해요 목록", error.message); return; }
-  wantRows = (data || []).filter(r => r.hidden !== true).map(fromServerWant); emit("wants");
+  wantRows = (data || []).map(fromServerWant); emit("wants");
 }
 
 /* ── 받은 문의 ── */
@@ -336,9 +353,17 @@ let adminP = null, adminUid = null;
 function isAdmin() {
   if (!client || !user) return Promise.resolve(false);
   if (adminP && adminUid === user.id) return adminP;
-  adminUid = user.id;
-  adminP = client.rpc("is_admin").then(({ data, error }) => { if (error) { warn("운영자 확인", error.message); return false; } return data === true; }, () => false);
-  return adminP;
+  const id = user.id;
+  adminUid = id;
+  const failed = error => {
+    if (adminP === request) adminP = null;
+    if (error?.message) warn("운영자 확인", error.message);
+    return false;
+  };
+  const request = client.rpc("is_admin").then(({ data, error }) =>
+    error ? failed(error) : user?.id === id && data === true, failed);
+  adminP = request;
+  return request;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function needAdmin() {
@@ -352,7 +377,27 @@ async function byIds(table, cols, ids) {
   const rows = chk(await client.from(table).select(cols).in("id", ids.slice(0, 200)));
   return Object.fromEntries(rows.map(r => [r.id, r]));
 }
+const SITE_CONTENT_COLS = "headline_first,headline_second,intro,notice,revision";
 const adminApi = {
+  async siteContent() {
+    await needAdmin();
+    const rows = chk(await client.from("site_content").select("state," + SITE_CONTENT_COLS));
+    return { draft: rows.find(r => r.state === "draft"), published: rows.find(r => r.state === "published") };
+  },
+  async saveSiteDraft(fields, revision) {
+    await needAdmin();
+    const changes = { headline_first: fields.headline_first, headline_second: fields.headline_second,
+      intro: fields.intro, notice: fields.notice, revision: revision + 1 };
+    const records = chk(await client.from("site_content").update(changes).eq("state", "draft")
+      .eq("revision", revision).select(SITE_CONTENT_COLS));
+    if (records.length !== 1) throw Error("다른 화면에서 초안이 바뀌었어요. 다시 열어 주세요.");
+    return records[0];
+  },
+  async publishSiteDraft(revision) {
+    await needAdmin();
+    const { error } = await client.rpc("publish_site_content", { expected_revision: revision });
+    if (error) throw error;
+  },
   async reports() {
     await needAdmin();
     const rows = chk(await client.from("reports").select("id,reporter,target_type,target_id,reason,detail,status,created_at").order("created_at", { ascending: false }).limit(300));
@@ -449,14 +494,23 @@ window.YogiData = {
   unread: () => threadRows.reduce((n, t) => n + t.unread, 0),
   refresh: () => Promise.allSettled([refreshSpaces(), refreshWants(), refreshInbox()]),
   async isAdmin() { await ready; return isAdmin(); },
+  async publicSiteContent() {
+    if (!(await ready) || !client) return null;
+    return chk(await client.from("site_content").select(SITE_CONTENT_COLS).eq("state", "published"))[0] || null;
+  },
   admin: adminApi,
   sync: () => syncAll(),
   photoUrl, shrink,
-  /* 12/20kt: 카카오 회원이 카톡 알림(나에게 보내기) 준비가 됐는지. 확인 실패 시엔 막지 않음 */
-  async kakaoMsgOk() {
-    await ready; if (!client || !user) return true;
-    if (!(user.app_metadata && user.app_metadata.provider === "kakao")) return true;
-    try { const { data, error } = await client.rpc("kakao_msg_ok"); return error ? true : !!data; } catch { return true; }
+  async kakaoConsentStatus() {
+    await ready;
+    if (!client || !user) return "unavailable";
+    const account = user;
+    if (account.app_metadata?.provider !== "kakao") return "ready";
+    try {
+      const { data, error } = await client.rpc("kakao_msg_ok");
+      if (error || user?.id !== account.id || typeof data !== "boolean") return "unavailable";
+      return data ? "ready" : "required";
+    } catch { return "unavailable"; }
   },
   async signIn(provider) {
     await ready; if (!client) throw Error("서버에 연결되지 않았어요.");
@@ -472,6 +526,19 @@ window.YogiData = {
       for (const d of dirs || []) { const { data: fs } = await st.list(uid + "/" + d.name, { limit: 200 });
         const ps = (fs || []).map(x => uid + "/" + d.name + "/" + x.name); if (ps.length) await st.remove(ps); } }
     catch (e) { warn("사진 지우기", e && e.message || e); }
+    try {
+      const pageSize = 100;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await client.from("space_photos").select("path")
+          .eq("owner", uid).like("path", "published/%").order("id").range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        if (data.length) {
+          const { error: removeError } = await st.remove(data.map(row => row.path));
+          if (removeError) throw removeError;
+        }
+        if (data.length < pageSize) break;
+      }
+    } catch (e) { warn("사진 지우기", e && e.message || e); }
     try { const cs = client.storage.from(CHAT_BUCKET);   /* 1220ch: 내가 보낸 채팅 사진 */
       for (const t of threadRows) { const { data: fs } = await cs.list(t.id, { limit: 500 }); const ps = (fs || []).map(x => t.id + "/" + x.name); if (ps.length) await cs.remove(ps); } }
     catch (e) { warn("채팅 사진 지우기", e && e.message || e); }

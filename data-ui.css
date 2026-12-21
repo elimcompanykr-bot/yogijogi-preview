@@ -177,3 +177,10 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 .yjc-side time{font-size:11px;color:#6b675f}
 .yjc-unread{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#FF2D87;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 .yjc-mini{margin:4px 0 6px}
+.yjd-admin-head{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 9px;border:1px solid currentColor;border-radius:8px;white-space:nowrap;text-decoration:none;font-weight:800}
+.yjd-admin-head[hidden]{display:none}
+.h-notice{max-width:56ch;border-left:3px solid #FF2D87;padding-left:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:360px){
+  .yj-home .h-tools{gap:4px}
+  .yj-home .yjd-admin-head,.yj-home .yjd-acct{padding-inline:6px}
+}

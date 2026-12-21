@@ -183,8 +183,26 @@ function mountAccount() {
   const sync = () => { const u = D().user; b.textContent = u ? u.nickname.slice(0, 6) : "로그인"; b.setAttribute("aria-label", u ? "내 계정 · " + u.nickname : "로그인");
     const n = D().unread ? D().unread() : 0; if (n) { const s = el("span", "yjd-badge", String(n > 99 ? "99+" : n)); s.setAttribute("aria-label", "안 읽은 문의 " + n + "개"); b.append(s); } };
   b.onclick = () => D().user ? account() : login();
-  tools.prepend(b); sync();
-  addEventListener("yogi-data", e => { if (["auth", "inbox"].includes(e.detail && e.detail.what)) sync(); });
+  const operation = adminLink();
+  operation.classList.add("yjd-admin-head");
+  operation.textContent = "운영";
+  operation.setAttribute("aria-label", "운영 메뉴");
+  tools.prepend(b);
+  if (!document.body.classList.contains("ad-page")) tools.prepend(operation);
+  function syncOperation() {
+    if (!operation.isConnected) return;
+    const d = D(), id = d.user?.id;
+    operation.hidden = true;
+    if (id) d.isAdmin().then(ok => {
+      if (D().user?.id === id) operation.hidden = !ok;
+    }).catch(() => {});
+  }
+  sync(); syncOperation();
+  addEventListener("yogi-data", e => {
+    const kind = e.detail?.what;
+    if (["auth", "inbox"].includes(kind)) sync();
+    if (["auth", "admin"].includes(kind)) syncOperation();
+  });
 }
 
 const adminLink = () => { const a = el("a", "yjd-link yjd-admin-link", "운영 화면 열기"); a.href = "admin.html"; return a; };
@@ -320,7 +338,7 @@ function mountInbox() {
   addEventListener("yogi-data", e => { if (["auth", "inbox"].includes(e.detail && e.detail.what)) render(); });
   /* 12/20op: 운영자면 '내 공간' 탭 맨 위에 운영 진입점 */
   const op = el("a", "yjd-admin-card"); op.id = "yjdAdminEntry"; op.href = "admin.html"; op.hidden = true;
-  op.append(el("b", "", "운영"), el("span", "", "신고·공간·구해요·회원 관리"));
+  op.append(el("b", "", "운영"), el("span", "", "웹 콘텐츠·신고·공간·구해요·회원 관리"));
   panel.insertBefore(op, sec);
   const opSync = () => { const d = D(); if (!d.isAdmin || !d.user) { op.hidden = true; return; } d.isAdmin().then(ok => { op.hidden = !ok; }).catch(() => { op.hidden = true; }); };
   opSync();
@@ -512,28 +530,30 @@ function bootChat() {
     addEventListener("yogi-data", on);
   });
 }
-/* 공간 올리기 '저장' 누를 때도 알림 권한을 그 자리에서 한 번 물음 */
-let kakaoNeed = false;   /* 12/20kt: 공간 주인 카톡 알림 동의 필수 */
-const syncKakaoNeed = () => { kakaoNeed = false; if (D().user && D().kakaoMsgOk) D().kakaoMsgOk().then(ok => { kakaoNeed = !ok; }).catch(() => {}); };
-function kakaoConsent(after) {
+/* 등록 제출 직전에 현재 계정의 동의를 확인한다. */
+function kakaoConsent() {
   return sheet("카톡 알림 켜기", b => {
     b.append(el("p", "yjd-lead", "문의가 오면 카톡으로 바로 알려 드려요"),
       el("p", "yjd-hint", "공간을 올리는 분은 꼭 켜야 해요. 카카오 화면에서 ‘카카오톡 메시지 전송’에 동의하면 하던 화면으로 돌아와요."));
     const go = el("button", "yjd-main", "카카오로 동의하기"); go.type = "button";
     go.onclick = async () => { go.disabled = true; try { await D().signIn("kakao"); } catch { go.disabled = false; toast("카카오 화면을 열지 못했어요. 잠시 후 다시 눌러 주세요."); } };
     b.append(go);
-    if (after) { const later = el("button", "yjd-sub-btn", "나중에"); later.type = "button"; later.onclick = () => { if (openSheet) openSheet.close(); }; b.append(later); }
   }, { id: "yjdKakaoMsg" });
 }
-function hookSavePush() {
-  if (D().enabled) { syncKakaoNeed(); addEventListener("yogi-data", e => { if (e.detail && e.detail.what === "auth") syncKakaoNeed(); }); }
-  document.addEventListener("click", e => {
-    const b = e.target && e.target.closest && e.target.closest("#registerDialog button, #saveMore");
-    if (!b || /사진|다음|이전|취소|주소|닫기/.test(b.textContent || "")) return;
-    if (!/저장|올리기|등록/.test(b.textContent || "")) return;
-    if (kakaoNeed) { e.preventDefault(); e.stopImmediatePropagation(); kakaoConsent(false); return; }
-    askPush();
-  }, true);
+async function checkRegistration() {
+  const d = D();
+  if (!d.configured) return true;
+  await d.ready;
+  if (!d.online) {
+    toast("서버에 연결하지 못했어요. 작성한 내용을 두고 잠시 후 다시 눌러 주세요.");
+    return false;
+  }
+  if (!(await requireLogin("register"))) return false;
+  const state = await d.kakaoConsentStatus();
+  if (state === "required") kakaoConsent();
+  if (state === "unavailable") toast("카톡 알림 동의를 확인하지 못했어요. 잠시 후 다시 눌러 주세요.");
+  if (state === "ready") askPush();
+  return state === "ready";
 }
 
 /* ── 구해요 카드에 신고 버튼(board.js에서 부름) ── */
@@ -549,8 +569,18 @@ function wording() {
   set(".bd-note p", "올린 글은 모두에게 보여요. 정확한 주소는 올라가지 않아요.");
 }
 function mount() {
-  mountAccount(); mountInbox(); bootChat(); hookSavePush();
+  mountAccount(); mountInbox(); bootChat();
   if (D().enabled) D().ready.then(wording);
+  const copyFields = [...document.querySelectorAll("[data-site-copy]")];
+  if (copyFields.length && D().publicSiteContent) D().publicSiteContent().then(copy => {
+    if (!copy) return;
+    for (const node of copyFields) {
+      const key = node.dataset.siteCopy;
+      const value = typeof copy[key] === "string" ? copy[key].trim() : "";
+      if (value && node.textContent !== value) node.textContent = value;
+      if (key === "notice") node.hidden = !value;
+    }
+  }).catch(() => {});
   /* 탐색 화면: 서버 공간이 있으면 '예시 공간이에요' 안내를 바꿈 */
   /* 12/20op: 공유 링크(map.html?space=sv-…)의 공간이 숨겨졌거나 지워졌으면 조용히 안내 */
   const want = new URLSearchParams(location.search).get("space");
@@ -570,5 +600,5 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 const bootErr = () => { const d = D(), ae = d.takeAuthError && d.takeAuthError(); if (ae) Promise.resolve(d.ready).then(() => login(null, { error: ae })); };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootErr); else bootErr();
 
-window.YogiUI = { NOTICE, login, requireLogin, inquiry, ask, report, detail, wantCard, toast, account, openChat };
+window.YogiUI = { NOTICE, login, requireLogin, inquiry, ask, report, detail, checkRegistration, wantCard, toast, account, openChat };
 })();
