@@ -32,7 +32,7 @@ else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.ht
 <link rel="stylesheet" href="spot.css?rev=1220w">
 <link rel="icon" href="favicon.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
 <script src="spot.js?rev=1220s"></script>
-<link rel="stylesheet" href="mobile.css?rev=1220p1"><link rel="stylesheet" href="data-ui.css?rev=r32">
+<link rel="stylesheet" href="mobile.css?rev=1220p1"><link rel="stylesheet" href="data-ui.css?rev=r37">
 <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body class="yj-home">
@@ -41,6 +41,7 @@ else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.ht
   <header class="h-head">
     <a href="index.html" class="yj-brand" aria-label="요기조기 첫 페이지"><img class="yj-sym" src="assets/spot-mark.svg" width="30" height="30" alt=""><img class="yj-word" src="assets/logo-con.png" width="600" height="94" alt="YOGIJOGI"></a>
     <div class="h-tools"><span data-yj-sound></span><button type="button" class="yj-share-ic h-share" id="siteShare" aria-label="요기조기 사이트 공유" title="공유"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.5"/></svg></button><a class="h-maplink" href="map.html?provider=naver&amp;view=map&amp;style=default&amp;entry=home&amp;rev=23">지도에서 찾기</a></div>
+    <a href="admin.html" class="yjd-admin-head h-operations" hidden>운영 관리</a>
   </header>
   <section class="h-hero" aria-labelledby="introTitle">
     <h1 id="introTitle" class="yj-kr"><span class="yj-rise" data-site-copy="headline_first">비어 있는 곳,</span><br><span class="yj-rise d1" data-site-copy="headline_second"><em>필요한 곳</em>으로.</span></h1>
@@ -92,5 +93,5 @@ else if(["fromMap","purpose","view"].some(k=>p.has(k))) location.replace("map.ht
 </main>
 <div class="yj-band" aria-hidden="true"><div class="yj-ticker"><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span><span>빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 · 빈자리만 핑크로 · 주차 · 창고 · 무인판매 · 촬영 · 필요한 시간만큼 ·&nbsp;</span></div></div>
 <script>/* 12/20m 사이트 공유: 휴대폰 공유 창 → 안 되면 링크 복사 + 알림 */document.getElementById("siteShare").addEventListener("click",async()=>{const url="https://yogijogi.kr/",d={title:"요기조기 · 필요한 만큼, 가까운 빈자리",text:"올리는 사람도 설레게. 찾는 사람도 설레게.",url};if(navigator.share){try{await navigator.share(d);return}catch(e){if(e&&e.name==="AbortError")return}}let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch{}let t=document.getElementById("yjShareToast");if(!t){t=document.createElement("div");t.id="yjShareToast";t.className="yj-share-toast";t.setAttribute("role","status");document.body.append(t)}t.textContent=ok?"링크를 복사했어요":url;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>{t.hidden=true},2400)});</script>
-<script src="config.js?rev=1220pu" defer></script><script src="data-store.js?rev=r32" defer></script><script src="data-ui.js?rev=r32" defer></script><script src="mobile.js?rev=1220kk" defer></script></body>
+<script src="config.js?rev=1220pu" defer></script><script src="data-store.js?rev=r32" defer></script><script src="data-ui.js?rev=r37" defer></script><script src="mobile.js?rev=1220kk" defer></script></body>
 </html>

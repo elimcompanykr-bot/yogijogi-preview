@@ -179,7 +179,14 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
 .yjc-mini{margin:4px 0 6px}
 .yjd-admin-head{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 9px;border:1px solid currentColor;border-radius:8px;white-space:nowrap;text-decoration:none;font-weight:800}
 .yjd-admin-head[hidden]{display:none}
+.h-operations:not([hidden]){flex:none;min-width:44px;padding-inline:12px;border-color:#141416;background:#141416;color:#fff;font-size:14px}
+.h-operations:focus-visible{outline:2px solid #141416;outline-offset:3px}
+.h-head:has(.h-operations:not([hidden])) .h-tools{margin-inline-start:auto}
 .h-notice{max-width:56ch;border-left:3px solid #FF2D87;padding-left:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:560px){
+  .h-head:has(.h-operations:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:0;height:auto;min-height:64px;padding-block:10px}
+  .h-operations:not([hidden]){grid-column:2;justify-self:end}
+}
 @media(max-width:360px){
   .yj-home .h-tools{gap:4px}
   .yj-home .yjd-admin-head,.yj-home .yjd-acct{padding-inline:6px}

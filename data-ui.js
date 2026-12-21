@@ -183,18 +183,24 @@ function mountAccount() {
   const sync = () => { const u = D().user; b.textContent = u ? u.nickname.slice(0, 6) : "로그인"; b.setAttribute("aria-label", u ? "내 계정 · " + u.nickname : "로그인");
     const n = D().unread ? D().unread() : 0; if (n) { const s = el("span", "yjd-badge", String(n > 99 ? "99+" : n)); s.setAttribute("aria-label", "안 읽은 문의 " + n + "개"); b.append(s); } };
   b.onclick = () => D().user ? account() : login();
-  const operation = adminLink();
-  operation.classList.add("yjd-admin-head");
-  operation.textContent = "운영";
-  operation.setAttribute("aria-label", "운영 메뉴");
   tools.prepend(b);
-  if (!document.body.classList.contains("ad-page")) tools.prepend(operation);
+  let operation = document.querySelector(".h-operations");
+  if (!operation && !document.body.classList.contains("ad-page")) {
+    operation = adminLink();
+    operation.classList.add("yjd-admin-head");
+    operation.textContent = "운영";
+    operation.setAttribute("aria-label", "운영 메뉴");
+    operation.hidden = true;
+    tools.prepend(operation);
+  }
+  let operationCheck = 0;
   function syncOperation() {
-    if (!operation.isConnected) return;
+    if (!operation) return;
+    const check = ++operationCheck;
     const d = D(), id = d.user?.id;
     operation.hidden = true;
-    if (id) d.isAdmin().then(ok => {
-      if (D().user?.id === id) operation.hidden = !ok;
+    if (id && d.isAdmin) d.isAdmin().then(ok => {
+      if (check === operationCheck && D().user?.id === id) operation.hidden = ok !== true;
     }).catch(() => {});
   }
   sync(); syncOperation();
