@@ -1,6 +1,6 @@
 /* 요기조기 운영 화면 — admin.js (12/20op)
    - 운영자 판단은 서버 is_admin()(YogiData.isAdmin). 아니면 '권한이 없어요'만 보이고 목록은 하나도 안 읽음.
-   - 탭: 웹 콘텐츠 · 신고 · 공간 · 구해요 · 회원. 한 번에 한 탭만 그림. 실제 권한은 DB 정책(admin.sql)이 막음. */
+   - 운영 메뉴와 하위 카테고리는 서버 권한 확인 후 표시한다. */
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -10,8 +10,8 @@ const toast = m => { if (window.YogiUI && YogiUI.toast) YogiUI.toast(m); };
 const day = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("ko-KR", { year: "2-digit", month: "numeric", day: "numeric" }); };
 const TYPE = { space: "공간", want: "구해요", inquiry: "문의" };
 const state = $("adState"), app = $("adApp"), panel = $("adPanel");
-let tab = "content", seq = 0;
-const filters = { reports: "open", spaces: "all", wants: "all" };
+let tab = "overview", seq = 0, canLeave = null;
+const filters = { spaces: "all", wants: "all" };
 
 function show(msg, btn) {
   app.hidden = true; state.hidden = false; state.replaceChildren(el("span", "", msg));
@@ -49,9 +49,8 @@ function empty(text) { return el("p", "ad-empty", text); }
 /* ── 신고 ── */
 async function reports(my) {
   const rows = await D().admin.reports(); if (my !== seq) return;
-  const open = rows.filter(r => !r.done).length, n = $("n-reports");
-  n.hidden = !open; n.textContent = String(open); n.setAttribute("aria-label", "처리 안 한 신고 " + open + "개");
-  const list = rows.filter(r => filters.reports === "open" ? !r.done : r.done);
+  const open = rows.filter(r => !r.done).length;
+  const list = rows.filter(r => tab === "reports" ? !r.done : r.done);
   const box = el("ul", "ad-list");
   for (const r of list) {
     const li = item(r.done);
@@ -66,8 +65,8 @@ async function reports(my) {
       row.append(act("이 " + (r.type === "want" ? "글" : "공간") + " 숨기기", "", async () => { await D().admin.setHidden(r.type, r.targetId, true); toast("숨겼어요. 다른 사람에게 안 보여요."); draw(); }));
     li.append(row); box.append(li);
   }
-  panel.replaceChildren(seg("reports", [["open", "접수 " + open], ["done", "처리완료 " + (rows.length - open)]]),
-    list.length ? box : empty(filters.reports === "open" ? "새 신고가 없어요." : "처리한 신고가 없어요."));
+  panel.replaceChildren(el("p", "ad-meta", "접수 " + open + "건 · 완료 " + (rows.length - open) + "건"),
+    list.length ? box : empty(tab === "reports" ? "접수된 신고가 없어요." : "처리한 신고가 없어요."));
 }
 
 /* ── 공간 ── */
@@ -119,7 +118,8 @@ async function wants(my) {
 
 /* ── 회원 ── */
 async function members(my) {
-  const rows = await D().admin.members(); if (my !== seq) return;
+  const all = await D().admin.members(); if (my !== seq) return;
+  const rows = tab === "roles" ? all.filter(r => r.isAdmin) : all;
   const box = el("ul", "ad-list");
   for (const r of rows) {
     const li = item(r.banned);
@@ -148,98 +148,216 @@ async function members(my) {
   panel.replaceChildren(el("p", "ad-more", "회원 " + rows.length + "명"), rows.length ? box : empty("아직 회원이 없어요."));
 }
 
-const CONTENT_FIELDS = [
-  ["headline_first", "홈 제목 첫 줄", 24, "비어 있는 곳,"],
-  ["headline_second", "홈 제목 둘째 줄", 24, "필요한 곳으로."],
-  ["intro", "홈 소개 문구", 120, "남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰세요."],
-  ["notice", "홈 공지", 160, ""]
-];
-async function content(my) {
-  const loaded = await D().admin.siteContent();
-  if (my !== seq) return;
-  if (!loaded.draft || !loaded.published) {
-    panel.replaceChildren(empty("웹 콘텐츠 설정을 불러오지 못했어요."));
+const SECTIONS = {
+  home: {
+    title: "홈", revision: "revision", help: "공란은 기본 문구를 사용해요.",
+    fields: [
+      ["headline_first", "홈 제목 첫 줄", 24, "비어 있는 곳,"],
+      ["headline_second", "홈 제목 둘째 줄", 24, "필요한 곳으로."],
+      ["intro", "홈 소개 문구", 120, "남는 공간은 빌려주고, 필요한 공간은 필요한 시간만큼 빌려 쓰세요."],
+    ],
+  },
+  notice: {
+    title: "공지", revision: "notice_revision", help: "홈에 표시할 공지예요. 비운 뒤 게시하면 숨겨져요.",
+    fields: [["notice", "공지 문구", 160, ""]],
+  },
+};
+
+function matches(section, a, b) {
+  return SECTIONS[section].fields.every(([key]) => a[key] === b[key]);
+}
+
+function showCopy(container, section, values) {
+  const copy = SECTIONS[section].fields.map(([key, , , fallback]) => values[key] || fallback);
+  if (section === "notice") {
+    container.append(copy[0] ? el("p", "ad-preview-notice", copy[0]) : el("p", "ad-meta", "표시할 공지가 없어요."));
     return;
   }
-  let draft = loaded.draft, published = loaded.published;
+  container.append(el("p", "ad-title", copy[0]), el("p", "ad-title", copy[1]), el("p", "ad-meta", copy[2]));
+}
+
+async function content(my) {
+  const section = tab, def = SECTIONS[section];
+  const loaded = await D().admin.siteContent();
+  if (my !== seq) return;
+  if (!loaded.draft || !loaded.published) throw Error("Missing content rows");
+  let draft = loaded.draft, published = loaded.published, busy = false;
   const edit = el("div", "ad-item ad-content");
   const labels = el("div", "ad-fields");
   const preview = el("section", "ad-item ad-copy-preview");
-  preview.setAttribute("aria-label", "홈 문구 미리보기");
-  const fields = Object.fromEntries(CONTENT_FIELDS.map(([key, label, max, fallback]) => {
+  const current = el("section", "ad-item ad-copy-preview");
+  preview.setAttribute("aria-label", def.title + " 미리보기");
+  current.setAttribute("aria-label", "현재 공개 " + def.title);
+  const fields = Object.fromEntries(def.fields.map(([key, label, max, fallback]) => {
     const wrapper = el("label", "ad-field");
     const input = el(max > 24 ? "textarea" : "input");
     input.maxLength = max;
-    input.value = draft[key] || "";
+    input.value = draft[key];
     if (fallback) input.placeholder = "기본 문구 사용";
     wrapper.append(el("span", "", label), input);
     labels.append(wrapper);
     return [key, input];
   }));
-  const notice = el("p", "ad-meta");
-  notice.setAttribute("role", "status");
+  const status = el("p", "ad-meta");
+  status.setAttribute("role", "status");
   const values = () => Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value.trim()]));
-  const same = (a, b) => CONTENT_FIELDS.every(([key]) => a[key] === b[key]);
-  const save = act("초안 저장", "", async () => {
-    draft = await D().admin.saveSiteDraft(values(), draft.revision);
-    refresh();
+  const dirty = () => !matches(section, values(), draft);
+  const save = el("button", "ad-btn", "초안 저장");
+  const publish = el("button", "ad-btn main", "게시");
+  function refresh() {
+    preview.replaceChildren(el("h2", "", "미리보기"));
+    showCopy(preview, section, values());
+    current.replaceChildren(el("h2", "", "현재 공개 " + def.title));
+    showCopy(current, section, published);
+    const differs = !matches(section, draft, published);
+    status.textContent = dirty() ? "저장하지 않은 변경이 있어요." : differs
+      ? "초안을 저장했어요. 아직 공개되지 않았어요." : "저장한 초안과 현재 공개 문구가 같아요.";
+    save.disabled = busy || !dirty();
+    publish.disabled = busy || dirty() || !differs;
+    for (const input of Object.values(fields)) input.readOnly = busy;
+  }
+  function bind(button, action) {
+    button.onclick = async () => {
+      busy = true;
+      refresh();
+      let failure = "";
+      try { await action(); }
+      catch (e) {
+        failure = e?.code === "PT409" ? "다른 화면에서 초안이 바뀌었어요. 다시 열어 확인해 주세요." : "저장 또는 게시에 실패했어요. 입력한 내용은 남아 있어요.";
+      } finally {
+        busy = false;
+        refresh();
+        if (failure) status.textContent = failure;
+      }
+    };
+  }
+  bind(save, async () => {
+    const saved = values();
+    const revision = await D().admin.saveSiteDraft(section, saved, draft[def.revision]);
+    draft = { ...draft, ...saved, [def.revision]: revision };
     toast("초안을 저장했어요.");
   });
-  const publish = act("홈에 게시", "main", async () => {
-    if (!same(values(), draft) || same(draft, published)) return;
-    const candidate = { ...draft };
-    const expected = candidate.revision;
-    if (!(await confirmBox("홈 문구를 게시할까요?", "저장한 초안이 방문자의 첫 화면에 표시돼요.", "게시"))) return;
-    if (!same(values(), draft) || expected !== draft.revision) return;
-    await D().admin.publishSiteDraft(expected);
-    published = candidate;
-    toast("홈에 게시했어요.");
+  bind(publish, async () => {
+    if (!(await confirmBox(def.title + " 문구를 게시할까요?", "저장한 초안을 공개 홈에 반영해요.", "게시"))) return;
+    await D().admin.publishSiteDraft(section, draft[def.revision]);
+    published = { ...draft };
+    toast(def.title + " 문구를 게시했어요.");
   });
-  const refresh = () => {
-    const current = values();
-    const copy = CONTENT_FIELDS.map(([key, , , fallback]) => current[key] || fallback);
-    preview.replaceChildren(el("h2", "", "미리보기"), el("p", "ad-title", copy[0]), el("p", "ad-title", copy[1]),
-      el("p", "ad-meta", copy[2]));
-    if (copy[3]) preview.append(el("p", "ad-preview-notice", copy[3]));
-    const dirty = !same(current, draft);
-    notice.textContent = dirty ? "저장하지 않은 변경이 있어요." :
-      same(draft, published) ? "저장한 초안과 현재 공개 문구가 같아요." : "초안을 저장했어요. 아직 공개되지 않았어요.";
-    publish.disabled = dirty || same(draft, published);
-  };
   for (const input of Object.values(fields)) input.addEventListener("input", refresh);
-  const row = el("div", "ad-row"); row.append(save, publish);
-  for (const button of [save, publish]) {
-    const action = button.onclick;
-    button.onclick = async () => { await action(); refresh(); };
-  }
-  edit.append(el("h2", "", "홈 콘텐츠"), el("p", "ad-meta", "공란은 기본 문구를 사용해요. 공지를 비우면 숨겨요."), labels, row, notice);
-  panel.replaceChildren(edit, preview);
+  canLeave = () => !busy && (!dirty() || confirmBox("저장하지 않은 변경이 있어요.", "이 화면을 나가면 입력한 내용이 사라져요.", "나가기"));
+  const row = el("div", "ad-row");
+  row.append(save, publish);
+  edit.append(el("p", "ad-meta", def.help), labels, row, status);
+  panel.replaceChildren(edit, preview, current);
   refresh();
 }
 
-const VIEWS = { content, reports, spaces, wants, members };
+async function overview(my) {
+  const results = await Promise.allSettled([D().admin.siteContent(), D().admin.operationsCounts()]);
+  if (my !== seq) return;
+  const content = results[0].value, counts = results[1].value;
+  const box = el("div", "ad-summary");
+  for (const section of Object.keys(SECTIONS)) {
+    const label = content?.draft && content?.published
+      ? matches(section, content.draft, content.published) ? "변경 없음" : "게시 대기" : "조회 실패";
+    box.append(summaryLink(section, SECTIONS[section].title + " 콘텐츠", label));
+  }
+  box.append(summaryLink("reports", "미처리 신고", counts ? counts.unresolved_reports + "건" : "조회 실패"),
+    summaryLink("photos", "사진 점검", counts ? counts.legacy_photos + "개" : "조회 실패"));
+  panel.replaceChildren(box);
+}
+
+function summaryLink(key, label, count) {
+  const link = navLink(key, label);
+  link.append(el("strong", "", count));
+  return link;
+}
+
+async function photos(my) {
+  const counts = await D().admin.operationsCounts();
+  if (my !== seq) return;
+  panel.replaceChildren(el("p", "ad-state", "기존 경로 사진 " + counts.legacy_photos + "개"),
+    el("p", "ad-meta", "이 화면에서는 사진 현황을 확인할 수 있어요."));
+}
+
+async function historyView(my) {
+  const rows = await D().admin.contentHistory();
+  if (my !== seq) return;
+  if (!rows.length) { panel.replaceChildren(empty("기록된 콘텐츠 게시가 없어요.")); return; }
+  const box = el("ul", "ad-list");
+  for (const row of rows) {
+    const entry = item(false);
+    const detail = el("details");
+    detail.append(el("summary", "", "게시 전후 문구"), el("p", "ad-meta", "게시 전"));
+    showCopy(detail, row.section, row.before_content);
+    detail.append(el("p", "ad-meta", "게시 후"));
+    showCopy(detail, row.section, row.published_content);
+    entry.append(top(el("span", "ad-tag", SECTIONS[row.section].title), el("span", "", "버전 " + row.revision), time(row.published_at)), detail);
+    box.append(entry);
+  }
+  panel.replaceChildren(box, el("p", "ad-more", "최근 게시 50건까지"));
+}
+
+const GROUPS = [
+  ["웹 콘텐츠", [["home", "홈", content], ["notice", "공지", content], ["legal", "이용약관·개인정보처리방침"], ["links", "메뉴·링크"]]],
+  ["매물 운영", [["spaces", "공간", spaces], ["wants", "구해요", wants], ["photos", "사진 점검", photos]]],
+  ["신고·문의", [["reports", "신고 접수", reports], ["in-progress", "신고 처리 중"], ["done", "신고 완료", reports], ["support", "고객 문의"]]],
+  ["회원·권한", [["members", "회원", members], ["roles", "운영자 권한", members]]],
+  ["변경 이력", [["history", "콘텐츠 게시", historyView], ["listing-history", "매물 조치"], ["roles-history", "권한 변경"]]],
+];
+const VIEWS = Object.fromEntries([["overview", "운영 현황", overview], ...GROUPS.flatMap(([, links]) => links)]
+  .map(([id, label, render]) => [id, { label, render }]));
+const Aliases = { content: "home" };
+function navLink(key, label, active = false) {
+  const link = el("a", "ad-nav-link", label);
+  link.href = "#" + key;
+  if (active) link.setAttribute("aria-current", "page");
+  link.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    pick(key, true);
+  });
+  return link;
+}
+
+function showNavigation() {
+  const navigation = $("adNavigation");
+  navigation.replaceChildren(navLink("overview", VIEWS.overview.label, tab === "overview"));
+  for (const [label, links] of GROUPS) {
+    const group = el("details", "ad-nav-group");
+    group.open = links.some(([key]) => key === tab);
+    group.append(el("summary", "", label));
+    for (const [key, name, render] of links) {
+      if (render) group.append(navLink(key, name, tab === key));
+      else group.append(el("span", "ad-nav-pending", name + " · 준비 중"));
+    }
+    navigation.append(group);
+  }
+}
+
 async function draw() {
   const my = ++seq;
+  canLeave = null;
   if (!panel.firstChild) panel.append(el("p", "ad-empty", "불러오는 중…"));
-  try { await VIEWS[tab](my); }
-  catch (e) { if (my !== seq) return; if (e && e.code === "admin") { show("권한이 없어요."); return; } panel.replaceChildren(empty("불러오지 못했어요. 잠시 후 다시 열어 주세요.")); }
-}
-function pick(t) {
-  tab = t;
-  for (const b of document.querySelectorAll(".ad-tabs [role=tab]")) {
-    b.setAttribute("aria-selected", String(b.dataset.tab === t));
-    b.tabIndex = b.dataset.tab === t ? 0 : -1;
+  try { await VIEWS[tab].render(my); }
+  catch (e) {
+    if (my !== seq) return;
+    if (e?.code === "admin") { show("권한이 없어요."); return; }
+    panel.replaceChildren(empty("불러오지 못했어요. 잠시 후 다시 열어 주세요."));
   }
-  panel.setAttribute("aria-labelledby", "tab-" + t);
-  panel.replaceChildren(); draw();
-  try { history.replaceState(null, "", "#" + t); } catch {}
 }
-for (const b of document.querySelectorAll(".ad-tabs [role=tab]")) b.onclick = () => pick(b.dataset.tab);
-document.querySelector(".ad-tabs").addEventListener("keydown", e => {
-  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-  const list = [...document.querySelectorAll(".ad-tabs [role=tab]")], i = list.findIndex(b => b.dataset.tab === tab);
-  const n = list[(i + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length]; pick(n.dataset.tab); n.focus();
-});
+
+async function pick(key, focus = false) {
+  if (canLeave && !(await canLeave())) return;
+  tab = key;
+  showNavigation();
+  const heading = $("adViewTitle");
+  heading.textContent = VIEWS[tab].label;
+  panel.replaceChildren();
+  history.replaceState(null, "", "#" + tab);
+  if (focus) heading.focus();
+  draw();
+}
 
 let started = false, accountCheck = 0;
 async function check() {
@@ -258,11 +376,16 @@ async function check() {
   if (checkId !== accountCheck || d.user?.id !== uid) return;
   if (!allowed) { show("권한이 없어요."); started = false; return; }
   state.hidden = true; app.hidden = false;
-  if (!started) { started = true; const h = location.hash.slice(1); pick(Object.hasOwn(VIEWS, h) ? h : "content"); }
+  if (!started) {
+    started = true;
+    const hash = location.hash.slice(1);
+    const key = Object.hasOwn(Aliases, hash) ? Aliases[hash] : hash;
+    pick(Object.hasOwn(VIEWS, key) && VIEWS[key].render ? key : "overview");
+  }
 }
 addEventListener("yogi-data", e => {
   if (e.detail?.what !== "auth") return;
-  ++seq; started = false; panel.replaceChildren();
+  ++seq; started = false; canLeave = null; panel.replaceChildren();
   show("확인하는 중…"); check();
 });
 check();

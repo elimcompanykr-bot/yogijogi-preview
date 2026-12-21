@@ -381,22 +381,25 @@ const SITE_CONTENT_COLS = "headline_first,headline_second,intro,notice,revision"
 const adminApi = {
   async siteContent() {
     await needAdmin();
-    const rows = chk(await client.from("site_content").select("state," + SITE_CONTENT_COLS));
+    const rows = chk(await client.from("site_content").select("state,notice_revision," + SITE_CONTENT_COLS));
     return { draft: rows.find(r => r.state === "draft"), published: rows.find(r => r.state === "published") };
   },
-  async saveSiteDraft(fields, revision) {
+  async saveSiteDraft(section, fields, revision) {
     await needAdmin();
-    const changes = { headline_first: fields.headline_first, headline_second: fields.headline_second,
-      intro: fields.intro, notice: fields.notice, revision: revision + 1 };
-    const records = chk(await client.from("site_content").update(changes).eq("state", "draft")
-      .eq("revision", revision).select(SITE_CONTENT_COLS));
-    if (records.length !== 1) throw Error("다른 화면에서 초안이 바뀌었어요. 다시 열어 주세요.");
-    return records[0];
+    return chk(await client.rpc("save_site_section", { section_name: section, fields, expected_revision: revision }));
   },
-  async publishSiteDraft(revision) {
+  async publishSiteDraft(section, revision) {
     await needAdmin();
-    const { error } = await client.rpc("publish_site_content", { expected_revision: revision });
-    if (error) throw error;
+    return chk(await client.rpc("publish_site_section", { section_name: section, expected_revision: revision }));
+  },
+  async contentHistory() {
+    await needAdmin();
+    return chk(await client.from("site_content_history")
+      .select("section,revision,before_content,published_content,published_at").order("id", { ascending: false }).limit(50));
+  },
+  async operationsCounts() {
+    await needAdmin();
+    return chk(await client.rpc("site_operations_counts"));
   },
   async reports() {
     await needAdmin();

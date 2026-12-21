@@ -4,12 +4,6 @@
 .ad-state{margin:0 0 12px;padding:16px;border:2px solid var(--asp,#141416);border-radius:12px;background:#fff;font-weight:700;font-size:16px;line-height:1.5}
 .ad-state[hidden]{display:none}
 .ad-state .ad-btn{margin-top:12px}
-.ad-tabs{position:sticky;top:56px;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:6px 0;background:var(--con,#ECE8E1)}
-.ad-tabs button{min-height:46px;border:2px solid var(--asp,#141416);border-radius:10px;background:#fff;color:#141416;font:800 15px var(--sans,sans-serif);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
-.ad-tabs button[aria-selected=true]{background:#141416;color:#F6F4EF}
-.ad-tabs button:focus-visible,.ad-btn:focus-visible,.ad-item a:focus-visible,.ad-seg button:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
-.ad-n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#FF2D87;color:#141416;font-size:12px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
-.ad-n[hidden]{display:none}
 .ad-seg{display:flex;gap:6px;margin:0 0 12px}
 .ad-seg button{min-height:38px;padding:0 14px;border:2px solid var(--asp,#141416);border-radius:999px;background:#fff;font:700 14px var(--sans,sans-serif);color:#141416;cursor:pointer}
 .ad-seg button[aria-pressed=true]{background:#FF2D87}
@@ -36,9 +30,7 @@
 .ad-confirm h2{margin:0 0 8px;font-size:19px}
 .ad-confirm p{margin:0 0 16px;font-size:15px;line-height:1.55;color:#3d3b37}
 .ad-confirm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media (min-width:768px){.ad-shell{padding-top:24px}.ad-h{font-size:36px}.ad-tabs{top:56px}}
-.ad-tabs{display:flex;flex-wrap:wrap}
-.ad-tabs button{padding:0 10px}
+
 .ad-content h2,.ad-copy-preview h2{margin:0;font-size:19px}
 .ad-fields{display:grid;gap:12px;margin:8px 0}
 .ad-field{display:grid;gap:5px;font-weight:700}
@@ -52,4 +44,27 @@
   .ad-page .yj-brand .yj-word{width:86px!important}
   .ad-page .yj-head-tools{gap:5px}
   .ad-page .yj-head-tools .btn,.ad-page .yjd-acct{padding-inline:8px}
+}
+
+.ad-shell{max-width:1080px}
+.ad-layout{display:grid;gap:16px;align-items:start}
+.ad-main,.ad-panel{min-width:0}
+#adViewTitle{font-size:24px;margin:0 0 12px}
+.ad-navigation{display:grid;gap:4px;padding:8px;border:2px solid #141416;border-radius:12px;background:#fff}
+.ad-nav-group{border-top:1px solid #ded9d1}
+.ad-nav-group summary,.ad-nav-link{min-height:44px;box-sizing:border-box;padding:10px;border-radius:8px;font-weight:800;color:#141416;cursor:pointer}
+.ad-nav-group summary{align-content:center}
+.ad-nav-group .ad-nav-link,.ad-nav-pending{margin-left:12px}
+.ad-nav-link{display:block;text-decoration:none}
+.ad-nav-link:hover,.ad-nav-link[aria-current=page]{background:#141416;color:#fff}
+.ad-nav-pending{display:block;padding:7px 10px;color:#5d5a54;font-size:13px}
+.ad-nav-group summary:focus-visible,.ad-nav-link:focus-visible,.ad-btn:focus-visible,.ad-seg button:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
+.ad-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 145px),1fr));gap:8px}
+.ad-summary .ad-nav-link{background:#fff;border:2px solid #141416;padding:12px}
+.ad-summary .ad-nav-link:hover{background:#141416;color:#fff}
+.ad-summary strong{display:block;margin-top:6px;font-size:22px}
+@media(min-width:768px){
+  .ad-shell{padding-top:24px}
+  .ad-h{font-size:36px}
+  .ad-layout{grid-template-columns:220px minmax(0,1fr)}
 }
