@@ -379,6 +379,38 @@ async function byIds(table, cols, ids) {
 }
 const SITE_CONTENT_COLS = "headline_first,headline_second,intro,notice,revision";
 const adminApi = {
+  async component(section) {
+    await needAdmin();
+    return chk(await client.rpc("admin_web_component", {p_section: section}));
+  },
+  async saveComponent(section, content, revision) {
+    await needAdmin();
+    return chk(await client.rpc("save_web_component", {p_section: section, p_content: content, p_expected: revision}));
+  },
+  async publishComponent(section, revision) {
+    await needAdmin();
+    return chk(await client.rpc("publish_web_component", {p_section: section, p_expected: revision}));
+  },
+  async componentHistory() {
+    await needAdmin();
+    return chk(await client.rpc("read_component_history"));
+  },
+  async supportTickets() {
+    await needAdmin();
+    return chk(await client.rpc("read_support_tickets", {p_admin: true}));
+  },
+  async updateSupport(ticket, status, reply) {
+    await needAdmin();
+    return chk(await client.rpc("update_support_ticket", {p_id: ticket.id, p_expected: ticket.revision, p_status: status, p_reply: reply}));
+  },
+  async setSpaceVisibility(listing, hidden, reason) {
+    await needAdmin();
+    return chk(await client.rpc("set_space_visibility", {p_id: listing.id, p_expected: listing.hidden, p_hidden: hidden, p_reason: reason}));
+  },
+  async spaceActions() {
+    await needAdmin();
+    return chk(await client.rpc("read_space_actions"));
+  },
   async siteContent() {
     await needAdmin();
     const rows = chk(await client.from("site_content").select("state,notice_revision," + SITE_CONTENT_COLS));
@@ -502,6 +534,18 @@ window.YogiData = {
     return chk(await client.from("site_content").select(SITE_CONTENT_COLS).eq("state", "published"))[0] || null;
   },
   admin: adminApi,
+  support: {
+    async list() {
+      await ready;
+      need();
+      return chk(await client.rpc("read_support_tickets", {p_admin: false}));
+    },
+    async submit(id, subject, body) {
+      await ready;
+      need();
+      return chk(await client.rpc("submit_support_ticket", {p_id: id, p_subject: subject, p_body: body}));
+    },
+  },
   sync: () => syncAll(),
   photoUrl, shrink,
   async kakaoConsentStatus() {

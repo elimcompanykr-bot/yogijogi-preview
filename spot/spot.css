@@ -746,3 +746,7 @@ html body #detail.space-detail.sd h2{line-height:1.25}
 .yj-has-cursor .yj-lb,.yj-has-cursor .yj-lb *{cursor:auto}
 .yj-has-cursor .yj-lb button{cursor:pointer}
 .card-price .yj-amt{word-spacing:-.22em}
+.h-managed-nav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-inline:14px}
+.h-managed-nav a{min-height:44px;align-content:center;padding:0 12px;color:inherit;font-weight:750;text-underline-offset:3px}
+.h-managed-nav .h-managed-primary{display:none}
+@media(max-width:767px){.h-managed-nav .h-managed-primary{display:inline-flex;align-items:center}}
