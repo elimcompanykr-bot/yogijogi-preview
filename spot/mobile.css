@@ -17,7 +17,7 @@
 
   /* ---------- 탭 바 ---------- */
   .m-tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:70;height:calc(var(--m-tab) + var(--m-sb));padding:0 4px var(--m-sb);background:#fff;border-top:1px solid var(--m-line);box-shadow:0 -2px 12px rgba(0,0,0,.04)}
-  .m-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;color:#77726A;text-decoration:none;font-size:11px;font-weight:700;letter-spacing:-.02em;-webkit-tap-highlight-color:transparent}
+  .m-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;color:#77726A;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:-.02em;-webkit-tap-highlight-color:transparent}
   .m-tab .m-ic{display:grid;place-items:center;width:28px;height:28px}
   .m-tab[aria-current=page]{color:var(--m-ink)}
   .m-tab[aria-current=page] .m-ic svg{stroke-width:2.3}
@@ -258,4 +258,9 @@ body[data-view=map] .space-card[data-selected=true]>.card-share{display:grid;pos
   body.m-app .masthead .yj-head-tools{display:flex!important}
   body.m-app .masthead .yj-head-tools>:not(.yjd-acct){display:none!important}
   body.m-app .m-lb{font-size:12px!important}
+}
+
+/* R56: 폰 지도에서 장소 검색 패널·검색어 제안이 열리면 '로그인'(계정) 버튼이 안내를 덮지 않게 숨김 */
+@media (max-width:767px){
+  body[data-place-open="true"] #yjdAccount,body:has(#querySuggest:not([hidden])) #yjdAccount{display:none!important}
 }

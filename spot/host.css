@@ -129,3 +129,9 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
 
 /* 12/20 공간 올리기 필수 확인: 빌려줄 권리 */
 .yj-rights{display:flex;align-items:center;gap:12px;min-height:56px;margin:16px 0 4px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}.yj-rights input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brand);cursor:pointer}.yj-rights span{display:flex;flex-direction:column;gap:2px;line-height:1.35}.yj-rights b{font-size:15.5px;font-weight:800}.yj-rights b em{font-style:normal;color:var(--brand);font-size:13px;margin-left:2px}.yj-rights small{font-size:13.5px;color:var(--muted)}.yj-rights:has(input:checked){border-color:var(--brand)}.yj-rights.is-err{border-color:#E5484D;background:#FFF4F4}
+/* R56 서버 반영 상태 */
+.host-info small.yj-sync-fail,#savedMore .yj-sync-fail{color:#c0264b;font-weight:800}
+.host-info small.yj-sync-wait{color:#8a5a00;font-weight:700}
+.host-info small .yj-retry{min-height:44px;padding:0 6px;font-weight:800}
+#savedMore .yj-retry{min-height:44px}
+.yj-farm-note{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff6e0;color:#6b4b00;font-size:13px;line-height:1.5}

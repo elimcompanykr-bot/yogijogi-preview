@@ -10,8 +10,10 @@ const selectedValue=(options,value)=>options.includes(value)?value:'';
 let lookedUpJimok='';
 /* 12/20m 형태 2단(큰 분류 → 세부): 목록·아이콘은 common.js(Yogi.FORM_GROUPS·FORM_ICONS)에서 같이 씀 */
 const formIcon=k=>{const s=document.createElement('span');s.className='yj-form-ic';s.setAttribute('aria-hidden','true');s.innerHTML=Yogi.formIconSvg(k,30);return s};
+/* R56: 농지(형태 '농지' 또는 지목 전·답·과수원) 안내 — 막지는 않음 */
+const FARM_NOTE='농지는 농지법상 임대·사용대가 제한될 수 있어요. 가능한 경우인지 확인 후 올려 주세요.';
 /* 농지·임야: 계약 전 확인 안내(닫을 수 있음, 단정하지 않음) */
-const FORM_NOTICE={농지:'농지는 법(농지법 제23조)이 정한 경우에만 빌려줄 수 있고, 그 외 임대 계약은 효력이 없을 수 있어요. 농사 외 용도(주차·적치 등)는 따로 허가가 필요할 수 있어요. 계약 전 읍·면사무소나 농지은행에 확인해 주세요.',임야:'산지는 용도에 따라 허가가 필요할 수 있어요. 계약 전 시·군청에 확인해 주세요.'};
+const FORM_NOTICE={농지:FARM_NOTE+' 법(농지법 제23조)이 정한 경우가 아니면 임대 계약은 효력이 없을 수 있어요. 농사 외 용도(주차·적치 등)는 따로 허가가 필요할 수 있어요. 계약 전 읍·면사무소나 농지은행에 확인해 주세요.',임야:'산지는 용도에 따라 허가가 필요할 수 있어요. 계약 전 시·군청에 확인해 주세요.'};
 /* 형태별 넓이 추천(그리기 넓이 창·조건 단계) */
 const AREA_HINT={주차장:[['주차 1칸',12.5],['주차 2칸',25]],'건물 주차 칸':[['주차 1칸',12.5],['주차 2칸',25]],'창고·공장':[['컨테이너 1대',15],['작은 창고 3평',10]],상가:[['매대 한 칸',3],['가게 앞 자리',6]],'대지·공터':[['차 1대 자리',12.5],['텐트 1동',9]],농지:[['텃밭 10평',33],['밭 100평',330]],임야:[['텐트 1동',9],['100평',330]],'주택 일부':[['마당 일부',20],['차고 1칸',15]],사무실:[['1인 자리',5],['작은 회의실',15]],기타:[['1평',3.3],['5평',16.5]]};
 let mine=Yogi.listings();
@@ -21,7 +23,18 @@ let formGroup='',noticeShut='',form='',uses=[],useCustomOn=false,land=null,landD
 let photos=[],photoPending=false,groupId=null,lastSavedId=null,mainOn=null,mainStep=0;
 const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches, TOUCH=matchMedia('(hover:none)').matches;
 const cleanSpot=v=>String(v||'').replace(/[<>]/g,'').trim().slice(0,20);
-function toast(t,act){const el=$('toast');el.replaceChildren(ce('span','',t));if(act){const b=ce('button','yj-toast-act',act.label);b.type='button';b.onclick=()=>{clearTimeout(toastTimer);el.hidden=true;act.run()};el.append(b)}el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;act&&act.done&&act.done()},act?6000:2500)}
+function toast(t,act){const el=$('toast');el.replaceChildren(ce('span','',t));if(act&&act.label){const b=ce('button','yj-toast-act',act.label);b.type='button';b.onclick=()=>{clearTimeout(toastTimer);el.hidden=true;act.run()};el.append(b)}el.hidden=false;clearTimeout(toastTimer);if(act&&act.stay)return;toastTimer=setTimeout(()=>{el.hidden=true;act&&act.done&&act.done()},act?6000:2500)}
+/* R56: 로그인 상태면 서버 반영 결과를 기다려 성공일 때만 성공 문구, 실패면 '다시 시도' */
+const serverOn=()=>!!(window.YogiData&&YogiData.enabled&&YogiData.user&&YogiData.syncNow);
+const syncState=f=>window.YogiData&&YogiData.syncStatus?YogiData.syncStatus(f):'local';
+async function reportPublish(id,msg){
+ if(!serverOn()){toast(msg.local);return 'local'}
+ toast(msg.wait||'서버에 올리는 중이에요…',{stay:true});
+ let st='failed';try{await YogiData.syncNow();st=syncState(Yogi.listings().find(x=>x.id===id))}catch{}
+ mine=Yogi.listings();if(!$('managePanel').hidden)renderMine();
+ if(st==='ok'){toast(msg.ok);return st}
+ if(st==='skip'){toast('이 기기에만 저장했어요. 다른 사람에게는 안 보여요.');return st}
+ toast(msg.fail||'아직 공개되지 않았어요.',{label:'다시 시도',stay:true,run:()=>reportPublish(id,msg).then(s=>msg.after&&msg.after(s))});return st}
 function chip(container,values,selectedValue,onClick,labelFn=x=>x){container.replaceChildren(...values.map(x=>{let b=ce('button','',labelFn(x));b.type='button';b.setAttribute('aria-pressed',String(x===selectedValue));b.onclick=()=>{onClick(x);let replacement=[...container.children].find(el=>el.textContent===labelFn(x));replacement?.focus({preventScroll:true})};return b}))}
 
 // ── 요금 단위 여러 개(시간·하루·월·1년): 켠 단위마다 가격(천 단위 콤마)
@@ -99,7 +112,7 @@ function startLand(coords){
  if(!coords){landState='manual';renderLand();return}
  landState='loading';renderLand();
  lookupLand(coords).then(r=>{if(seq!==landSeq)return;landDraft=r;lookedUpJimok=r.jimok||'';landState='found';renderLand();renderStep()})
-  .catch(()=>{if(seq!==landSeq)return;landState='failed';renderLand()});
+  .catch(()=>{if(seq!==landSeq)return;landState='failed';renderLand();renderStep();syncMain()});
 }
 function landRestriction(){
  const categories=[lookedUpJimok,land?.jimok,landDraft?.jimok];
@@ -123,6 +136,7 @@ function renderLand(){
  const head=ce('div','yj-land-head');head.append(ce('strong','',landState==='confirmed'?'확인한 기본 정보':'이 정보 맞나요?'),ce('small','','공공 데이터(브이월드) · 참고용'));
  const dl=ce('dl');for(const [k,v] of [['지번 주소',l.jibunAddress||'정보 없음'],['지목',l.jimok||'정보 없음'],['필지 전체 면적(참고)',fmtArea(l.landArea)],...(l.buildingUse?[['건물 용도',l.buildingUse]]:[])]){const c=ce('div');c.append(ce('dt','',k),ce('dd','',v));dl.append(c)}
  box.append(head,dl);
+ if(/^(전|답|과수원)$/.test(l.jimok||'')){const fn=ce('p','yj-farm-note',FARM_NOTE);fn.setAttribute('role','note');box.append(fn)}
  if(landState==='confirmed'){const fix=ce('button','text-link','고치기');fix.type='button';fix.onclick=()=>{landState='edit';renderLand()};box.append(ce('p','yj-land-done','✓ 맞다고 확인했어요'+(land&&land.edited?' (직접 고침)':'')),fix);return}
  const row=ce('div','yj-land-actions'),yes=ce('button','btn secondary','맞아요'),fix=ce('button','text-link','고칠게요');yes.type=fix.type='button';
  yes.onclick=()=>{land={...landDraft,edited:false,confirmed:true};landDraft=null;landState='confirmed';applyLand();renderLand();renderStep();$('regNext').focus({preventScroll:true})};
@@ -236,7 +250,9 @@ $('regForm').addEventListener('submit',async e=>{e.preventDefault();$('regError'
  if($('regNext').getAttribute('aria-disabled')==='true'){if(step===1&&!$('address').value.trim()){checkStep(1);return}if(!checkStep(step))return}
  if(step===1&&!addressReady()){if(!$('address').value.trim()&&!$('postcodePanel').hidden)return;searchAddress();return}
  if(step<STEPS){if(!checkStep(step))return;if(step===1)closePostcode();markDraft();step++;renderStep();scrollForm();return}
- const f=await saveListing();if(!f)return;const wasEdit=!!editId;if(!wasEdit)clearDraft();editId=null;lastSavedId=f.id;showTab('manage');showSaved(f,wasEdit);toast(wasEdit?'수정 내용을 저장했어요.':'내 공간에 올렸어요.');$('manageTab').focus({preventScroll:true});const mt=$('managePanel').getBoundingClientRect().top+scrollY-72;scrollTo({top:Math.max(0,mt),behavior:REDUCE?'auto':'smooth'})});
+ const f=await saveListing();if(!f)return;const wasEdit=!!editId;if(!wasEdit)clearDraft();editId=null;lastSavedId=f.id;showTab('manage');showSaved(f,wasEdit,serverOn()?'pending':'local');$('manageTab').focus({preventScroll:true});const mt=$('managePanel').getBoundingClientRect().top+scrollY-72;scrollTo({top:Math.max(0,mt),behavior:REDUCE?'auto':'smooth'});
+ const after=st=>{if($('savedMore').dataset.id===f.id)showSaved(Yogi.listings().find(x=>x.id===f.id)||f,wasEdit,st)};
+ const st=await reportPublish(f.id,{ok:wasEdit?'수정 내용을 저장했어요 · 공개 중이에요.':'내 공간에 올렸어요 · 공개 중이에요.',local:window.YogiData&&YogiData.enabled?(wasEdit?'수정 내용을 이 기기에 저장했어요. 로그인하면 공개돼요.':'이 기기에 저장했어요. 로그인하면 공개돼요.'):(wasEdit?'수정 내용을 저장했어요.':'내 공간에 올렸어요.'),fail:'아직 공개되지 않았어요.',after});after(st)});
 let savingListing=false;
 async function saveListing(){
  if(savingListing)return null;
@@ -261,8 +277,9 @@ async function saveListingOnce(){
  if(window.YogiPhotos&&f.photoKeys)setTimeout(()=>YogiPhotos.gc(),0);
  const saved=mine.find(x=>x.id===f.id);if(!saved){$('regError').textContent='저장한 내용을 다시 읽지 못했어요. 입력값을 확인해 주세요.';return null}
  return saved}
-function showSaved(f,wasEdit){const box=$('savedMore');box.replaceChildren();const n=mine.filter(x=>Yogi.sameBuilding(x,f)).length;
- box.append(ce('strong','','✓ '+(wasEdit?'수정했어요':'올렸어요')+(n>1?' · 이 주소에 '+n+'곳':'')));const b=ce('button','btn solid','같은 주소로 공간 하나 더 올리기');b.type='button';b.onclick=()=>openSibling(f);box.append(b);box.hidden=false}
+function showSaved(f,wasEdit,st='ok'){const box=$('savedMore');box.replaceChildren();box.dataset.id=f.id;box.dataset.sync=st;const n=mine.filter(x=>Yogi.sameBuilding(x,f)).length;
+ const head=st==='ok'?'✓ '+(wasEdit?'수정했어요':'올렸어요')+' · 공개 중':st==='local'?(window.YogiData&&YogiData.enabled?'✓ 이 기기에 저장했어요 · 로그인하면 공개돼요':'✓ '+(wasEdit?'수정했어요':'올렸어요')):st==='skip'?'이 기기에만 저장했어요':st==='pending'?'저장했어요 · 공개하는 중…':'저장했어요 · 아직 공개되지 않았어요';
+ box.append(ce('strong',st==='failed'?'yj-sync-fail':'',head+(n>1?' · 이 주소에 '+n+'곳':'')));if(st==='failed'){const r=ce('button','btn secondary yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:'공개됐어요.',local:'로그인하면 공개돼요.'}).then(s=>showSaved(Yogi.listings().find(x=>x.id===f.id)||f,wasEdit,s));box.append(r)}const b=ce('button','btn solid','같은 주소로 공간 하나 더 올리기');b.type='button';b.onclick=()=>openSibling(f);box.append(b);box.hidden=false}
 /* 같은 주소로 하나 더: 주소·좌표·공공 데이터 확인값·형태를 그대로, 사진·요금·위치는 새로. groupId=첫 공간 id */
 function openSibling(base){openReg();groupId=base.groupId||base.id;
  $('address').value=base.address;addressSelection={address:base.address,source:base.addressSource,zonecode:base.zonecode||null,coords:base.coords||null};manualAddress=!base.coords;
@@ -342,16 +359,30 @@ for(const g of groups){if(g.length===1){root.append(listingRow(g[0],true));conti
  const add=ce('button','text-link yj-bldg-add','+ 이 주소에 공간 추가');add.type='button';add.onclick=()=>openSibling(g.find(x=>!x.groupId)||g[g.length-1]);
  head.append(tg,add);const list=ce('div','yj-bldg-list');list.id=bodyId;list.hidden=!open;for(const f of g)list.append(listingRow(f));
  tg.onclick=()=>{const o=tg.getAttribute('aria-expanded')!=='true';tg.setAttribute('aria-expanded',String(o));list.hidden=!o};sec.append(head,list);root.append(sec)}}
-function togglePause(id){try{Yogi.update(cur=>cur.map(x=>x.id===id?{...x,paused:!x.paused}:x));mine=Yogi.listings();showTab('manage');const f=mine.find(x=>x.id===id);toast(f&&f.paused?'잠시 내렸어요. 다른 사람에게 안 보여요.':'다시 올렸어요. 모두에게 보여요.')}catch{toast('바꾸지 못했어요. 잠시 후 다시 눌러 주세요.')}}
-function listingRow(f,single){const row=ce('article','host-listing'),img=ce('img');img.src=f.photo;img.alt='';const thumb=ce('span','yj-thumb');thumb.append(img);const mk=window.YJ&&YJ.markFor(f,img,{sw:14});if(mk)thumb.append(mk,ce('span','yj-zone',YJ.zone(f)));const info=ce('div','host-info');const h=ce('h3','',f.title);if(f.spot)h.append(' ',ce('span','yj-spot',f.spot));if(f.photoPending)thumb.append(ce('span','yj-pending','사진 준비 중'));info.append(h,ce('p','',f.address),ce('p','',summary(f)),ce('strong','',Yogi.priceAll(f)),ce('small',f.paused?'yj-paused':'',f.paused?'잠시 내림 · 다른 사람에게 안 보여요':(!(window.YogiData&&YogiData.user)?'로그인하면 모두에게 공개돼요':(f.coords?'공개 중 · 지도에 표시됨':'공개 중 · 주소 직접 입력(지도 미표시)'))));const controls=ce('div','host-actions'),edit=ce('button','btn secondary','수정'),del=ce('button','btn secondary','삭제'),pause=ce('button','btn secondary',f.paused?'다시 올리기':'잠시 내리기');pause.onclick=()=>togglePause(f.id);edit.onclick=()=>openEdit(f.id);del.onclick=()=>removeSpace(f.id);const view=ce('button','btn solid','상세 보기');view.onclick=()=>location.href='map.html?space='+encodeURIComponent(f.id);controls.append(view,edit,pause,del);if(single){const more=ce('button','text-link yj-one-more','+ 같은 주소로 하나 더');more.type='button';more.onclick=()=>openSibling(f);controls.append(more)}
+function togglePause(id){let f;try{Yogi.update(cur=>cur.map(x=>x.id===id?{...x,paused:!x.paused}:x));mine=Yogi.listings();showTab('manage');f=mine.find(x=>x.id===id)}catch{toast('바꾸지 못했어요. 잠시 후 다시 눌러 주세요.');return}
+ const p=f&&f.paused;reportPublish(id,{wait:'서버에 반영하는 중이에요…',ok:p?'잠시 내렸어요. 다른 사람에게 안 보여요.':'다시 올렸어요. 모두에게 보여요.',local:p?'이 기기에서 내렸어요. 로그인하면 반영돼요.':'이 기기에서 다시 올렸어요. 로그인하면 공개돼요.',fail:p?'아직 서버에서 내려지지 않았어요.':'아직 공개되지 않았어요.'})}
+function listingRow(f,single){const row=ce('article','host-listing'),img=ce('img');img.src=f.photo;img.alt='';const thumb=ce('span','yj-thumb');thumb.append(img);const mk=window.YJ&&YJ.markFor(f,img,{sw:14});if(mk)thumb.append(mk,ce('span','yj-zone',YJ.zone(f)));const info=ce('div','host-info');const h=ce('h3','',f.title);if(f.spot)h.append(' ',ce('span','yj-spot',f.spot));if(f.photoPending)thumb.append(ce('span','yj-pending','사진 준비 중'));info.append(h,ce('p','',f.address),ce('p','',summary(f)),ce('strong','',Yogi.priceAll(f)),syncLine(f));const controls=ce('div','host-actions'),edit=ce('button','btn secondary','수정'),del=ce('button','btn secondary','삭제'),pause=ce('button','btn secondary',f.paused?'다시 올리기':'잠시 내리기');pause.onclick=()=>togglePause(f.id);edit.onclick=()=>openEdit(f.id);del.onclick=()=>removeSpace(f.id);const view=ce('button','btn solid','상세 보기');view.onclick=()=>location.href='map.html?space='+encodeURIComponent(f.id);controls.append(view,edit,pause,del);if(single){const more=ce('button','text-link yj-one-more','+ 같은 주소로 하나 더');more.type='button';more.onclick=()=>openSibling(f);controls.append(more)}
  if(f.photoPending){const tip=ce('p','yj-photo-tip','사진을 올리면 문의가 늘어요.');const ad=ce('button','btn solid yj-photo-add','사진 추가');ad.type='button';ad.onclick=()=>openEdit(f.id,3);tip.append(' ',ad);info.append(tip)}
  row.append(thumb,info,controls);return row}
 
+/* R56: 카드의 공개 상태 — 서버에 실제로 반영된 경우만 '공개 중' */
+function syncLine(f){const st=syncState(f),wrap=ce('small',st==='failed'?'yj-sync-fail':st==='pending'?'yj-sync-wait':f.paused?'yj-paused':'');
+ if(st==='failed'){wrap.append(f.paused?'반영 실패 · 아직 서버에서 안 내려졌어요 ':'공개 실패 · 아직 다른 사람에게 안 보여요 ');const r=ce('button','text-link yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:f.paused?'잠시 내렸어요.':'공개됐어요.',local:'로그인하면 공개돼요.'});wrap.append(r);return wrap}
+ if(st==='pending'){wrap.textContent=f.paused?'잠시 내림 · 서버 반영 대기':'공개 대기 · 서버에 올리는 중';return wrap}
+ if(st==='skip'){wrap.textContent='이 기기에만 저장됨 · 공개 안 함';return wrap}
+ if(f.paused){wrap.textContent='잠시 내림 · 다른 사람에게 안 보여요';return wrap}
+ wrap.textContent=st==='local'?'로그인하면 모두에게 공개돼요':(f.coords?'공개 중 · 지도에 표시됨':'공개 중 · 주소 직접 입력(지도 미표시)');return wrap}
+addEventListener('yogi-sync',()=>{if(!$('managePanel').hidden)renderMine()});
 /* 12/20 수정: 5단계 미리보기 + '고칠게요'로 열기(사진 원본 준비 후) · 삭제: 바로 빼고 토스트로 되돌리기 */
 async function openEdit(id,at=STEPS){if(window.YogiPhotos)await YogiPhotos.ready;const f=Yogi.listings().find(x=>x.id===id);if(!f){toast('다른 창에서 삭제된 공간이에요.');return}openReg(f);step=at;renderStep();scrollForm()}
-function removeSpace(id){const rawList=(Yogi.listingsRaw||Yogi.listings)(),idx=rawList.findIndex(x=>x.id===id);if(idx<0)return;const rec=JSON.parse(localStorage.getItem(Yogi.key)||'[]').find(x=>x&&x.id===id);
+async function removeSpace(id){const rawList=(Yogi.listingsRaw||Yogi.listings)(),idx=rawList.findIndex(x=>x.id===id);if(idx<0)return;const rec=JSON.parse(localStorage.getItem(Yogi.key)||'[]').find(x=>x&&x.id===id);
+ const putBack=()=>{Yogi.update(cur=>cur.some(x=>x.id===id)?cur:[...cur.slice(0,idx),rec,...cur.slice(idx)]);mine=Yogi.listings();showTab('manage')};
  try{Yogi.update(cur=>cur.filter(x=>x.id!==id));mine=Yogi.listings();showTab('manage')}catch{toast('삭제하지 못했어요. 잠시 후 다시 눌러 주세요.');return}
- toast('공간을 삭제했어요.',{label:'되돌리기',run:()=>{try{Yogi.update(cur=>cur.some(x=>x.id===id)?cur:[...cur.slice(0,idx),rec,...cur.slice(idx)]);mine=Yogi.listings();showTab('manage');toast('되돌렸어요.')}catch{toast('되돌리지 못했어요.')}},done:()=>window.YogiPhotos&&YogiPhotos.gc()})}
+ /* R56: 로그인 상태면 서버에서 지워진 뒤에만 '삭제했어요' — 실패하면 목록에 다시 보이고 '다시 시도' */
+ if(serverOn()&&rec){toast('서버에서 지우는 중이에요…',{stay:true});
+  let r=null;try{r=await YogiData.syncNow()}catch{}
+  if(!r||r.offline||(r.delFailed&&r.delFailed[id])){try{putBack()}catch{}toast('삭제하지 못했어요. 서버에 아직 남아 있어요.',{label:'다시 시도',stay:true,run:()=>removeSpace(id)});return}}
+ toast('공간을 삭제했어요.',{label:'되돌리기',run:()=>{try{putBack();if(serverOn())reportPublish(id,{ok:'되돌렸어요 · 공개 중이에요.',local:'되돌렸어요.'});else toast('되돌렸어요.')}catch{toast('되돌리지 못했어요.')}},done:()=>window.YogiPhotos&&YogiPhotos.gc()})}
 // Keep one unfinished new listing in this tab, separate from saved spaces.
 const draftKey='yogi-new-space-v25',resume=ce('div','', '작성하던 공간이 있어요. ');
 resume.id='draftResume';

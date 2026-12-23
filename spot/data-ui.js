@@ -61,7 +61,7 @@ function sheet(title, build, opts = {}) {
   requestAnimationFrame(() => { box.classList.add("on"); back.classList.add("on"); (box.querySelector("[autofocus]") || x).focus({ preventScroll: true }); });
   return api;
 }
-const legalLine = () => { const p = el("p", "yjd-legal"); p.append("계속하면 "); const a = el("a", "", "이용약관"); a.href = "terms.html"; const b = el("a", "", "개인정보처리방침"); b.href = "privacy.html"; p.append(a, "과 ", b, "을 확인한 걸로 봐요."); return p; };
+const legalLine = () => { const p = el("p", "yjd-legal"); p.append("계속하면 만 14세 이상이며 "); const a = el("a", "", "이용약관"); a.href = "terms.html"; const b = el("a", "", "개인정보처리방침"); b.href = "privacy.html"; p.append(a, "과 ", b, "을 확인한 걸로 봐요."); return p; };
 const localNote = () => { const p = el("p", "yjd-local"); p.append(el("b", "", "지금은 이 기기에 저장돼요"), el("span", "", "로그인·문의 전달은 서버 연결 후 열려요. 둘러보기와 등록은 지금도 그대로 쓸 수 있어요.")); return p; };
 
 /* ── 로그인 시트 ── */
@@ -536,11 +536,11 @@ function bootChat() {
     addEventListener("yogi-data", on);
   });
 }
-/* 등록 제출 직전에 현재 계정의 동의를 확인한다. */
+/* (R56: 지금은 등록 때 부르지 않음 — 카톡 알림 동의는 선택) 등록 제출 직전에 현재 계정의 동의를 확인한다. */
 function kakaoConsent() {
   return sheet("카톡 알림 켜기", b => {
     b.append(el("p", "yjd-lead", "문의가 오면 카톡으로 바로 알려 드려요"),
-      el("p", "yjd-hint", "공간을 올리는 분은 꼭 켜야 해요. 카카오 화면에서 ‘카카오톡 메시지 전송’에 동의하면 하던 화면으로 돌아와요."));
+      el("p", "yjd-hint", "선택이에요(공간을 올리는 분께 권해요). 카카오 화면에서 ‘카카오톡 메시지 전송’에 동의하면 하던 화면으로 돌아와요."));
     const go = el("button", "yjd-main", "카카오로 동의하기"); go.type = "button";
     go.onclick = async () => { go.disabled = true; try { await D().signIn("kakao"); } catch { go.disabled = false; toast("카카오 화면을 열지 못했어요. 잠시 후 다시 눌러 주세요."); } };
     b.append(go);

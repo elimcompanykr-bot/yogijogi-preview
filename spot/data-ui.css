@@ -191,3 +191,10 @@ body.yj-explore[data-view="map"] .yj-legal{display:none}
   .yj-home .h-tools{gap:4px}
   .yj-home .yjd-admin-head,.yj-home .yjd-acct{padding-inline:6px}
 }
+
+/* R56 접근성: 터치 44px · 작은 글자 12px */
+.yj-legal a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:0 4px}
+.yjd-inline{min-height:44px;min-width:44px}
+.sd .sd-zoom{min-height:44px;min-width:44px}
+.yjc-time,.yjc-side time{font-size:12px}
+.yjd-field b,.yjd-field legend b{font-size:12px}
