@@ -148,9 +148,10 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
       for (const [id, l] of lotLines) if (!keep.has(id)) { l.setMap(null); lotLines.delete(id); }
     }).catch(() => {});
   }
-  function clearListingParcels() { for (const s of listingShapes.values()) s.setMap(null); listingShapes.clear(); }
+  const listingParcelKey = row => row?.allowListingParcel === true ? row.coords.join(",") : null;
+  function clearListingParcels() { for (const { polygon } of listingShapes.values()) polygon.setMap(null); listingShapes.clear(); }
   function styleListingParcel(id) {
-    const s = listingShapes.get(id); if (!s) return;
+    const s = listingShapes.get(id)?.polygon; if (!s) return;
     const on = id === selected;
     // R19b: on 위성 the pink is lost on dark aerial photos — brighter fill, heavier line.
     s.setOptions(sky ? { fillColor: "#FF2D87", fillOpacity: on ? 0.42 : 0.3, strokeColor: on ? "#FFFFFF" : "#FF5FA8", strokeWeight: on ? 4 : 3, strokeOpacity: 1, zIndex: on ? 6 : 3 }
@@ -165,24 +166,30 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (!map || isKakao || custom || typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return;
     const zm = map.getZoom();
     if (zm < 13) { clearListingParcels(); return; }
-    /* 12/20 시안1: 고른 공간의 필지는 멀리서도(13+) 늘 핑크, 나머지는 16+ */
-    if (zm < 16) for (const [id, s] of listingShapes) if (id !== selected) { s.setMap(null); listingShapes.delete(id); }
+    const canDraw = id => map.getZoom() >= (id === selected ? 13 : 16);
+    for (const [id, shape] of listingShapes) {
+      if (canDraw(id) && listingParcelKey(byId.get(id)) === shape.key) continue;
+      shape.polygon.setMap(null);
+      listingShapes.delete(id);
+    }
     const b = map.getBounds();
-    for (const [id, s] of listingShapes) if (!byId.has(id)) { s.setMap(null); listingShapes.delete(id); }
+    const activeMap = map;
     for (const row of rows) {
-      if (!row.coords || listingShapes.has(row.id) || (zm < 16 && row.id !== selected)) continue;
+      const key = listingParcelKey(row);
+      if (!key || listingShapes.has(row.id) || !canDraw(row.id)) continue;
       const p = pos(row.coords); if (b && b.hasLatLng && !b.hasLatLng(p)) continue;
       const draw = rings => {
-        if (!map || listingShapes.has(row.id) || !byId.has(row.id)) return;
-        listingShapes.set(row.id, new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.12, strokeColor: "#FF2D87", strokeOpacity: 0.85, strokeWeight: 2, clickable: false, zIndex: 3 }));
+        if (!open || map !== activeMap || !canDraw(row.id) || listingShapes.has(row.id) ||
+            listingParcelKey(byId.get(row.id)) !== key) return;
+        const polygon = new maps.Polygon({ map, paths: rings, fillColor: "#FF2D87", fillOpacity: 0.12, strokeColor: "#FF2D87", strokeOpacity: 0.85, strokeWeight: 2, clickable: false, zIndex: 3 });
+        listingShapes.set(row.id, { polygon, key });
         styleListingParcel(row.id);
       };
-      const key = row.coords.join(",");
       if (parcelGeo.has(key)) { const g = parcelGeo.get(key); if (g) draw(g); continue; }
       parcelGeo.set(key, null);
       fetchParcel(row.coords[0], row.coords[1]).then(d => {
         const f = d && d.response && d.response.status === "OK" && d.response.result.featureCollection.features[0];
-        if (!f) return;
+        if (!f) { parcelGeo.delete(key); return; }
         const rings = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates.flat() : f.geometry.coordinates).map(r => r.map(([x, y]) => new maps.LatLng(y, x)));
         parcelGeo.set(key, rings); draw(rings);
       }).catch(() => parcelGeo.delete(key));
