@@ -42,13 +42,19 @@ try {
 /* ── 운영자 정보 채우기(config.js의 YOGI_OPERATOR, 비어 있으면 '추후 기재' 그대로) ── */
 function fillOperator() {
   const op = window.YOGI_OPERATOR || {};
+  const contact = typeof op.contact === "string" ? op.contact : "";
+  const emailPattern = /[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
   for (const el of document.querySelectorAll("[data-op]")) {
     const key = el.dataset.op;
-    const contact = typeof op.contact === "string" ? op.contact : "";
     const v = typeof op[key] === "string" ? op[key].trim() : "";
     if (key === "phone") {
-      const digits = v.replace(/[ .()-]/g, "");
-      if (/^\+?\d{7,15}$/.test(digits)) { el.textContent = v; el.href = "tel:" + digits; }
+      const clean = (value) => value.replace(/[ .()-]/g, "");
+      const isPhone = (value) => /^\+?\d{7,15}$/.test(clean(value));
+      const matches = contact.replace(emailPattern, " ").match(
+        /(?<![\w+.-])(?:\+82[ .-]?\(?(?:2|[13-7]\d)\)?[ .-]?\d{3,4}[ .-]?\d{4}|\(?0(?:2|[13-7]\d)\)?[ .-]?\d{3,4}[ .-]?\d{4}|1[568]\d{2}[ .-]?\d{4})(?![\w.-])/g
+      ) || [];
+      const phone = isPhone(v) ? v : matches.length === 1 ? matches[0] : "";
+      if (phone) { el.textContent = phone; el.href = "tel:" + clean(phone); }
     } else if (key === "email") {
       const email = v || contact.match(/[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || "";
       if (/^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) { el.textContent = email; el.href = "mailto:" + email; }
@@ -115,7 +121,7 @@ function fromServerSpace(r, names) {
     time: ["평일", "주말", "상시", "협의"].includes(r.time_kind) ? r.time_kind : "협의",
     start: r.start_time || "", end: r.end_time || "",
     outline: Y.okOutline ? (Y.okOutline(r.outline) ? r.outline : null) : (Array.isArray(r.outline) ? r.outline : null),
-    photo: photos[0] || PLACEHOLDER, photos: photos.length ? photos : null,
+    photo: photos[0] || PLACEHOLDER, photos: photos.length ? photos : null, photoPending: photos.length === 0,
     host: cleanText(r.host_name, 20) || (names && names[r.owner]) || "공간 주인", note: cleanText(r.description, 300) || "편하게 물어보세요.", reply: "",
     created: r.created_at, paused: r.status === "hidden"
   };
@@ -143,10 +149,14 @@ function pokeListings() { try { if (window.Yogi) dispatchEvent(new StorageEvent(
 /* ── 내 공간 → 서버로 올리기(기기 저장 후 자동) ── */
 function readSync() { try { const m = JSON.parse(localStorage.getItem(SYNC_KEY)); return m && typeof m === "object" ? m : {}; } catch { return {}; } }
 function writeSync(m) { try { localStorage.setItem(SYNC_KEY, JSON.stringify(m)); } catch {} }
-const refsOf = f => Array.isArray(f.photoKeys) && f.photoKeys.length ? f.photoKeys.slice(0, 5) : (window.Yogi ? Yogi.photosOf(f).slice(0, 5) : []);
+const refsOf = f => {
+  if (f.photoPending) return [];
+  const refs = f.photoKeys?.length ? f.photoKeys : window.Yogi?.photosOf(f) || [];
+  return refs.filter(ref => ref !== PLACEHOLDER).slice(0, 5);
+};
 const refSig = r => typeof r === "string" && r.startsWith("data:") ? "d" + r.length + ":" + r.slice(-48) : String(r);
 function sigOf(f) {
-  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.outline, f.land, f.groupId, refsOf(f).map(refSig), !!f.paused]);
+  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.photoPending ? null : f.outline, f.land, f.groupId, refsOf(f).map(refSig), !!f.paused]);
 }
 function toRow(f) {
   const Y = window.Yogi, form = Y.form(f);
@@ -158,7 +168,7 @@ function toRow(f) {
     area: Number(f.area) > 0 ? Number(f.area) : null,
     price_mode: f.mode, prices: f.mode === "fixed" ? Y.prices(f) : [],
     time_kind: f.time, start_time: /^\d\d:\d\d$/.test(f.start || "") ? f.start : null, end_time: /^\d\d:\d\d$/.test(f.end || "") ? f.end : null,
-    outline: f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: f.paused ? "hidden" : "open"
+    outline: f.photoPending ? null : f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: f.paused ? "hidden" : "open"
   };
 }
 /* 사진 줄이기: 긴 변 1280px, JPEG 품질 0.75 (기존 등록 화면과 같은 기준) */
@@ -282,7 +292,7 @@ async function pullMine() {
       made.push({ id, sid: r.id, paths: Object.fromEntries(urls.map(u => [u, u])) });
       return { id, title: v.title, address: v.address || "주소 미정", form: v.form, formCustom: v.formCustom, uses: v.uses, purpose: "", type: v.type, spot: v.spot,
         coords: v.coords, area: v.area, mode: v.mode, prices: v.prices, time: v.time, start: v.start, end: v.end, outline: v.outline,
-        land: r.land && r.land.confirmed ? r.land : null, photo: urls[0] || PLACEHOLDER, photoKeys: urls.length ? urls : undefined };
+        land: r.land && r.land.confirmed ? r.land : null, photo: urls[0] || PLACEHOLDER, photoPending: urls.length === 0, photoKeys: urls.length ? urls : undefined };
     });
     return [...cur, ...rows];
   });

@@ -140,7 +140,7 @@ function createCard(f,i){
 }
 function syncPins(){
  if($("mapPanel").hidden)return;
- map.update(shown.filter(Yogi.located).map(f=>({id:f.id,title:f.title,price:f.price,coords:demoLocations[f.id]})),selected,{refit:!locationMode});
+ map.update(shown.filter(Yogi.located).map(f=>({id:f.id,title:f.title,price:f.price,coords:demoLocations[f.id],allowListingParcel:f.mine===true&&f.approximate!==true})),selected,{refit:!locationMode});
  const groups=new Map();for(const f of shown){if(f.mine||!demoLocations[f.id])continue;/* 12/20m: 미리보기(등록 중 초안)는 위치가 없을 수 있음 */const key=demoLocations[f.id].join(",");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  for(const [key,rs] of groups){let b=pins.get(key);if(!b){b=create("button","pin");b.type="button";pins.set(key,b);$("mapCanvas").append(b)}
  const f=rs[0];b.dataset.ids=rs.map(x=>x.id).join(",");b.style.left=f.id==="e"?"27%":f.xy[0]+"%";b.style.top=f.id==="e"?"24%":f.xy[1]+"%";

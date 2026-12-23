@@ -82,6 +82,7 @@ window.Yogi = (() => {
   const okPhotos=a=>Array.isArray(a)&&a.length>=1&&a.length<=5&&a.every(s=>typeof s==='string'&&s.length>0);
   const spot=f=>cleanText(f&&f.spot,20);
   const titleSpot=f=>f.title+(spot(f)?' · '+spot(f):'');
+  const photoPlaceholder='assets/spot-mark.svg';
   const photosOf=f=>f&&okPhotos(f.photos)?f.photos:(f&&f.photo?[f.photo]:[]);
   const sameCoords=(a,b)=>located(a)&&located(b)&&a.coords[0]===b.coords[0]&&a.coords[1]===b.coords[1];
   const sameBuilding=(a,b)=>!!a&&!!b&&((a.groupId||a.id)===(b.groupId||b.id)||sameCoords(a,b)||(!!a.address&&a.address===b.address&&!!a.mine&&!!b.mine));
@@ -92,7 +93,7 @@ window.Yogi = (() => {
       return rows.filter(f=>f&&typeof f==='object').map(f=>({...f,purpose:typeof f.purpose==='string'?f.purpose.replace(/[<>]/g,'').trim():f.purpose,uses:Array.isArray(f.uses)?f.uses.map(u=>cleanText(u,20)).filter(Boolean):f.uses,form:f.form===undefined?undefined:(normForm(f.form)||f.form),formCustom:cleanText(f.formCustom,20)||null,land:cleanLand(f.land),outline:okOutline(f.outline)?f.outline:null,spot:cleanText(f.spot,20)||null,groupId:/^own-\d+$/.test(f.groupId)&&f.groupId!==f.id?f.groupId:null,photos:okPhotos(f.photos)?f.photos:null,photoPending:f.photoPending===true})).filter(f=>/^own-\d+$/.test(f.id)&&['address','title','photo'].every(k=>typeof f[k]==='string')&&
         ['나대지','상가','주택','사무실','공장·창고','기타 공간'].includes(f.type)&&
         (['주차','물품 보관','무인판매','촬영'].includes(f.purpose)||(typeof f.purpose==='string'&&f.purpose.length>=1&&f.purpose.length<=20)||(f.purpose===''&&Array.isArray(f.uses)))&&okUses(f.uses)&&(f.form===undefined||FORMS.includes(f.form))&&Object.hasOwn(times,f.time)&&
-        ['fixed','free','negotiable'].includes(f.mode)&&(f.mode!=='fixed'||okPrices(prices(f)))).map(f=>({...f,prices:prices(f),mine:true,coords:located(f)?f.coords:null}));
+        ['fixed','free','negotiable'].includes(f.mode)&&(f.mode!=='fixed'||okPrices(prices(f)))).map(f=>({...f,prices:prices(f),mine:true,coords:located(f)?f.coords:null,...(f.photoPending?{photo:photoPlaceholder,photos:null,photoKeys:undefined,outline:null}:{})}));
     } catch {return []}
   }
   const schedule=f=>f.time+(f.start&&f.end?' '+f.start+'–'+f.end+(f.end<f.start?' (다음 날)':''):'');
@@ -134,7 +135,7 @@ window.Yogi = (() => {
     if(YJ){const mk=YJ.markFor(f,img,{sw:7});if(mk){photo.append(mk);photo.append(el('span',YJ.zone(f),'sd-zone'))}
       if(f.area){const a=el('span',f.area+'㎡','sd-area');photo.append(a)}}
     if(f.photoPending)photo.append(el('span','사진 준비 중','yj-pending'));
-    const gallery=photosOf(f);let strip=null,cur=0;
+    const gallery=f.photoPending?[]:photosOf(f).filter(src=>src!==photoPlaceholder);let strip=null,cur=0;
     if(gallery.length>1){strip=el('div','','yj-strip');strip.setAttribute('aria-label','사진 '+gallery.length+'장');gallery.forEach((src,i)=>{const b=el('button','','yj-strip-b');b.type='button';b.setAttribute('aria-label',(i+1)+'번째 사진 보기');b.setAttribute('aria-pressed',String(i===0));const t=el('img');t.src=src;t.alt='';b.append(t);
       b.onclick=()=>{cur=i;img.src=src;photo.querySelector('.yj-mk')?.toggleAttribute('hidden',i!==0);for(const x of strip.children)x.setAttribute('aria-pressed',String(x===b))};strip.append(b)})}
     /* 1220w: 사진을 누르면 전체 화면(여러 장은 좌우로 넘김, 닫기·Esc) */
@@ -193,5 +194,5 @@ window.Yogi = (() => {
   function update(change){const next=change(listings());localStorage.setItem(key,JSON.stringify(next));return next}
   function onChange(cb){window.addEventListener('storage',e=>{if(e.key===null||e.key===key||e.key===favoritesKey)cb({listings:e.key!==favoritesKey,favorites:e.key!==key})})}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {lightbox,spot,titleSpot,photosOf,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,FORM_GROUPS,GROUP_NAMES,FORM_SUB,FORM_ICON_KEY,FORM_ICONS,formIconSvg,normForm,groupOf,formGroup,filterForm,inFilter,zoneName,share,shareButton,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
+  return {lightbox,spot,titleSpot,photosOf,photoPlaceholder,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,FORM_GROUPS,GROUP_NAMES,FORM_SUB,FORM_ICON_KEY,FORM_ICONS,formIconSvg,normForm,groupOf,formGroup,filterForm,inFilter,zoneName,share,shareButton,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
 })();
