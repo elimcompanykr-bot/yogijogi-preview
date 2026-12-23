@@ -67,7 +67,7 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 let pinged = false;
 function ping() {
   if (!enabled || pinged) return; pinged = true;
-  fetch(BASE + "/rest/v1/spaces?select=id&limit=1", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } }).catch(() => {});
+  fetch(BASE + "/rest/v1/spaces_public?select=id&limit=1", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } }).catch(() => {});
 }
 
 if (LITE) ping();
