@@ -59,7 +59,7 @@ async function naverAddress(query){
   return [...new Set([jibun,road].filter(Boolean))].map(name=>({name,address:name,category:name===road?"도로명":"지번",coords:[Number(p.y),Number(p.x)],zonecode:zone,source:"naver-geocoder"}));}).filter(valid);
 }
 async function address(query,maps){
- try{return await naverAddress(query)}catch(e){if(maps===undefined&&!(await fetch("map-config.json").then(r=>r.ok).catch(()=>false)))throw e}
+ try{return await naverAddress(query)}catch(e){if(!maps)throw e}  /* R56: 없는 map-config.json 요청 제거 — 카카오 지도 객체를 받은 경우에만 카카오로 다시 찾기 */
  maps=maps||await load();
  const rows=await invoke(maps,"addressSearch",query);
  return rows.flatMap(p=>{
@@ -97,8 +97,7 @@ async function places(query,maps,opts){
   const more=await Promise.all(["울산 ","부산 ","경남 "].map(r=>address(r+query,maps).catch(()=>[])));a=more.flat()}
  if(a.length){const seen=new Set();a=a.filter(p=>{const k=p.name;if(seen.has(k))return false;seen.add(k);return true});return rank(a,center)}
  const lm=landmarks(query);if(lm.length)return rank(lm,center);
- if(!maps&&!(await fetch("map-config.json").then(r=>r.ok).catch(()=>false)))return [];
- maps=maps||await load();
+ if(!maps)return [];
  const rows=await invoke(maps,"keywordSearch",query);
  return rows.map(p=>({name:p.place_name,address:p.road_address_name||p.address_name,category:p.category_group_name||"장소",coords:[Number(p.y),Number(p.x)],source:"kakao-place"})).filter(valid);
 }

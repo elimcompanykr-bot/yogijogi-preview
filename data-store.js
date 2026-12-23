@@ -3,7 +3,7 @@
    - 서버 모드여도 화면 코드는 그대로 동기 함수(Yogi.listings, YogiWants.list)를 쓰고, 서버 데이터는 여기서 받아 두었다가
      'storage'(Yogi.onChange)·'yogi-data' 이벤트로 화면을 다시 그리게 함.
    - 내 공간: 지금처럼 기기에 먼저 저장 → 로그인돼 있으면 서버로 올림(사진은 긴 변 1280px·품질 0.75로 줄여 space-photos 버킷에).
-   - 어떤 오류가 나도 화면은 기기 모드처럼 계속 동작(서버 오류는 console.warn만).
+   - 어떤 오류가 나도 화면은 기기 모드처럼 계속 동작. R56: 내 공간 서버 반영 결과는 YogiData.syncNow()·syncStatus(f)·'yogi-sync' 이벤트로 화면에 알림.
    - <script src="data-store.js" data-lite> 처럼 data-lite가 붙으면(홈) 서버 '깨우기' 가벼운 읽기 1회와 운영자 정보 채우기만 함.
    - 12/20op: data-admin이 붙으면(admin.html) 로그인 확인만 하고 목록은 안 읽음 — 운영 화면은 YogiData.admin.*로 직접 읽음.
      운영자가 숨긴(hidden) 공간·글은 서버 정책으로 안 오고, 운영자 계정에서도 일반 목록엔 안 보이게 한 번 더 거름. */
@@ -229,17 +229,24 @@ async function pushSpace(f, prev) {
   }
   return { sid, paths };
 }
-let syncing = false, again = false, syncT = null;
+/* R56: 서버 반영 결과를 화면이 기다릴 수 있게 — 한 번에 하나씩 차례로 돌고(syncChain), 실패한 공간은 syncErr·delErr에 남김 */
+let syncT = null, syncChain = Promise.resolve(), syncErr = {}, delErr = {};
+const syncEmit = () => { try { dispatchEvent(new CustomEvent("yogi-sync")); } catch {} };
 function scheduleSync(ms = 1500) { if (!enabled) return; clearTimeout(syncT); syncT = setTimeout(syncAll, ms); }
-async function syncAll() {
-  if (!client || !user || !window.Yogi) return;
-  if (syncing) { again = true; return; }
-  syncing = true;
+function syncAll() {
+  clearTimeout(syncT);
+  const run = syncChain.then(syncOnce);
+  syncChain = run.catch(() => {});
+  return run;
+}
+async function syncOnce() {
+  if (!client || !user || !window.Yogi) return { ok: false, offline: true, failed: {}, delFailed: {} };
+  const failed = {}, delFailed = {};
   try {
     if (window.YogiPhotos) await window.YogiPhotos.ready;
     /* 기기 목록을 못 읽으면(깨진 저장값) 아무것도 지우지 않음 */
     let rawOk = true; try { const r = localStorage.getItem(Yogi.key); if (r !== null && !Array.isArray(JSON.parse(r))) rawOk = false; } catch { rawOk = false; }
-    if (!rawOk) return;
+    if (!rawOk) return { ok: false, failed, delFailed };
     const rows = (Yogi.listingsRaw || Yogi.listings)(), map = readSync(), seen = new Set();
     /* 로그인 전에 이 기기에만 저장해 둔 공간은 한 번 물어본 뒤에만 공개 */
     const askKey = "yogi-sync-asked-" + user.id;
@@ -257,8 +264,8 @@ async function syncAll() {
       if (m && m.skip) continue;
       if (m && m.uid === user.id && m.sig === sig && !m.pendingPhotos) continue;
       if (m && m.uid !== user.id) continue;      // 다른 계정이 올린 기기 공간은 건드리지 않음
-      try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths, pendingPhotos: !!r.pendingPhotos }; writeSync(map); }
-      catch (e) { warn("공간 올리기", e && e.message || e); }
+      try { const r = await pushSpace(f, m); map[f.id] = { uid: user.id, sid: r.sid, sig, paths: r.paths, pendingPhotos: !!r.pendingPhotos }; writeSync(map); if (r.pendingPhotos) failed[f.id] = "사진 저장 실패"; }
+      catch (e) { warn("공간 올리기", e && e.message || e); failed[f.id] = String(e && e.message || e || "저장 실패"); }
     }
     for (const id of Object.keys(map)) {
       if (seen.has(id) || map[id].uid !== user.id) continue;
@@ -269,12 +276,22 @@ async function syncAll() {
         if (error) throw error;
         if (paths.length) client.storage.from(BUCKET).remove(paths).catch(() => {});
         delete map[id]; writeSync(map);
-      } catch (e) { warn("공간 지우기", e && e.message || e); }
+      } catch (e) { warn("공간 지우기", e && e.message || e); delFailed[id] = String(e && e.message || e || "삭제 실패"); }
     }
   } finally {
-    syncing = false;
-    if (again) { again = false; scheduleSync(300); }
+    syncErr = failed; delErr = delFailed; syncEmit();
   }
+  return { ok: !Object.keys(failed).length && !Object.keys(delFailed).length, failed, delFailed };
+}
+/* R56: 내 공간 카드에 보일 서버 상태 — local(로그인 전) · skip(이 기기에만) · ok(공개됨) · failed(실패) · pending(공개 대기) */
+function syncStatus(f) {
+  if (!f) return null;
+  if (!enabled || LITE || !client || !user) return "local";
+  const m = readSync()[f.id];
+  if (m && m.skip) return "skip";
+  if (syncErr[f.id]) return "failed";
+  if (m && m.uid === user.id && m.sig === sigOf(f) && !m.pendingPhotos) return "ok";
+  return "pending";
 }
 /* 다른 기기에서 올린 내 공간을 이 기기 목록으로 가져오기 */
 async function pullMine() {
@@ -557,6 +574,9 @@ window.YogiData = {
     },
   },
   sync: () => syncAll(),
+  /* R56: 바로 서버에 반영하고 결과({ok, failed:{id:msg}, delFailed:{id:msg}})를 돌려줌 */
+  syncNow: () => syncAll(),
+  syncStatus,
   photoUrl, shrink,
   async kakaoConsentStatus() {
     await ready;

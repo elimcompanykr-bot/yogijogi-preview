@@ -194,7 +194,8 @@ $("query").addEventListener("input",schedule);
 $("queryClear").onclick=()=>{clearTimeout(timer);compose=false;locationMode=false;locationCenter=null;areaIds=null;query="";$("query").value="";$("queryClear").hidden=true;render();map.searchLocation("");map.fit();$("query").focus()};
 $("favoritesOnly").onclick=()=>setFavorites(!onlyFavorites);
 $("favoriteUndo").onclick=()=>{const id=undoId;undoId=null;if(id&&!savedIds.has(id))toggleFavorite(id,{undo:true});};
-function submitSearch(){clearTimeout(timer);hideSuggest();areaIds=null;locationMode=false;locationCenter=null;query=$("query").value;render();if(query.trim()&&(!shown.length||document.body.dataset.placeOpen==="true")){locationMode=true;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(query)}else map.searchLocation("")}
+/* R56: 새 검색은 이전 장소 검색이 남긴 지역 범위를 지우고 전체 공간에서 먼저 찾음 — 맞는 공간이 없을 때만 장소(주소) 검색 */
+function submitSearch(){clearTimeout(timer);hideSuggest();const wasPlace=locationMode||document.body.dataset.placeOpen==="true";areaIds=null;groupIds=[];locationMode=false;locationCenter=null;query=$("query").value;render();if(query.trim()&&!shown.length){locationMode=true;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(query)}else{map.searchLocation("");if(wasPlace&&shown.length)map.fit()}}
 $("filters").onsubmit=e=>{e.preventDefault();if(!compose)submitSearch()};
 document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
 /* 기간 필터: 해당 단위 요금이 있는 공간만 */

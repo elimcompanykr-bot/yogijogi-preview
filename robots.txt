@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /spot/
+
+Sitemap: https://yogijogi.kr/sitemap.xml

@@ -37,7 +37,7 @@
 .bd-text{margin:10px 0 0;font:500 15px/1.55 var(--sans);word-break:keep-all;overflow-wrap:anywhere}
 .bd-card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;min-height:24px}
 .bd-ago{font-size:12px;color:var(--cem-d)}
-.bd-del{min-height:44px;margin:-10px -8px -10px 0;padding:0 10px;border:0;background:none;color:var(--cem-d);font:600 12px var(--sans);text-decoration:underline;cursor:pointer}
+.bd-del{min-height:44px;min-width:44px;margin:-10px -8px -10px 0;padding:0 10px;border:0;background:none;color:var(--cem-d);font:600 12px var(--sans);text-decoration:underline;cursor:pointer}
 .bd-offer{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;border:2px solid var(--asp);border-radius:var(--r-ctl);background:var(--asp);color:var(--con-hi);font:700 15px var(--sans);text-decoration:none}
 .bd-empty{margin:16px;padding:28px 16px;border:2px dashed var(--con2);border-radius:var(--r-card);text-align:center;color:var(--cem-d);font-size:15px;line-height:1.5}
 .bd-empty[hidden]{display:none}
@@ -57,8 +57,8 @@
 .bd-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 12px}
 .bd-field{border:0;margin:0 0 16px;padding:0;min-width:0}
 .bd-field legend,.bd-field>label{display:block;padding:0;margin-bottom:8px;font:800 14px var(--sans)}
-.bd-field b{font-weight:700;font-size:11px;color:var(--pink-deep);background:var(--pink);padding:1px 5px;border-radius:3px;margin-left:4px}
-.bd-field i{font-style:normal;font-weight:700;font-size:11px;color:var(--cem-d);margin-left:4px}
+.bd-field b{font-weight:700;font-size:12px;color:var(--pink-deep);background:var(--pink);padding:1px 5px;border-radius:3px;margin-left:4px}
+.bd-field i{font-style:normal;font-weight:700;font-size:12px;color:var(--cem-d);margin-left:4px}
 .bd-two{display:flex;gap:8px}
 .bd-two select,.bd-won input,#wText{box-sizing:border-box;min-height:48px;padding:0 12px;border:2px solid var(--asp);border-radius:var(--r-ctl);background:#fff;color:var(--asp);font:500 16px var(--sans)}
 .bd-two select{flex:1;min-width:0}

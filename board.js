@@ -243,6 +243,10 @@
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600);
   }
+  function hasPhone(t) {
+    var c = String(t || '').replace(/[\s.\-()\/]/g, '').replace(/공/g, '0').replace(/일/g, '1');
+    return /(?:\+?82|0)1[016789]\d{7,8}/.test(c) || /(?:^|\D)0(?:2|[3-6][1-5]|70)\d{7,8}(?!\d)/.test(c);
+  }
   function checked(name) { var r = document.querySelector('#sheet input[name="' + name + '"]:checked'); return r ? r.value : ''; }
 
   $('sheet').addEventListener('submit', function (e) {
@@ -254,6 +258,8 @@
     else if (!use) msg = '쓰임을 골라 주세요.';
     else if (!period) msg = '기간을 골라 주세요.';
     else if (!text) msg = '한 줄 설명을 써 주세요.';
+    /* R56: 본문에 전화번호를 적으면 막기 — 연락은 요기조기 대화로 */
+    else if (hasPhone(text)) msg = '전화번호는 적지 말고 요기조기 대화로 받아요. 본문에서 번호를 지워 주세요.';
     var err = $('formError');
     if (msg) { err.textContent = msg; err.hidden = false; try { err.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} return; }
     var b = parseInt($('wBudget').value, 10);
