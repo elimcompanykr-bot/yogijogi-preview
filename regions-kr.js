@@ -59,6 +59,14 @@
     sgg: function (sido) { return (D[sido] || []).map(function (r) { return { name: r[0], label: label(sido, r[0]) }; }); },
     byLabel: function (l) { return BY_LABEL[l] || null; },
     list: function () { return LIST.slice(); },
-    regionHit: regionHit, addressHas: addressHas, sidoOf: sidoOf
+    regionHit: regionHit, addressHas: addressHas, sidoOf: sidoOf,
+    /* R58: 주소('경상남도 양산시 …')·지역 문자열을 '경남 양산시' 형식으로 — 시·군·구를 못 찾으면 시·도만, 그것도 없으면 null */
+    labelOf: function (text) {
+      var t = String(text || '').replace(/\s+/g, ' ').trim().split(' ');
+      var s = sidoOf(t[0]); if (!s) return null;
+      if (s === '세종') return '세종 세종시';
+      var hit = (D[s] || []).filter(function (r) { return r[0] === t[1]; })[0];
+      return hit ? label(s, hit[0]) : s;
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

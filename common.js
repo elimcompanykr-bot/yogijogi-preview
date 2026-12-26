@@ -142,6 +142,9 @@ window.Yogi = (() => {
     requestAnimationFrame(()=>{track.scrollLeft=(start||0)*track.clientWidth;d._sync();d.querySelector('.yj-lb-x').focus()});
   }
   function detail(f, saved, toggle, focus, opts){
+    /* R58: 조회 기록 — 서버 공간만, 내 공간 제외, 같은 기기·같은 공간은 하루 한 번(localStorage). 기다리지 않음 */
+    try{if(f&&f.server&&!f.mine&&f.sid&&window.YogiData&&YogiData.log){const K='yogijogi-view-log',day=new Date().toISOString().slice(0,10);let m={};try{m=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch{}
+      if(m[f.sid]!==day){for(const k of Object.keys(m))if(m[k]!==day)delete m[k];m[f.sid]=day;try{localStorage.setItem(K,JSON.stringify(m))}catch{}YogiData.log('view',{region:window.YogiKR?YogiKR.labelOf(f.address):null,form:f.form,use:(f.uses||[])[0]||null,space:f.sid})}}}catch{}
     const dialog=document.getElementById('detail'), body=document.getElementById('detailBody'), YJ=window.YJ;
     const dt=document.getElementById('detailTitle');dt.textContent=f.title;if(spot(f)){const sp=document.createElement('span');sp.className='yj-spot';sp.textContent=spot(f);dt.append(' ',sp)}
     opts=opts||{};

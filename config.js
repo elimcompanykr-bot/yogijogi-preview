@@ -12,3 +12,7 @@ window.YOGI_SHOW_SAMPLES = false;
 
 /* 1220pu: 문의 알림(웹 푸시) 공개키 — 공개용이라 사이트에 있어도 됨. 개인키는 서버(Edge Function 시크릿)에만 */
 window.YOGI_PUSH = { vapidPublicKey: 'BJf2DsvTAUfZpMxxKuUG4uWex4z57JR0l6hPD5lC0ZUZW4i3mrD_yaotJpqGWeDEl6nL-dLxP0YJy-GrsELnL5U' };
+
+/* R58: 개인정보처리방침 2027-01-02 시행 — 날짜는 여기 한 곳만. 시행 전엔 이용 기록(log_event)·실제 월세 입력을 하지 않음.
+   noticeUntil 이후엔 첫 화면 사전 공지 한 줄을 숨김(시각은 KST 00:00을 UTC로 적음) */
+window.YOGI_POLICY = { start: '2027-01-01T15:00:00Z', noticeUntil: '2027-01-08T15:00:00Z', live() { return Date.now() >= Date.parse(this.start); }, noticeOn() { return Date.now() < Date.parse(this.noticeUntil); } };
