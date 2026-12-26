@@ -283,3 +283,8 @@ body[data-view=map] .space-card[data-selected=true]>.card-share{display:grid;pos
   .yj-desk-nav .yj-dn:focus-visible{outline:3px solid #FF2D87;outline-offset:2px}
   body.yj-has-desknav .masthead #register,body.yj-has-desknav .header .host-switch,body.yj-has-desknav .h-head .h-maplink{display:none!important}
 }
+
+/* R58: 개인정보처리방침 변경 사전 공지(첫 화면, 2027-01-09 KST 이후 자동 숨김) */
+.h-policy-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;margin:12px 0 0;font-size:13px;line-height:1.4;color:#5f5a53;text-align:center}
+.h-policy-notice[hidden]{display:none!important}
+.h-policy-notice a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}

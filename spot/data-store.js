@@ -126,7 +126,7 @@ function fromServerSpace(r, names) {
     created: r.created_at, paused: r.status === "hidden"
   };
 }
-const SPACE_COLS = "id,owner,title,form_group,form,form_custom,uses,address,spot,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,land,group_key,local_id,status,created_at,space_photos(path,sort)";
+const SPACE_COLS = "id,owner,title,form_group,form,form_custom,uses,address,spot,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,land,group_key,local_id,status,closed_reason,deal_price,closed_at,created_at,space_photos(path,sort)";
 async function nicknames(ids) {
   const out = {}; ids = [...new Set(ids.filter(Boolean))];
   if (!ids.length) return out;
@@ -156,8 +156,11 @@ const refsOf = f => {
 };
 const refSig = r => typeof r === "string" && r.startsWith("data:") ? "d" + r.length + ":" + r.slice(-48) : String(r);
 function sigOf(f) {
-  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.photoPending ? null : f.outline, f.land, f.groupId, refsOf(f).map(refSig), !!f.paused]);
+  return JSON.stringify([f.title, f.form, f.formCustom, f.uses, f.address, f.spot, f.coords, f.area, f.mode, f.prices, f.time, f.start, f.end, f.photoPending ? null : f.outline, f.land, f.groupId, refsOf(f).map(refSig), !!f.paused, f.closed || null]);
 }
+/* R58: 검색어에서 이메일·번지(12-3)·3자리 이상 숫자를 지움(서버 log_event와 같은 규칙) — 남는 게 없으면 null */
+const cleanQ = q => { const x = String(q || "").replace(/[^\s@]+@[^\s@]+/g, " ").replace(/\d+(-\d+)+/g, " ").replace(/\d{3,}/g, " ").replace(/\s+/g, " ").trim(); return x || null; };
+const closedOf = f => !!(f && f.closed && (f.closed.reason === "dealt" || f.closed.reason === "withdrawn") && typeof f.closed.at === "string");
 function toRow(f) {
   const Y = window.Yogi, form = Y.form(f);
   return {
@@ -168,7 +171,13 @@ function toRow(f) {
     area: Number(f.area) > 0 ? Number(f.area) : null,
     price_mode: f.mode, prices: f.mode === "fixed" ? Y.prices(f) : [],
     time_kind: f.time, start_time: /^\d\d:\d\d$/.test(f.start || "") ? f.start : null, end_time: /^\d\d:\d\d$/.test(f.end || "") ? f.end : null,
-    outline: f.photoPending ? null : f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: f.paused ? "hidden" : "open"
+    outline: f.photoPending ? null : f.outline || null, land: f.land || null, group_key: cleanText(f.groupId || f.id, 60), local_id: cleanText(f.id, 40), status: closedOf(f) ? "closed" : f.paused ? "hidden" : "open",
+    /* R58: 거래 마치기 — status closed + 이유·날짜·실제 월세(선택) */
+    closed_reason: closedOf(f) ? f.closed.reason : null, closed_at: closedOf(f) ? f.closed.at : null,
+    /* deal_price: 거래 마친 공간은 방침 시행 뒤 실제 월세를 적었을 때만 보냄(비면 키 자체를 안 보냄).
+       공개 중인 공간(다시 올리기 포함)은 null로 비움 */
+    ...(!closedOf(f) ? { deal_price: null }
+      : f.closed.reason === "dealt" && window.YOGI_POLICY && window.YOGI_POLICY.live() && Number.isInteger(f.closed.price) && f.closed.price > 0 && f.closed.price <= 1000000000 ? { deal_price: f.closed.price } : {})
   };
 }
 /* 사진 줄이기: 긴 변 1280px, JPEG 품질 0.75 (기존 등록 화면과 같은 기준) */
@@ -309,7 +318,10 @@ async function pullMine() {
       made.push({ id, sid: r.id, paths: Object.fromEntries(urls.map(u => [u, u])) });
       return { id, title: v.title, address: v.address || "주소 미정", form: v.form, formCustom: v.formCustom, uses: v.uses, purpose: "", type: v.type, spot: v.spot,
         coords: v.coords, area: v.area, mode: v.mode, prices: v.prices, time: v.time, start: v.start, end: v.end, outline: v.outline,
-        land: r.land && r.land.confirmed ? r.land : null, photo: urls[0] || PLACEHOLDER, photoPending: urls.length === 0, photoKeys: urls.length ? urls : undefined };
+        land: r.land && r.land.confirmed ? r.land : null, photo: urls[0] || PLACEHOLDER, photoPending: urls.length === 0, photoKeys: urls.length ? urls : undefined,
+        /* R58: 다른 기기에서 가져올 때 잠시 내림·거래 마침 상태도 그대로 — 안 그러면 다음 동기화 때 다시 공개됨 */
+        paused: r.status === "hidden" || undefined,
+        closed: r.status === "closed" ? { reason: r.closed_reason === "dealt" ? "dealt" : "withdrawn", price: Number.isInteger(r.deal_price) ? r.deal_price : null, at: r.closed_at || r.created_at } : undefined };
     });
     return [...cur, ...rows];
   });
@@ -577,6 +589,29 @@ window.YogiData = {
   /* R56: 바로 서버에 반영하고 결과({ok, failed:{id:msg}, delFailed:{id:msg}})를 돌려줌 */
   syncNow: () => syncAll(),
   syncStatus,
+  cleanQ,
+  /* R58: 서비스 이용 기록(검색·조회·문의 버튼) — 로그인 정보와 연결하지 않는 익명 통계. 기다리지 않고 보내며 실패는 조용히 무시 */
+  log(kind, d) {
+    try {
+      if (!enabled || LITE || !["search", "view", "inquiry_open"].includes(kind)) return;
+      if (!(window.YOGI_POLICY && window.YOGI_POLICY.live())) return; /* 방침 시행(2027-01-02 KST) 전엔 보내지 않음 */
+      d = d || {};
+      const t = (v, n) => { const x = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : ""; return x || null; };
+      const sp = typeof d.space === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.space) ? d.space : null;
+      const args = { p_kind: kind, p_region: t(d.region, 30), p_form: t(d.form, 20), p_use: t(d.use, 20), p_q: t(cleanQ(d.q), 40), p_space: sp };
+      ready.then(() => client ? client.rpc("log_event", args) : null).then(() => {}, () => {});
+    } catch {}
+  },
+  /* R58: 내 공간별 조회·문의 수 — {서버 id: {views, inquiries}} */
+  async spaceStats() {
+    await ready; if (!client || !user) return {};
+    const { data, error } = await client.rpc("my_space_stats");
+    if (error || !Array.isArray(data)) return {};
+    const out = {}; for (const r of data) if (r && r.space_id) out[r.space_id] = { views: Number(r.views) || 0, inquiries: Number(r.inquiry_opens) || 0 };
+    return out;
+  },
+  /* 기기 공간 id → 서버 id */
+  serverIdOf(localId) { const m = readSync()[localId]; return m && user && m.uid === user.id ? m.sid || null : null; },
   photoUrl, shrink,
   async kakaoConsentStatus() {
     await ready;

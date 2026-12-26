@@ -377,18 +377,48 @@ for(const g of groups){if(g.length===1){root.append(listingRow(g[0],true));conti
  tg.onclick=()=>{const o=tg.getAttribute('aria-expanded')!=='true';tg.setAttribute('aria-expanded',String(o));list.hidden=!o};sec.append(head,list);root.append(sec)}}
 function togglePause(id){let f;try{Yogi.update(cur=>cur.map(x=>x.id===id?{...x,paused:!x.paused}:x));mine=Yogi.listings();showTab('manage');f=mine.find(x=>x.id===id)}catch{toast('바꾸지 못했어요. 잠시 후 다시 눌러 주세요.');return}
  const p=f&&f.paused;reportPublish(id,{wait:'서버에 반영하는 중이에요…',ok:p?'잠시 내렸어요. 다른 사람에게 안 보여요.':'다시 올렸어요. 모두에게 보여요.',local:p?'이 기기에서 내렸어요. 로그인하면 반영돼요.':'이 기기에서 다시 올렸어요. 로그인하면 공개돼요.',fail:p?'아직 서버에서 내려지지 않았어요.':'아직 공개되지 않았어요.'})}
-function listingRow(f,single){const row=ce('article','host-listing'),img=ce('img');img.src=f.photo;img.alt='';const thumb=ce('span','yj-thumb');thumb.append(img);const mk=window.YJ&&YJ.markFor(f,img,{sw:14});if(mk)thumb.append(mk,ce('span','yj-zone',YJ.zone(f)));const info=ce('div','host-info');const h=ce('h3','',f.title);if(f.spot)h.append(' ',ce('span','yj-spot',f.spot));if(f.photoPending)thumb.append(ce('span','yj-pending','사진 준비 중'));info.append(h,ce('p','',f.address),ce('p','',summary(f)),ce('strong','',Yogi.priceAll(f)),syncLine(f));const controls=ce('div','host-actions'),edit=ce('button','btn secondary','수정'),del=ce('button','btn secondary','삭제'),pause=ce('button','btn secondary',f.paused?'다시 올리기':'잠시 내리기');pause.onclick=()=>togglePause(f.id);edit.onclick=()=>openEdit(f.id);del.onclick=()=>removeSpace(f.id);const view=ce('button','btn solid','상세 보기');view.onclick=()=>location.href='map.html?space='+encodeURIComponent(f.id);controls.append(view,edit,pause,del);if(single){const more=ce('button','text-link yj-one-more','+ 같은 주소로 하나 더');more.type='button';more.onclick=()=>openSibling(f);controls.append(more)}
+function listingRow(f,single){const row=ce('article','host-listing'),img=ce('img');img.src=f.photo;img.alt='';const thumb=ce('span','yj-thumb');thumb.append(img);const mk=window.YJ&&YJ.markFor(f,img,{sw:14});if(mk)thumb.append(mk,ce('span','yj-zone',YJ.zone(f)));const info=ce('div','host-info');const h=ce('h3','',f.title);if(f.spot)h.append(' ',ce('span','yj-spot',f.spot));if(f.photoPending)thumb.append(ce('span','yj-pending','사진 준비 중'));info.append(h,ce('p','',f.address),ce('p','',summary(f)),ce('strong','',Yogi.priceAll(f)),syncLine(f));const controls=ce('div','host-actions'),edit=ce('button','btn secondary','수정'),del=ce('button','btn secondary','삭제'),pause=ce('button','btn secondary',f.paused?'다시 올리기':'잠시 내리기');pause.onclick=()=>togglePause(f.id);/* R58: 거래 마치기 */const done=ce('button','btn secondary yj-done-btn','거래 마치기');done.type='button';done.onclick=()=>openCloseSheet(f.id);edit.onclick=()=>openEdit(f.id);del.onclick=()=>removeSpace(f.id);const view=ce('button','btn solid','상세 보기');view.onclick=()=>location.href='map.html?space='+encodeURIComponent(f.id);if(f.closed){const back=ce('button','btn secondary yj-reopen-btn','다시 올리기');back.type='button';back.onclick=()=>reopenSpace(f.id);controls.append(back,del)}else controls.append(view,edit,pause,done,del);/* R58: 조회·문의 수 자리(서버 공간만) */info.append(statsLine(f));if(single&&!f.closed){const more=ce('button','text-link yj-one-more','+ 같은 주소로 하나 더');more.type='button';more.onclick=()=>openSibling(f);controls.append(more)}
  if(f.photoPending){const tip=ce('p','yj-photo-tip','사진을 올리면 문의가 늘어요.');const ad=ce('button','btn solid yj-photo-add','사진 추가');ad.type='button';ad.onclick=()=>openEdit(f.id,3);tip.append(' ',ad);info.append(tip)}
  row.append(thumb,info,controls);return row}
 
 /* R56: 카드의 공개 상태 — 서버에 실제로 반영된 경우만 '공개 중' */
 function syncLine(f){const st=syncState(f),wrap=ce('small',st==='failed'?'yj-sync-fail':st==='pending'?'yj-sync-wait':f.paused?'yj-paused':'');
+  if(st==='failed'&&f.closed){wrap.append('반영 실패 · 아직 서버에서 안 내려졌어요 ');const r=ce('button','text-link yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:'거래를 마쳤어요. 이제 다른 사람에게 안 보여요.',local:'로그인하면 반영돼요.',fail:'아직 서버에서 내려지지 않았어요.'});wrap.append(r);return wrap}
  if(st==='failed'){wrap.append(f.paused?'반영 실패 · 아직 서버에서 안 내려졌어요 ':'공개 실패 · 아직 다른 사람에게 안 보여요 ');const r=ce('button','text-link yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:f.paused?'잠시 내렸어요.':'공개됐어요.',local:'로그인하면 공개돼요.'});wrap.append(r);return wrap}
- if(st==='pending'){wrap.textContent=f.paused?'잠시 내림 · 서버 반영 대기':'공개 대기 · 서버에 올리는 중';return wrap}
+ if(st==='pending'){wrap.textContent=f.closed?'내리는 중 · 서버 반영 대기':f.paused?'잠시 내림 · 서버 반영 대기':'공개 대기 · 서버에 올리는 중';return wrap}
  if(st==='skip'){wrap.textContent='이 기기에만 저장됨 · 공개 안 함';return wrap}
+ if(f.closed){wrap.className='yj-closed';wrap.textContent=f.closed.reason==='dealt'?'거래 완료'+(f.closed.price?' · 월 '+Number(f.closed.price).toLocaleString('ko-KR')+'원':'')+' · 다른 사람에게 안 보여요':'내림 · 다른 사람에게 안 보여요';return wrap}
  if(f.paused){wrap.textContent='잠시 내림 · 다른 사람에게 안 보여요';return wrap}
  wrap.textContent=st==='local'?'로그인하면 모두에게 공개돼요':(f.coords?'공개 중 · 지도에 표시됨':'공개 중 · 주소 직접 입력(지도 미표시)');return wrap}
 addEventListener('yogi-sync',()=>{if(!$('managePanel').hidden)renderMine()});
+/* R58: 내 공간 카드의 '조회 N · 문의 N' — my_space_stats, 1분 동안은 다시 묻지 않음. 0이면 안 보임 */
+let statsCache={at:0,data:null,p:null};
+function loadStats(){const D=window.YogiData;if(!D||!D.enabled||!D.user||!D.spaceStats)return Promise.resolve(null);
+ if(statsCache.data&&Date.now()-statsCache.at<60e3)return Promise.resolve(statsCache.data);
+ if(!statsCache.p)statsCache.p=D.spaceStats().then(d=>{statsCache={at:Date.now(),data:d||{},p:null};return statsCache.data},()=>{statsCache.p=null;return null});return statsCache.p}
+function statsLine(f){const el=ce('small','yj-stats');el.hidden=true;const D=window.YogiData,sid=D&&D.serverIdOf?D.serverIdOf(f.id):null;if(!sid)return el;
+ loadStats().then(d=>{const x=d&&d[sid];if(!x||(!x.views&&!x.inquiries))return;const parts=[];if(x.views)parts.push('조회 '+x.views);if(x.inquiries)parts.push('문의 '+x.inquiries);el.textContent=parts.join(' · ');el.hidden=false});return el}
+/* R58: 거래 마치기 — 당근 '거래완료'처럼 시트 하나, 질문은 하나(거래됐어요 / 그냥 내릴게요) + 거래됐으면 실제 월세(선택) */
+function openCloseSheet(id){const f=Yogi.listings().find(x=>x.id===id);if(!f)return;
+ let d=$('yjCloseSheet');if(d)d.remove();d=ce('dialog','yj-close-sheet');d.id='yjCloseSheet';d.setAttribute('aria-labelledby','yjCloseTitle');
+ const head=ce('div','yj-close-head'),h=ce('h2','','거래를 마칠까요?');h.id='yjCloseTitle';const x=ce('button','yj-close-x','×');x.type='button';x.setAttribute('aria-label','닫기');x.onclick=()=>d.close();head.append(h,x);
+ const sub=ce('p','muted','내리면 다른 사람에게 더는 보이지 않아요.');
+ const opts=ce('div','yj-close-opts');opts.setAttribute('role','radiogroup');opts.setAttribute('aria-label','내리는 이유');
+ const policyLive=!!(window.YOGI_POLICY&&YOGI_POLICY.live());/* 방침 시행 전엔 실제 월세를 받지 않음 */let reason='';const pick=(r)=>{reason=r;for(const b of opts.children)b.setAttribute('aria-checked',String(b.dataset.r===r));priceBox.hidden=r!=='dealt'||!policyLive;go.disabled=false;if(r==='dealt'&&policyLive)setTimeout(()=>inp.focus({preventScroll:true}),0)};
+ for(const [r,t] of [['dealt','거래됐어요'],['withdrawn','그냥 내릴게요']]){const b=ce('button','yj-close-opt',t);b.type='button';b.dataset.r=r;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');b.onclick=()=>pick(r);opts.append(b)}
+ const priceBox=ce('label','yj-close-price');priceBox.hidden=true;const month=(Yogi.prices(f)||[]).find(r=>r.unit==='month');
+ const inp=ce('input');inp.inputMode='numeric';inp.autocomplete='off';inp.maxLength=13;/* R58: 올린 가격을 미리 채우면 실제 거래가처럼 저장돼 통계가 흐려짐 → 비워 두고 힌트만 */inp.placeholder='예: '+(month?Number(month.price).toLocaleString('ko-KR'):'300,000')+'(올린 가격)';inp.value='';
+ inp.addEventListener('input',()=>{const v=inp.value.replace(/[^\d]/g,'').replace(/^0+(?=\d)/,'').slice(0,10);const t=v?Number(v).toLocaleString('ko-KR'):'';if(inp.value!==t)inp.value=t});
+ const row=ce('span','yj-close-won');row.append(inp,ce('span','','원'));priceBox.append(ce('span','yj-close-cap','실제 월세 (선택)'),row,ce('small','muted','지역·유형별 통계로만 써요. 비워도 돼요.'));
+ const go=ce('button','btn solid yj-close-go','내리기');go.type='button';go.disabled=true;
+ go.onclick=()=>{if(!reason)return;const v=Number(inp.value.replace(/[^\d]/g,''));const price=policyLive&&reason==='dealt'&&Number.isInteger(v)&&v>0&&v<=1e9?v:null;d.close();finishSpace(id,{reason,price,at:new Date().toISOString()})};
+ d.append(head,sub,opts,priceBox,go);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
+/* R58: 거래 마친 공간 다시 올리기 — status open, closed_reason·closed_at·deal_price 비움. 서버 확인 뒤에만 성공 */
+function reopenSpace(id){try{Yogi.update(cur=>cur.map(x=>{if(x.id!==id)return x;const y={...x};delete y.closed;return y}));mine=Yogi.listings();showTab('manage')}catch{toast('바꾸지 못했어요. 잠시 후 다시 눌러 주세요.');return}
+ reportPublish(id,{wait:'서버에 반영하는 중이에요…',ok:'다시 올렸어요. 모두에게 보여요.',local:'이 기기에서 다시 올렸어요. 로그인하면 공개돼요.',fail:'아직 공개되지 않았어요.'})}
+function finishSpace(id,closed){let f;try{Yogi.update(cur=>cur.map(x=>x.id===id?{...x,closed}:x));mine=Yogi.listings();showTab('manage');f=mine.find(x=>x.id===id)}catch{toast('바꾸지 못했어요. 잠시 후 다시 눌러 주세요.');return}
+ /* R56 방식: 로그인 상태면 서버가 확인해 준 뒤에만 성공 문구, 실패면 '다시 시도' */
+ reportPublish(id,{wait:'서버에 반영하는 중이에요…',ok:closed.reason==='dealt'?'거래를 마쳤어요. 이제 다른 사람에게 안 보여요.':'내렸어요. 이제 다른 사람에게 안 보여요.',local:'이 기기에서 내렸어요. 로그인하면 반영돼요.',fail:'아직 서버에서 내려지지 않았어요.'})}
 /* 12/20 수정: 5단계 미리보기 + '고칠게요'로 열기(사진 원본 준비 후) · 삭제: 바로 빼고 토스트로 되돌리기 */
 async function openEdit(id,at=STEPS){if(window.YogiPhotos)await YogiPhotos.ready;const f=Yogi.listings().find(x=>x.id===id);if(!f){toast('다른 창에서 삭제된 공간이에요.');return}openReg(f);step=at;renderStep();scrollForm()}
 async function removeSpace(id){const rawList=(Yogi.listingsRaw||Yogi.listings)(),idx=rawList.findIndex(x=>x.id===id);if(idx<0)return;const rec=JSON.parse(localStorage.getItem(Yogi.key)||'[]').find(x=>x&&x.id===id);

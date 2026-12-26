@@ -8,7 +8,7 @@ function previewRows(){try{const d=parent.YogiPreviewDraft&&parent.YogiPreviewDr
 if(PREVIEW)document.body.classList.add("yj-preview");
 /* 12/20s 서버 공간(data-store.js) — 받아 오면 refreshOwn에서 합침. 예시 공간은 계속 함께 보임 */
 const serverSpaces=()=>window.YogiData&&YogiData.enabled?YogiData.spaces():[];
-let fixtures=(PREVIEW?previewRows():[...Yogi.listings(),...serverSpaces(),...window.YogiSpaces]).map(toFixture);
+let fixtures=(PREVIEW?previewRows():[...Yogi.listings().filter(f=>!f.closed),...serverSpaces(),...window.YogiSpaces]).map(toFixture);/* R58: 거래 마친 내 공간은 탐색에 안 보임 */
 /* 카드·목록은 대표 가격만(외 N개는 작은 글씨로 따로), 지도 핀·읽기용은 "외 N개"까지 한 줄 */
 const formatPrice=p=>p&&p.label?p.label:window.YogiOffer.formatPrice(p);
 /* 1220w: 핀은 짧게 — "30만원/월~", "2,000원/시간~" (요금 여러 개면 ~) */
@@ -36,6 +36,14 @@ let searchFallback=false,searchNote="";
 const kmTo=(a,b)=>Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180));
 function nearestIds(center,pool){const located=pool.filter(f=>Array.isArray(demoLocations[f.id])).map(f=>({f,d:kmTo(demoLocations[f.id],center)})).sort((a,b)=>a.d-b.d);const close=located.filter(x=>x.d<=30);return new Set((close.length?close:located.slice(0,6)).map(x=>x.f.id))}
 function clearFallback(){searchFallback=false;searchNote="";}
+/* R58: 검색·필터 기록(익명 통계) — 지역은 시·군·구까지만, 검색어 40자, 같은 값 연속이면 한 번만. 기다리지 않음 */
+let lastSearchLog="";
+function regionOfQuery(q){try{const rs=Yogi.searchParts(q).region;const sido=(rs.find(r=>r.hit.kind==="sido")||{hit:{}}).hit.sido||null;let items=rs.filter(r=>r.hit.kind==="sgg").flatMap(r=>r.hit.items);if(sido)items=items.filter(x=>x.sido===sido);
+ /* 지역은 regions-kr label 형식('경남 양산시')만 — 같은 이름 시·군·구가 여럿이면 시·도까지만 */
+ if(items.length===1)return items[0].label;return sido}catch{}return null}
+function logSearch(){try{if(PREVIEW||!window.YogiData||!YogiData.log)return;const raw=String($("query").value||"").trim(),q=(YogiData.cleanQ?YogiData.cleanQ(raw):raw)||"";
+ const p={region:raw?regionOfQuery(raw):null,form:type!=="전체 형태"?type:null,use:purpose!=="전체"?purpose:null,q:q||null};const k=JSON.stringify(p);if(k===lastSearchLog)return;lastSearchLog=k;
+ if(!p.q&&!p.form&&!p.use)return;YogiData.log("search",p)}catch{}}
 const near=(a,b)=>!!a&&!!b&&Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180))<=2;
 try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=Yogi.filterForm(previous.type);purpose=previous.purpose;period=["all",...Yogi.UNITS].includes(previous.period)?previous.period:"all";timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
 function keepNav(){try{history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiNav:{type,purpose,period,timeFilter,onlyFavorites,query:$("query").value,selected,areaIds:areaIds&&!(locationMode&&!locationCenter)?[...areaIds]:null,locationCenter}},"")}catch{}}
@@ -54,10 +62,12 @@ function openBuilding(list){
  for(const f of list){const b=create("button","yj-bld-item");b.type="button";b.dataset.id=f.id;const ph=create("span","yj-bld-ph");const im=makeImage(f);im.loading="eager";ph.append(im);const tx=create("span","yj-bld-tx");tx.append(create("b","",Yogi.spot(f)||Yogi.formLabel(f)),create("span","",f.title),priceEl("strong","",f.price));b.append(ph,tx,create("i","yj-bld-go","›"));b.onclick=()=>{d.close();select(f.id);openDetail(f)};ul.append(b)}
  d.replaceChildren(head,create("p","yj-bld-addr",list[0].address),ul);if(!d.open)d.showModal();ul.firstChild?.focus();
 }
-const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));if(coords&&!areaIds.size&&fixtures.length){const ids=nearestIds(coords,fixtures);if(ids.size){searchFallback=true;searchNote="이 근처엔 아직 올라온 공간이 없어요. 가까운 공간을 보여 드려요.";locationMode=false;areaIds=ids;render();map.fit(true);return}}render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;/* 1220w_C: 휴대폰은 '이 지역에서 찾기' 없이 지도가 멈추면 목록 자동 갱신 */if(MOBILE()&&viewportIds&&!locationMode&&document.body.dataset.view==="map"&&!PREVIEW){clearTimeout(autoArea);autoArea=setTimeout(()=>{if(!viewportIds||locationMode)return;areaIds=new Set(viewportIds);if(!groupIds.length){applyScope();updateMapList();$("mapInfo").textContent=selected?"선택한 공간":scoped().length+"개 공간"}},200)}}});
+const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));if(coords&&!areaIds.size&&fixtures.length){const ids=nearestIds(coords,fixtures);if(ids.size){searchFallback=true;searchNote="이 근처엔 아직 올라온 공간이 없어요. 가까운 공간을 보여 드려요.";locationMode=false;areaIds=ids;render();map.fit(true);return}}render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;/* 1220w_C: 휴대폰은 '이 지역에서 찾기' 없이 지도가 멈추면 목록 자동 갱신 */if(MOBILE()&&viewportIds&&!locationMode&&!(searchFallback&&areaIds)&&document.body.dataset.view==="map"&&!PREVIEW){clearTimeout(autoArea);autoArea=setTimeout(()=>{if(!viewportIds||locationMode||(searchFallback&&areaIds))return;areaIds=new Set(viewportIds);if(!groupIds.length){applyScope();updateMapList();$("mapInfo").textContent=selected?"선택한 공간":scoped().length+"개 공간"}},200)}}});
 /* 1220w: '이 지역에서 찾기'는 사용자가 지도를 직접 움직였을 때만 */
 let userMoved=false;
-{const lm=$("liveMap"),mark=()=>{userMoved=true;if(viewportIds)$("areaSearch").disabled=false};let down=null;
+{const lm=$("liveMap"),mark=()=>{userMoved=true;if(viewportIds)$("areaSearch").disabled=false;
+ /* R58: 대체 결과(가까운 공간)를 보여 주는 중에 사용자가 지도를 직접 움직이면 대체 상태를 풀고 지금 화면 기준으로 */
+ if(searchFallback&&areaIds){clearFallback();query="";$("query").value="";$("queryClear").hidden=true;areaIds=viewportIds?new Set(viewportIds):null;render();updateMapList()}};let down=null;
  lm.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
  lm.addEventListener("pointerup",e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)setTimeout(mark,350);down=null});
  lm.addEventListener("wheel",()=>setTimeout(mark,350),{passive:true});
@@ -176,9 +186,9 @@ function suggest(){
  box.hidden=false;sugIdx=-1;$("query").setAttribute("aria-expanded","true");
 }
 function moveSug(d){const box=$("querySuggest");if(!box||box.hidden)return false;const n=box.children.length;if(!n)return false;sugIdx=(sugIdx+d+n+1)%(n+1)-1;[...box.children].forEach((li,i)=>li.setAttribute("aria-selected",String(i===sugIdx)));if(sugIdx>=0)$("query").setAttribute("aria-activedescendant","sug"+sugIdx);else $("query").removeAttribute("aria-activedescendant");return true}
-function applyQuery(v){clearTimeout(timer);hideSuggest();clearFallback();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;locationMode=false;locationCenter=null;query=v;map.searchLocation("");render()}
-function goPlace(v){clearTimeout(timer);hideSuggest();clearFallback();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;query=v;locationMode=true;locationCenter=null;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(v)}
-function setType(t,keepOpen){areaIds=null;if(!compose){clearTimeout(timer);}type=Yogi.filterForm(t);syncTypes();$("types").open=!!keepOpen;render()}
+function applyQuery(v){clearTimeout(timer);hideSuggest();clearFallback();setTimeout(logSearch,0);$("query").value=v;$("queryClear").hidden=!v;areaIds=null;locationMode=false;locationCenter=null;query=v;map.searchLocation("");render()}
+function goPlace(v){clearTimeout(timer);hideSuggest();clearFallback();setTimeout(logSearch,0);$("query").value=v;$("queryClear").hidden=!v;areaIds=null;query=v;locationMode=true;locationCenter=null;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(v)}
+function setType(t,keepOpen){setTimeout(logSearch,0);areaIds=null;if(!compose){clearTimeout(timer);}type=Yogi.filterForm(t);syncTypes();$("types").open=!!keepOpen;render()}
 /* 12/20m 형태 필터 2단: 큰 분류 칩 → 누르면 세부 칩 펼침(큰 분류만 골라도 그 안 전체) */
 function syncTypes(){const g=type==="전체 형태"?"":Yogi.GROUP_NAMES.includes(type)?type:Yogi.groupOf(type);$("typesLabel").textContent=type;for(const b of $("typeOptions").querySelectorAll("button[data-type]"))b.setAttribute("aria-pressed",String(b.dataset.type===type));for(const b of $("typeOptions").querySelectorAll("button[data-group]")){b.classList.toggle("yj-type-on",b.dataset.group===g);if(b.hasAttribute("aria-expanded"))b.setAttribute("aria-expanded",String(b.dataset.group===g))}for(const d of $("typeOptions").querySelectorAll(".yj-type-sub"))d.hidden=d.dataset.groupOf!==g}
 function buildTypes(){const box=$("typeOptions"),row=create("div","yj-type-groups"),focusSum=()=>$("types").querySelector("summary").focus();box.classList.add("yj-types2");
@@ -203,7 +213,7 @@ $("queryClear").onclick=()=>{clearTimeout(timer);compose=false;clearFallback();l
 $("favoritesOnly").onclick=()=>setFavorites(!onlyFavorites);
 $("favoriteUndo").onclick=()=>{const id=undoId;undoId=null;if(id&&!savedIds.has(id))toggleFavorite(id,{undo:true});};
 /* R56: 새 검색은 이전 장소 검색이 남긴 지역 범위를 지우고 전체 공간에서 먼저 찾음 — 맞는 공간이 없을 때만 장소(주소) 검색 */
-function submitSearch(){clearTimeout(timer);hideSuggest();clearFallback();const wasPlace=locationMode||document.body.dataset.placeOpen==="true";areaIds=null;groupIds=[];locationMode=false;locationCenter=null;query=$("query").value;render();
+function submitSearch(){clearTimeout(timer);hideSuggest();clearFallback();setTimeout(logSearch,0);const wasPlace=locationMode||document.body.dataset.placeOpen==="true";areaIds=null;groupIds=[];locationMode=false;locationCenter=null;query=$("query").value;render();
  if(query.trim()&&!shown.length){
   /* R57: 지역어가 있으면 → 그 지역의 다른 공간 → 없으면 가까운 공간. 지역어가 없으면 예전처럼 주소·장소 검색 */
   const parts=Yogi.searchParts(query);
@@ -215,11 +225,11 @@ function submitSearch(){clearTimeout(timer);hideSuggest();clearFallback();const 
    render();map.searchLocation("");map.fit(true);return}
   locationMode=true;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(query)}else{map.searchLocation("");if(wasPlace&&shown.length)map.fit()}}
 $("filters").onsubmit=e=>{e.preventDefault();if(!compose)submitSearch()};
-document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
+document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{setTimeout(logSearch,0);if(!compose){clearTimeout(timer);}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
 /* 기간 필터: 해당 단위 요금이 있는 공간만 */
 const PERIOD_KR={all:"기간",hour:"시간",day:"하루",month:"월",year:"1년"};
 function periodLabel(){const l=$("periodLabel");if(l)l.textContent=period==="all"?"기간":"기간 · "+PERIOD_KR[period];$("periodDrop")?.classList.toggle("on",period!=="all")}
-document.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);}areaIds=null;period=b.dataset.period;document.querySelectorAll("[data-period]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));periodLabel();if($("periodDrop"))$("periodDrop").open=false;render()});
+document.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{setTimeout(logSearch,0);if(!compose){clearTimeout(timer);}areaIds=null;period=b.dataset.period;document.querySelectorAll("[data-period]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));periodLabel();if($("periodDrop"))$("periodDrop").open=false;render()});
 document.addEventListener("pointerdown",e=>{const d=$("periodDrop");if(d&&d.open&&!d.contains(e.target))d.open=false});
 $("types").addEventListener("toggle",()=>{$("types").querySelector("summary").setAttribute("aria-expanded",String($("types").open));});$("types").querySelector("summary").setAttribute("aria-controls","typeOptions");$("types").querySelector("summary").setAttribute("aria-expanded","false");
 document.addEventListener("pointerdown",e=>{if(!$("types").contains(e.target))$("types").open=false});
@@ -242,7 +252,7 @@ $("closeDetail").onclick=()=>$("detail").close();
 // Another tab saved, edited or deleted own spaces, or changed favorites: rebuild only what changed.
 function refreshOwn(){
  if(PREVIEW)return;
- const own=Yogi.listings().map(toFixture),others=[...serverSpaces(),...window.YogiSpaces].map(toFixture),next=[...own,...others],ids=new Set(next.map(f=>f.id));
+ const own=Yogi.listings().filter(f=>!f.closed).map(toFixture),others=[...serverSpaces(),...window.YogiSpaces].map(toFixture),next=[...own,...others],ids=new Set(next.map(f=>f.id));
  for(const [id,c] of cards)if(!ids.has(id)){c.remove();cards.delete(id);delete availability[id];delete demoLocations[id]}
  fixtures=next;
  for(const f of own){availability[f.id]=Yogi.times[f.time];demoLocations[f.id]=f.coords;const c=createCard(f,1),old=cards.get(f.id);if(old)old.replaceWith(c);cards.set(f.id,c)}

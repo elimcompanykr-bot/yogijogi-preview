@@ -274,6 +274,8 @@ function inquiry(f) {
 /* 상세의 '문의하기' 버튼: 서버 공간이면 문의 시트(로그인 요구), 예시 공간이면 false(기존 안내 그대로) */
 function ask(f) {
   if (!f || !f.server) return false;
+  /* R58: 문의하기 버튼 누름 기록(익명 통계, 기다리지 않음) */
+  try { if (!f.mine && D().log) D().log("inquiry_open", { region: window.YogiKR ? window.YogiKR.labelOf(f.address) : null, form: f.form, use: (f.uses || [])[0] || null, space: f.sid }); } catch {}
   (async () => { if (await requireLogin("inquiry")) inquiry(f); })();
   return true;
 }

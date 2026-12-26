@@ -148,3 +148,29 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
 .yj-alert-ask .yj-alert-h{margin:0;font-weight:800;font-size:16px}
 .yj-alert-ask .muted{margin:0;font-size:14px}
 .yj-alert-ask .yj-alert-btn{min-height:44px;justify-self:start;margin-top:4px}
+
+/* R58: 거래 마치기 시트 */
+.yj-close-sheet{border:0;border-radius:20px;padding:20px;width:min(440px,calc(100vw - 24px));max-width:none;box-sizing:border-box;background:#fff;color:#141416}
+.yj-close-sheet::backdrop{background:rgba(20,20,22,.45)}
+@media (max-width:767px){.yj-close-sheet{margin:auto 0 0;width:100vw;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+.yj-close-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.yj-close-head h2{margin:0;font-size:20px}
+.yj-close-x{min-width:44px;min-height:44px;border:0;background:transparent;font-size:26px;line-height:1;cursor:pointer}
+.yj-close-sheet .muted{margin:4px 0 14px;font-size:14px}
+.yj-close-opts{display:grid;gap:8px}
+.yj-close-opt{min-height:52px;border:2px solid #d8d3cd;border-radius:14px;background:#fff;font-family:inherit;font-weight:700;font-size:16px;text-align:left;padding:0 16px;cursor:pointer;color:inherit}
+.yj-close-opt[aria-checked=true]{border-color:#141416;background:#141416;color:#fff}
+.yj-close-price{display:grid;gap:6px;margin-top:14px}
+.yj-close-price[hidden]{display:none}
+.yj-close-cap{font-weight:700;font-size:15px}
+.yj-close-won{display:flex;align-items:center;gap:8px}
+.yj-close-won input{flex:1;min-width:0;min-height:48px;box-sizing:border-box;padding:0 12px;border:2px solid #141416;border-radius:12px;font-family:inherit;font-weight:600;font-size:17px;text-align:right}
+.yj-close-price .muted{margin:0;font-size:13px}
+.yj-close-go{width:100%;min-height:52px;margin-top:16px}
+.yj-close-go:disabled{opacity:.4}
+.yj-stats{display:block;color:#6b665e;font-size:13px;margin-top:2px}
+.yj-stats[hidden]{display:none}
+small.yj-closed{color:#6b665e}
+.yj-close-won{min-width:0;width:100%}
+.yj-close-won input{width:0;flex:1 1 auto}
+.yj-close-won>span{flex:none;font-weight:700}
