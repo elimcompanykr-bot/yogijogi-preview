@@ -47,6 +47,29 @@
   }
   tabBar();
 
+  /* R57: 768px 이상 헤더 메뉴 — 폰 아래 탭과 같은 곳(찾기·구해요·공간 올리기·내 공간)으로 연결. 767px 이하에선 CSS로 숨김 */
+  function deskNav() {
+    if (document.querySelector(".yj-desk-nav")) return;
+    const host = document.querySelector(".masthead .yj-head-tools, .header .yj-head-tools, .h-head .h-tools");
+    if (!host) return;
+    const mineHash = page === "host.html" && location.hash === "#mine";
+    const cur = page === "map.html" || page === "explore.html" ? "find" : page === "board.html" ? "want" : page === "host.html" ? (mineHash ? "mine" : "add") : "";
+    const nav = ce("nav", "yj-desk-nav"); nav.setAttribute("aria-label", "주요 메뉴");
+    for (const [k, href, label] of [["find", "map.html", "찾기"], ["want", "board.html", "구해요"], ["add", "host.html", "공간 올리기"], ["mine", "host.html#mine", "내 공간"]]) {
+      const a = ce("a", "yj-dn yj-dn-" + k, label); a.href = href; a.dataset.tab = k;
+      if (k === cur) a.setAttribute("aria-current", "page");
+      nav.append(a);
+    }
+    host.prepend(nav);
+    document.body.classList.add("yj-has-desknav");
+    if (page === "host.html") {
+      const sync = () => { const mine = location.hash === "#mine"; for (const a of nav.children) a.removeAttribute("aria-current"); nav.querySelector(mine ? ".yj-dn-mine" : ".yj-dn-add").setAttribute("aria-current", "page"); };
+      window.addEventListener("hashchange", sync);
+      nav.querySelector(".yj-dn-add").addEventListener("click", e => { if (location.hash === "#mine") { e.preventDefault(); history.pushState(null, "", "host.html"); window.dispatchEvent(new HashChangeEvent("hashchange")); } });
+    }
+  }
+  deskNav();
+
   if (!document.body.classList.contains("yj-explore")) return;
 
   /* ---------- 2. 지도 화면 ---------- */

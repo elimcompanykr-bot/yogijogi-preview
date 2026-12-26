@@ -194,29 +194,29 @@
   }
 
   /* ───── 빈자리 그리기 편집기 ─────
-     도구: 면 그리기(점 잇기) · 길이 · 네모 면 · 점 고치기. 최대 10개.
+     도구: 빌려줄 자리 칠하기(점 잇기) · 길이 · 네모 면 · 모서리 옮기기. 최대 10개.
      결과: Promise<{outline, area}|{skipped:true}|null(닫기)> */
   function drawOutline({ src, outline = null, area = null, presets = [] } = {}) {
     return new Promise(resolve => {
       /* 12/19 대표: 전부 면적 기준 → 꼭짓점을 찍어 면을 만든다. 12/20: 네모는 끌어서도 만든다(휴대폰). */
       const HOVER = matchMedia("(hover:hover)").matches, TAP = HOVER ? "클릭하세요" : "누르세요";
       const TOOLS = [
-        ["poly", "면 그리기", '<path d="M4 18 8 6l8 3 4 9z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>'],
+        ["poly", "빌려줄 자리 칠하기", '<path d="M4 18 8 6l8 3 4 9z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="18" r="2.3"/><circle cx="8" cy="6" r="2.3"/><circle cx="16" cy="9" r="2.3"/><circle cx="20" cy="18" r="2.3"/>'],
         ["dim", "길이", '<path d="M3 12h18M3 12l4-3.5M3 12l4 3.5M21 12l-4-3.5M21 12l-4 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'],
         ["rect", "네모 면", '<rect x="3.5" y="6" width="17" height="12" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2.2"/><circle cx="3.5" cy="6" r="2.3"/><circle cx="20.5" cy="18" r="2.3"/>'],
-        ["select", "점 고치기", '<path d="M5 3l14 8-6 1.6L10 19z"/>']
+        ["select", "모서리 옮기기", '<path d="M5 3l14 8-6 1.6L10 19z"/>']
       ];
       const dlg = document.createElement("dialog");
       dlg.className = "yj-draw-dlg"; dlg.setAttribute("aria-labelledby", "yjDrawTitle");
       dlg.innerHTML =
-        '<div class="yjd-head"><h2 id="yjDrawTitle">빈자리 직접 그리기 <small>(선택)</small></h2><button type="button" class="yjd-x" data-act="close" aria-label="그리기 닫기">×</button></div>' +
+        '<div class="yjd-head"><h2 id="yjDrawTitle">빈자리 직접 그리기 <small>추천</small></h2><button type="button" class="yjd-x" data-act="close" aria-label="그리기 닫기">×</button></div>' +
         '<div class="yjd-draw">' +
           '<div class="yjd-tools" role="radiogroup" aria-label="그리기 도구">' +
             TOOLS.map(([k, l, ic]) => '<button type="button" role="radio" data-tool="' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + "</svg><span>" + l + "</span></button>").join("") +
           '</div>' +
           '<p class="yjd-hint" aria-live="polite"></p>' +
           '<div class="yjd-stagewrap"><div class="yjd-stage"><img alt="" draggable="false"><svg class="yjd-svg" aria-hidden="true"></svg></div></div>' +
-          '<div class="yjd-poly off"><button type="button" data-act="straight" class="yjd-straight" aria-pressed="false" hidden>반듯하게</button><button type="button" data-act="closepoly">면으로 닫기</button></div>' +
+          '<div class="yjd-poly off"><button type="button" data-act="straight" class="yjd-straight" aria-pressed="false" hidden>반듯하게 맞추기</button><button type="button" data-act="closepoly">면으로 닫기</button></div>' +
           '<div class="yjd-bar">' +
             '<button type="button" data-act="delete">삭제</button>' +
             '<button type="button" data-act="undo">되돌리기</button>' +
@@ -249,7 +249,7 @@
         dim: "길이를 잴 시작점과 끝점을 클릭하세요. 길이 칸이 바로 열려요. Shift를 누르면 반듯한 선.",
         select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."
       } : {
-        poly: "꼭짓점을 차례로 누르세요. 첫 점을 다시 누르면 면이 돼요. 아래 ‘반듯하게’를 켜면 반듯한 선.",
+        poly: "꼭짓점을 차례로 누르세요. 첫 점을 다시 누르면 면이 돼요. 아래 ‘반듯하게 맞추기’를 켜면 선이 반듯해져요.",
         rect: "한쪽 모서리를 누르고 맞은편 모서리를 누르거나, 손가락으로 끌어 만드세요.",
         dim: "길이를 잴 시작점과 끝점을 누르세요. 길이 칸이 바로 열려요.",
         select: "면을 눌러 고르고 꼭짓점이나 면을 끌어 고쳐요. 숫자 칸을 누르면 넓이·길이를 고칠 수 있어요."

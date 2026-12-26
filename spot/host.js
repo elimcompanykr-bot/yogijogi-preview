@@ -38,14 +38,14 @@ async function reportPublish(id,msg){
 function chip(container,values,selectedValue,onClick,labelFn=x=>x){container.replaceChildren(...values.map(x=>{let b=ce('button','',labelFn(x));b.type='button';b.setAttribute('aria-pressed',String(x===selectedValue));b.onclick=()=>{onClick(x);let replacement=[...container.children].find(el=>el.textContent===labelFn(x));replacement?.focus({preventScroll:true})};return b}))}
 
 // ── 요금 단위 여러 개(시간·하루·월·1년): 켠 단위마다 가격(천 단위 콤마)
-const RATE_UNITS=['hour','day','month','year'];
+const RATE_UNITS=['month','year','day','hour'];/* R57: 화면 순서 — 월 먼저. 저장·표시 정렬은 common.js UNITS가 따로 맡음 */
 const digits=v=>String(v||'').replace(/[^\d]/g,'');
 const rateNum=u=>{const d=digits($('rate-'+u).value);return d?Number(d):NaN};
 function syncRates(){for(const u of RATE_UNITS){const on=$('rateOn-'+u).checked,inp=$('rate-'+u);inp.disabled=!on;inp.closest('.yj-rate').dataset.on=String(on)}}
 function setRates(list){for(const u of RATE_UNITS){const r=(list||[]).find(x=>x.unit===u);$('rateOn-'+u).checked=!!r;$('rate-'+u).value=r?Number(r.price).toLocaleString('ko-KR'):''}syncRates()}
 function readRates(){return RATE_UNITS.filter(u=>$('rateOn-'+u).checked).map(u=>({unit:u,price:rateNum(u)})).filter(r=>Number.isFinite(r.price))}
 for(const u of RATE_UNITS){
- $('rateOn-'+u).addEventListener('change',()=>{syncRates();clearFieldError('rateOn-hour');clearFieldError('rate-'+u);if($('rateOn-'+u).checked)$('rate-'+u).focus({preventScroll:true});renderStep()});
+ $('rateOn-'+u).addEventListener('change',()=>{syncRates();clearFieldError('rateOn-month');clearFieldError('rate-'+u);if($('rateOn-'+u).checked)$('rate-'+u).focus({preventScroll:true});renderStep()});
  $('rate-'+u).addEventListener('input',e=>{const el=e.target,d=digits(el.value).replace(/^0+(?=\d)/,'').slice(0,9);const f=d?Number(d).toLocaleString('ko-KR'):'';if(el.value!==f){el.value=f;try{el.setSelectionRange(f.length,f.length)}catch{}}});
 }
 
@@ -157,7 +157,7 @@ function applyLand(){
 function openReg(f=null){saveDraft();document.querySelectorAll('#regForm .field-error').forEach(e=>e.remove());document.querySelectorAll('#regForm [aria-invalid]').forEach(e=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby')});
  editId=f?.id||null;outline=null;closePostcode();addressSelection=null;resetAddressNote();uploadEpoch++;step=1;photo='';photoLoading=false;regTime='';mode='';
  form='';formGroup='';noticeShut='';uses=[];useCustomOn=false;land=null;landDraft=null;landState='idle';landSeq++;lookedUpJimok='';$('landRightsOk').checked=false;manualAddress=false;formTouched=false;photos=[];photoPending=false;groupId=null;$('sameNote').hidden=true;
- $('regForm').reset();setRates([]);$('areaNote').hidden=true;$('photoFrame').classList.remove('is-portrait');$('photoPreview').hidden=true;$('photoPlaceholder').hidden=false;$('regError').textContent='';syncOutline();
+ $('regForm').reset();setRates([]);/* R57: 월 단위가 기본 */$('rateOn-month').checked=true;syncRates();$('areaNote').hidden=true;$('photoFrame').classList.remove('is-portrait');$('photoPreview').hidden=true;$('photoPlaceholder').hidden=false;$('regError').textContent='';syncOutline();
  if(f){$('address').value=f.address;form=Yogi.form(f);formGroup=Yogi.groupOf(form);formTouched=true;$('formCustom').value=f.formCustom||'';
   const us=Yogi.uses(f);uses=us.filter(u=>STD_USES.includes(u));const custom=us.find(u=>!STD_USES.includes(u));if(custom){useCustomOn=true;$('regPurposeCustom').value=custom}
   $('regName').value=f.title;$('regSpot').value=f.spot||'';groupId=f.groupId||null;$('regArea').value=f.area||'';$('regStart').value=f.start||'';$('regEnd').value=f.end||'';setRates(Yogi.prices(f));regTime=selectedValue(times,f.time);mode=selectedValue(PRICE_MODES,f.mode);
@@ -188,7 +188,8 @@ async function addFiles(list){const files=[...(list||[])].filter(f=>f&&f.type&&f
  if(epoch!==uploadEpoch)return;photoLoading=false;$('regNext').disabled=false;
  if(!out.length){$('regError').textContent='사진을 열 수 없어요. JPG나 PNG 사진을 다시 골라 주세요.';syncMain();return}
  setPhotos([...(photoPending?[]:photos),...out]);if(files.length>room)toast('사진은 5장까지라 앞의 '+room+'장만 넣었어요.');
- if(first)setTimeout(()=>coach($('drawSpot'),'draw','찍은 사진에 빈자리를 그려 볼까요? (선택)',false,true),REDUCE?0:120)}
+ /* R57: 사진을 올리면 바로 그리기 안내 — 버튼이 보이게 스크롤 + 말풍선(처음 한 번) */
+ if(first)setTimeout(()=>{const r=$('drawRow');if(r&&!r.hidden)try{r.scrollIntoView({block:'nearest',behavior:REDUCE?'auto':'smooth'})}catch{}coach($('drawSpot'),'draw','사진에 빌려줄 자리를 칠해 볼까요? 추천해요.',false,true)},REDUCE?0:120)}
 $('photo').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 $('photoCam').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 /* 휴대폰은 '지금 찍기'(카메라 바로)가 주 버튼, PC는 '사진 올리기' */
@@ -231,7 +232,7 @@ function preview(){let f=currentDraft(),wrap=ce('div','preview-card yj-pv-note')
  wrap.append(info);$('registrationPreview').replaceChildren(wrap)}
 
 // ── 검사·오류 표시
-$('regForm').noValidate=true;const failIds=['photo','address','landRightsOk','regTime','priceMode','formGroups','formPicks','formCustom','regPurposeCustom','rateOn-hour','rate-hour','rate-day','rate-month','rate-year','regArea','regStart','regEnd'];
+$('regForm').noValidate=true;const failIds=['photo','address','landRightsOk','regTime','priceMode','formGroups','formPicks','formCustom','regPurposeCustom','rateOn-month','rateOn-hour','rate-hour','rate-day','rate-month','rate-year','regArea','regStart','regEnd'];
 function clearFieldError(id){document.getElementById('err-'+id)?.remove();const f=$(id);if(f){f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}}
 function fail(msg,id){$('regError').textContent='';document.querySelectorAll('.yj-tip').forEach(t=>t.remove());const f=$(id);if(!f){$('regError').textContent=msg;return}const d=f.closest('details');if(d)d.open=true;const anchor=id==='photo'?$('noPhoto').closest('p'):(f.closest('.price-fields')||f.closest('.address-row')||f.closest('.field')||f);const e=document.createElement('p');e.className='field-error';e.id='err-'+id;e.setAttribute('role','alert');e.textContent=msg;anchor.after(e);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',e.id);const box=id==='photo'?$('photoFrame'):anchor;box.classList.remove('yj-shake');void box.offsetWidth;box.classList.add('yj-shake');setTimeout(()=>box.classList.remove('yj-shake'),600);(id==='photo'?$('photoFrame'):f).scrollIntoView({block:'center',behavior:REDUCE?'auto':'smooth'});(id==='photo'?$('shotMain'):f).focus({preventScroll:true})}
 for(const id of failIds)$(id)?.addEventListener('input',()=>clearFieldError(id));for(const id of failIds)$(id)?.addEventListener('change',()=>clearFieldError(id));
@@ -239,7 +240,7 @@ function checkStep(n){
  if(n===1){if(!$('address').value.trim()){fail('주소부터 적어 주세요. 예: 울산 남구 신정동 646-4','address');return false}if(landState==='loading'){fail('지목 확인이 끝날 때까지 기다려 주세요.','address');return false}const restriction=landRestriction();if(restriction==='blocked'){fail('도로·하천은 등록할 수 없어요. 다른 주소를 선택해 주세요.','address');return false}if(restriction==='confirm'&&!$('landRightsOk').checked){fail('이 땅을 해당 용도로 빌려줄 수 있는지 확인해 주세요.','landRightsOk');return false}return true}
  if(n===2){if(!form){if(formGroup)fail('자세한 형태를 하나 골라 주세요.','formPicks');else fail('큰 분류를 하나 골라 주세요.','formGroups');return false}if(form==='기타'&&!cleanPurpose($('formCustom').value)){fail('어떤 공간인지 적어 주세요.','formCustom');return false}if(useCustomOn&&!cleanPurpose($('regPurposeCustom').value)){fail('쓰임을 적거나 ‘직접 적기’를 꺼 주세요.','regPurposeCustom');return false}return true}
  if(n===3){if(photoLoading)return false;if(!photo){fail('사진이 한 장은 필요해요. 지금 찍거나 앨범에서 골라 주세요.','photo');return false}return true}
- if(n===4){if(!regTime){fail('이용 가능한 일정을 골라 주세요.','regTime');return false}if(!mode){fail('이용료 방식을 골라 주세요.','priceMode');return false}if(mode==='fixed'){const on=RATE_UNITS.filter(u=>$('rateOn-'+u).checked);if(!on.length){fail('요금 단위를 하나 이상 켜고 가격을 적어 주세요.','rateOn-hour');return false}const bad=on.find(u=>{const v=rateNum(u);return !Number.isInteger(v)||v<1||v>100000000});if(bad){fail(Yogi.UNIT_KR[bad]+' 가격을 1원부터 1억 원까지 숫자로 적어 주세요.','rate-'+bad);return false}if(!Yogi.okPrices(readRates())){fail('요금 단위를 다시 확인해 주세요.','rateOn-hour');return false}}
+ if(n===4){if(!regTime){fail('이용 가능한 일정을 골라 주세요.','regTime');return false}if(!mode){fail('이용료 방식을 골라 주세요.','priceMode');return false}if(mode==='fixed'){const on=RATE_UNITS.filter(u=>$('rateOn-'+u).checked);if(!on.length){fail('요금 단위를 하나 이상 켜고 가격을 적어 주세요.','rateOn-month');return false}const bad=on.find(u=>{const v=rateNum(u);return !Number.isInteger(v)||v<1||v>100000000});if(bad){fail(Yogi.UNIT_KR[bad]+' 가격을 1원부터 1억 원까지 숫자로 적어 주세요.','rate-'+bad);return false}if(!Yogi.okPrices(readRates())){fail('요금 단위를 다시 확인해 주세요.','rateOn-month');return false}}
   if($('regArea').value&&(!Number.isFinite(Number($('regArea').value))||Number($('regArea').value)<0.1||Number($('regArea').value)>1000000)){fail('면적은 0.1㎡부터 1,000,000㎡까지 입력할 수 있어요.','regArea');return false}
   if(Boolean($('regStart').value)!==Boolean($('regEnd').value)||($('regStart').value&&$('regStart').value===$('regEnd').value)){fail(Boolean($('regStart').value)!==Boolean($('regEnd').value)?'시작과 종료 시간을 모두 입력해 주세요.':'시작과 종료 시간이 같아요. 서로 다르게 입력해 주세요.',$('regStart').value?'regEnd':'regStart');return false}return true}
  if(n===STEPS){if(!$('rightsOk').checked){const w=$('rightsWrap');$('regError').textContent='빌려줄 권리가 있는 공간인지 확인하고 체크해 주세요.';w.classList.add('is-err');w.classList.remove('yj-shake');void w.offsetWidth;w.classList.add('yj-shake');setTimeout(()=>w.classList.remove('yj-shake'),600);w.scrollIntoView({block:'center',behavior:REDUCE?'auto':'smooth'});$('rightsOk').focus({preventScroll:true});return false}return true}
@@ -279,7 +280,22 @@ async function saveListingOnce(){
  return saved}
 function showSaved(f,wasEdit,st='ok'){const box=$('savedMore');box.replaceChildren();box.dataset.id=f.id;box.dataset.sync=st;const n=mine.filter(x=>Yogi.sameBuilding(x,f)).length;
  const head=st==='ok'?'✓ '+(wasEdit?'수정했어요':'올렸어요')+' · 공개 중':st==='local'?(window.YogiData&&YogiData.enabled?'✓ 이 기기에 저장했어요 · 로그인하면 공개돼요':'✓ '+(wasEdit?'수정했어요':'올렸어요')):st==='skip'?'이 기기에만 저장했어요':st==='pending'?'저장했어요 · 공개하는 중…':'저장했어요 · 아직 공개되지 않았어요';
- box.append(ce('strong',st==='failed'?'yj-sync-fail':'',head+(n>1?' · 이 주소에 '+n+'곳':'')));if(st==='failed'){const r=ce('button','btn secondary yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:'공개됐어요.',local:'로그인하면 공개돼요.'}).then(s=>showSaved(Yogi.listings().find(x=>x.id===f.id)||f,wasEdit,s));box.append(r)}const b=ce('button','btn solid','같은 주소로 공간 하나 더 올리기');b.type='button';b.onclick=()=>openSibling(f);box.append(b);box.hidden=false}
+ box.append(ce('strong',st==='failed'?'yj-sync-fail':'',head+(n>1?' · 이 주소에 '+n+'곳':'')));if(st==='failed'){const r=ce('button','btn secondary yj-retry','다시 시도');r.type='button';r.onclick=()=>reportPublish(f.id,{ok:'공개됐어요.',local:'로그인하면 공개돼요.'}).then(s=>showSaved(Yogi.listings().find(x=>x.id===f.id)||f,wasEdit,s));box.append(r)}const b=ce('button','btn solid','같은 주소로 공간 하나 더 올리기');b.type='button';b.onclick=()=>openSibling(f);box.append(b);box.hidden=false;if(st==='ok'&&!wasEdit)alertPrompt(box)}
+/* R57: 올리기 완료 화면에서 바로 '문의가 오면 알림 받기' — 이미 구독했거나 카톡 알림이 연결돼 있으면 안 띄움 */
+const IS_IOS_UA=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch{return false}};
+async function alertPrompt(box){try{
+ const D=window.YogiData,P=D&&D.push;if(!D||!D.enabled||!P||!D.user)return;
+ let st='off';try{st=await P.state()}catch{}if(st==='on')return;
+ const kakao=D.user.app_metadata&&D.user.app_metadata.provider==='kakao';
+ if(kakao&&D.kakaoConsentStatus){let k='';try{k=await D.kakaoConsentStatus()}catch{}if(k==='ready')return}
+ if(!box.isConnected||box.querySelector('.yj-alert-ask'))return;
+ const w=ce('div','yj-alert-ask'),h=ce('p','yj-alert-h','문의가 오면 알림 받기'),t=ce('p','muted','새 문의가 오면 이 기기로 바로 알려 드려요.');w.append(h,t);
+ if(!P.supported()){if(IS_IOS_UA&&!STANDALONE()){t.textContent='아이폰은 사파리 공유 버튼 → ‘홈 화면에 추가’로 요기조기를 연 다음 알림을 켤 수 있어요.'}else{t.textContent='이 브라우저는 알림을 지원하지 않아요. 크롬·삼성 인터넷에서 열면 켤 수 있어요.'}box.append(w);return}
+ if(st==='blocked'){t.textContent='알림이 차단돼 있어요. 브라우저 설정 → 사이트 설정 → 알림에서 yogijogi.kr을 허용해 주세요.';box.append(w);return}
+ const go=ce('button','btn solid yj-alert-btn','알림 받기');go.type='button';
+ go.onclick=async()=>{go.disabled=true;try{await P.enable();w.replaceChildren(ce('p','yj-alert-h','알림을 켰어요'),ce('p','muted','새 문의가 오면 이 기기로 알려 드려요.'))}catch(e){go.disabled=false;t.textContent=e&&e.code==='denied'?'알림이 허용되지 않았어요. 브라우저 설정에서 허용해 주세요.':'알림을 켜지 못했어요. 잠시 후 다시 눌러 주세요.'}};
+ w.append(go);box.append(w)}catch{}}
 /* 같은 주소로 하나 더: 주소·좌표·공공 데이터 확인값·형태를 그대로, 사진·요금·위치는 새로. groupId=첫 공간 id */
 function openSibling(base){openReg();groupId=base.groupId||base.id;
  $('address').value=base.address;addressSelection={address:base.address,source:base.addressSource,zonecode:base.zonecode||null,coords:base.coords||null};manualAddress=!base.coords;
@@ -425,7 +441,7 @@ $('newTab').onclick=()=>{if($('registerDialog').hidden)openReg();};$('manageTab'
 Yogi.onChange(({listings})=>{if(!listings)return;mine=Yogi.listings();$('mineCount').textContent=mine.length;if(!$('managePanel').hidden)renderMine()});
 
 // 빈자리 직접 그리기 (선택): 그린 모양은 outline(0~1 좌표), 넓이는 regArea 칸으로. 안 그리면 사진만 깨끗하게.
-function syncOutline(){const has=YJok(outline);$('drawRow').hidden=!photo||photoPending;$('drawSpot').firstChild.textContent=has?'그린 빈자리 고치기 ':'빈자리 직접 그리기 ';$('drawClear').hidden=!has;$('photoPreview').dataset.outline=has?JSON.stringify(outline):''}
+function syncOutline(){const has=YJok(outline);$('drawRow').hidden=!photo||photoPending;$('drawSpot').firstChild.textContent=has?'그린 빈자리 고치기 ':'빈자리 직접 그리기 ';$('drawClear').hidden=!has;if($('drawHint'))$('drawHint').hidden=has;$('photoPreview').dataset.outline=has?JSON.stringify(outline):''}
 $('drawSpot').onclick=async()=>{if(!photo||photoPending||!window.YJ)return;const r=await YJ.drawOutline({src:photo,outline,area:$('regArea').value,presets:AREA_HINT[form]||AREA_HINT.기타});if(r&&!r.skipped){if(YJok(r.outline))outline=r.outline;if(r.area!=null){$('regArea').value=r.area;clearFieldError('regArea')}markDraft();syncOutline();updateDraft();toast(r.area!=null?'그린 자리와 넓이 '+r.area+'㎡를 넣었어요.':'그린 자리를 넣었어요. 넓이는 다음 화면에서 적어도 돼요.')}$('drawSpot').focus({preventScroll:true})};
 $('drawClear').onclick=()=>{outline=null;markDraft();syncOutline();toast('그린 표시를 지웠어요.');$('drawSpot').focus({preventScroll:true})};
 /* 넓이 칸: 참고(필지 전체) 표시는 그대로 둠 */
@@ -461,7 +477,11 @@ $('landRightsOk').addEventListener('change',syncMain);
 
 // ── 미리보기: 탐색 화면(map.html)의 실제 카드·상세 렌더를 iframe으로. 확인 단계 + PC 오른쪽 패널(실시간)
 const EMPTY_PH='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#E4E0D8"/><rect x="40" y="40" width="1120" height="820" fill="none" stroke="#B9B3A8" stroke-width="8" stroke-dasharray="28 22" rx="16"/><text x="600" y="470" text-anchor="middle" font-family="sans-serif" font-size="58" font-weight="700" fill="#77726A">사진을 올리면 여기에 보여요</text></svg>');
-window.YogiPreviewDraft=()=>{const d=currentDraft();return {...d,id:'preview',mine:false,photo:d.photo||EMPTY_PH,photos:d.photos||null}};
+/* R57: 미리보기는 실제 공개 뷰(spaces_public)와 같은 범위로 — 주소는 시·군·구까지, 좌표는 소수 2자리(대략 위치), 제목의 전화번호·링크는 빠짐, 건물 안 위치(spot)는 안 보임 */
+const PUB_CUT=/(https?:\/\/\S+|www\.\S+|0\d{1,2}[-. ]?\d{3,4}[-. ]?\d{4}|\d{6,})/g;
+function publicAddress(a){const m=String(a||'').match(/^\s*((?:[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|시|군|구|도)(?:\s+|$)){1,4})/);return m&&m[1].trim()||'위치는 문의 후 안내'}
+window.YogiPreviewDraft=()=>{const d=currentDraft(),r2=v=>Math.round(v*100)/100,title=String(d.title||'').replace(PUB_CUT,'').trim()||(d.form||'')+' 공간';
+ return {...d,id:'preview',mine:false,title,address:publicAddress(d.address),coords:Array.isArray(d.coords)?[r2(d.coords[0]),r2(d.coords[1])]:null,approximate:true,spot:null,formCustom:null,uses:(d.uses||[]).filter(u=>['주차','물품 보관','무인판매','촬영','기타'].includes(u)),host:'공간 주인',outline:d.photos?d.outline:null,photo:d.photo||EMPTY_PH,photos:d.photos||null}};
 const PV_SRC='map.html?view=list&preview=1';let pvTimer=null;
 function pvFit(fr){requestAnimationFrame(()=>{try{if(fr.classList.contains('is-detail')){fr.style.height='';return}const c=fr.contentDocument.getElementById('cards');const h=Math.ceil(c.getBoundingClientRect().bottom+20);if(h>160)fr.style.height=h+'px'}catch{}})}
 function pvPush(fr){try{const w=fr.contentWindow;if(w&&w.YogiPreviewUpdate){w.YogiPreviewUpdate(window.YogiPreviewDraft());pvFit(fr);return true}}catch{}return false}
@@ -471,7 +491,7 @@ $('pvTabCard').onclick=()=>pvTab(false);$('pvTabDetail').onclick=()=>pvTab(true)
 $('pvBox').addEventListener('keydown',e=>{if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&e.target.closest('[role=tab]')){const d=e.target.id==='pvTabCard';pvTab(d);$(d?'pvTabDetail':'pvTabCard').focus()}});
 function renderPreview(main){const d=window.YogiPreviewDraft();
  $('pvPin').textContent=Yogi.price(d)+(Yogi.moreRates(d)?' 외 '+Yogi.moreRates(d)+'개':'');
- const sibs=mine.filter(x=>x.id!==editId&&Yogi.sameBuilding(x,{...d,id:editId||'preview',mine:true})&&Yogi.sameCoords(x,d));
+ const raw=currentDraft(),sibs=mine.filter(x=>x.id!==editId&&Yogi.sameBuilding(x,{...raw,id:editId||'preview',mine:true})&&Yogi.sameCoords(x,raw));
  if(sibs.length){const all=[d,...sibs],paid=all.filter(x=>x.mode==='fixed'&&Yogi.prices(x).length).map(x=>Yogi.prices(x)[0].price);$('pvPinGroup').textContent=(paid.length?Math.min(...paid).toLocaleString('ko-KR')+'원~':'가격 협의')+' · '+all.length+'곳';$('pvPinGroup').hidden=false;$('pvPinGroup').title='같은 건물 공간이 함께 있으면 이렇게 묶여 보여요'}else $('pvPinGroup').hidden=true;
  if(main){pvEnsure($('pvFrame'));const fix=$('pvFix');fix.replaceChildren(ce('span','yj-pv-fix-h','고칠게요'));[[1,'주소'],[2,'형태·건물 안 위치'],[3,'사진'],[4,'조건·요금']].forEach(([n,t])=>{const b=ce('button','',t);b.type='button';b.onclick=()=>{step=n;renderStep();scrollForm()};fix.append(b)})}}
 function sidePreview(){const fr=$('pvSide'),aside=fr.closest('.host-guide');if(!aside||getComputedStyle(aside).display==='none'||step===STEPS)return;if(!photo&&!form&&!fr.getAttribute('src'))return;/* 12/20 사진·형태가 생길 때 처음 불러옴 */fr.hidden=false;aside.classList.add('yj-has-pv');pvEnsure(fr)}

@@ -588,7 +588,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (groups.length === 1) {
       map.setCenter(pos(groups[0].coords));
       if (isKakao) map.setLevel(3);
-      else {map.setZoom(16); const ins=insets(); if(ins) centerIn(groups[0].coords[0],groups[0].coords[1],ins);}
+      else {map.setZoom(groups[0].rows&&groups[0].rows.every(r=>r.approx===true)?14:16); const ins=insets(); if(ins) centerIn(groups[0].coords[0],groups[0].coords[1],ins);}
     } else {
       const first = pos(groups[0].coords);
       const b = isKakao ? new maps.LatLngBounds() : new maps.LatLngBounds(first,first);
@@ -712,7 +712,23 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     if (!rec) return;
     rec.detach(); rec.marker.setMap(null); markerRecords.delete(key);
   }
-  function clearMarkers() {for (const k of markerRecords.keys()) removeRecord(k);}
+  /* R57: 공개 뷰(spaces_public) 공간은 좌표가 소수 2자리(약 1km 단위)라 정확한 자리가 아님 → 핀 밑에 반경을 함께 그려 '이 근처'로 보이게 */
+  const approxCircles = new Map();
+  function syncApprox(visibleGroups) {
+    const want = new Set();
+    for (const g of visibleGroups) {
+      if (!g.rows.length || !g.rows.every(r => r.approx === true)) continue;
+      want.add(g.key);
+      if (approxCircles.has(g.key)) continue;
+      try {
+        const opts = {map, center:pos(g.coords), radius:800, strokeWeight:1, strokeColor:"#FF2D87", strokeOpacity:.55, fillColor:"#FF2D87", fillOpacity:.10};
+        approxCircles.set(g.key, new maps.Circle(isKakao ? opts : {...opts, clickable:false}));
+      } catch (_) {}
+    }
+    for (const [k, c] of approxCircles) if (!want.has(k)) { try { c.setMap(null); } catch (_) {} approxCircles.delete(k); }
+  }
+  function clearApprox() { for (const c of approxCircles.values()) { try { c.setMap(null); } catch (_) {} } approxCircles.clear(); }
+  function clearMarkers() {clearApprox(); for (const k of markerRecords.keys()) { try { removeRecord(k); } catch (_) { markerRecords.delete(k); } }}
   function publishViewport(ids, force = false) {
     if ($( "visibleCount")) $("visibleCount").textContent = ids === null ? "이 화면의 공간 수를 확인하지 못했어요" : "이 화면에 " + ids.length + "개 공간";
     const signature = ids === null ? null : JSON.stringify(ids);
@@ -797,6 +813,7 @@ window.YogiMap = ({onSelect, onGroup, onViewport = () => {}, onLocation = () => 
     fitAttempts=0;
     publishViewport(visibleGroups.flatMap(g=>g.rows.map(r=>r.id)));
     const desired = desiredMarkers(visibleGroups);
+    syncApprox(visibleGroups);
     host.dataset.visibleIds=visibleGroups.flatMap(g=>g.rows.map(r=>r.id)).join(",");host.dataset.markerIds=desired.map(x=>x.ids.join("+")).join(",");host.dataset.zoom=String(isKakao?map.getLevel():map.getZoom());
     const keys = new Set(desired.map(g=>g.key));
     for (const key of markerRecords.keys()) if (!keys.has(key)) removeRecord(key);

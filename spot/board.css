@@ -98,3 +98,10 @@
 
 /* 12/20p1 */
 .bd-chip .bd-n{font-size:12px}
+
+/* R57 지역: 시·도 → 시·군·구 + 동 직접 입력 */
+.bd-three{display:flex;gap:8px}
+.bd-three select,.bd-dong{box-sizing:border-box;min-height:48px;padding:0 12px;border:2px solid var(--asp);border-radius:var(--r-ctl);background:#fff;color:var(--asp);font:500 16px var(--sans)}
+.bd-three select{flex:1;min-width:0}
+.bd-dong{display:block;width:100%;margin-top:8px}
+.bd-dong:disabled,.bd-three select:disabled{opacity:.55}

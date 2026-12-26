@@ -67,15 +67,14 @@ async function address(query,maps){
   return [...new Set([addr,road].filter(Boolean))].map(name=>({name,address:name,category:name===road?"도로명":"지번",coords:[Number(p.y),Number(p.x)],zonecode:p.road_address?.zone_no||null,source:"kakao-geocoder"}));
  }).filter(valid);
 }
-/* 1220w: 주소 결과 정렬 — 지도 중심에서 가까운 순, 같은 거리면 울산·부산·경남 먼저.
+/* 1220w: 주소 결과 정렬 — 지도 중심에서 가까운 순. (R57: 울산·부산·경남 우선 제거 — 전국 같은 기준)
    같은 이름이 여러 지역에 있으면(신정동: 울산 남구·서울 양천구) 자동 이동하지 않고 목록을 먼저 보여 줌(ambiguous 표시). */
-const HOME=[35.54,129.31];
+const HOME=[36.35,127.85]; /* R57: 지도 중심이 없으면 국토 중심 기준 */
 const km=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(x))};
-const near3=n=>/^(울산|부산|경상남도|경남)/.test(n||"")?0:1;
 const regionOf=n=>String(n||"").split(/\s+/).slice(0,2).join(" ");
 function rank(rows,center){const c=Array.isArray(center)&&center.every(Number.isFinite)?center:HOME;
  rows.forEach(p=>{p.distanceKm=Math.round(km(c,p.coords)*10)/10});
- rows.sort((x,y)=>near3(x.name)-near3(y.name)||x.distanceKm-y.distanceKm);
+ rows.sort((x,y)=>x.distanceKm-y.distanceKm);
  const regions=new Set(rows.map(p=>regionOf(p.address)));rows.ambiguous=regions.size>1&&rows.some(p=>km(p.coords,rows[0].coords)>5);return rows}
 /* 역·터미널·학교·관공서처럼 주소가 아닌 이름(주소 검색 0건)용 무료 대안: 자주 찾는 곳 목록(좌표는 대략, 건물 입구 기준 아님) */
 const LANDMARKS=[
@@ -92,9 +91,12 @@ function landmarks(q){const n=norm(q);if(n.length<2)return [];return LANDMARKS.f
 async function places(query,maps,opts){
  const center=opts&&opts.center;
  let a=await address(query,maps).catch(()=>[]);
- /* 지역 없이 동네·도로 이름만 쓴 경우 0건이면 울산·부산·경남을 붙여 한 번 더(무료 지오코더) */
+ /* 지역 없이 동네·도로 이름만 쓴 경우 0건이면, 지금 지도 중심에서 가까운 시·군·구 두 곳을 붙여 한 번 더(무료 지오코더).
+    R57: 예전엔 울산·부산·경남을 고정으로 붙였음 → 전국 어디서든 같은 기준 */
  if(!a.length&&!/^(울산|부산|경남|경상남도|서울|경기|대구|인천|광주|대전|세종|강원|충|전|경북|경상북도|제주)/.test(clean(query))){
-  const more=await Promise.all(["울산 ","부산 ","경남 "].map(r=>address(r+query,maps).catch(()=>[])));a=more.flat()}
+  const K=window.YogiKR,c=Array.isArray(center)&&center.every(Number.isFinite)?center:null;
+  const pre=K&&c?K.list().map(x=>({l:x.label,d:km(c,[x.lat,x.lng])})).sort((x,y)=>x.d-y.d).slice(0,2).map(x=>x.l+" "):[];
+  if(pre.length){const more=await Promise.all(pre.map(r=>address(r+query,maps).catch(()=>[])));a=more.flat()}}
  if(a.length){const seen=new Set();a=a.filter(p=>{const k=p.name;if(seen.has(k))return false;seen.add(k);return true});return rank(a,center)}
  const lm=landmarks(query);if(lm.length)return rank(lm,center);
  if(!maps)return [];
