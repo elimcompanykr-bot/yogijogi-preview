@@ -103,7 +103,25 @@ window.Yogi = (() => {
   const moreText=f=>moreRates(f)?'외 '+moreRates(f)+'개 요금':'';
   const priceAll=f=>{const p=prices(f);return f.mode==='fixed'&&p.length?p.map(rateText).join(' · '):price(f)};
   const unitsText=f=>prices(f).map(r=>UNIT_KR[r.unit]).join('·');
-  const matches=(f,q)=>[f.title,f.address,f.type,formLabel(f),usesText(f)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+  /* R57 검색: 입력을 띄어쓰기로 나눠, 지역어(시·도·시·군·구·동)는 주소로, 나머지는 형태·쓰임·제목으로 각각 맞춤 ('양산 공터') */
+  const KR=()=>window.YogiKR||null;
+  const SYN={공터:['공터','대지'],빈땅:['대지','농지','임야','공터'],땅:['대지','농지','임야','공터'],토지:['대지','농지','임야'],주차장:['주차'],자리:[''],캠핑카:['주차'],트레일러:['주차'],화물차:['주차'],트럭:['주차'],보관:['보관','창고'],창고:['창고'],매장:['상가','무인판매'],가게:['상가','무인판매']};
+  const searchParts=q=>{const toks=String(q||'').normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean),k=KR(),region=[],other=[];
+    for(const t of toks){const h=k&&k.regionHit(t);(h?region:other).push(h?{tok:t,hit:h}:t)}return {region,other}};
+  const regionOk=(f,r)=>{const k=KR(),a=String(f.address||'');if(k?k.addressHas(a,r.tok):a.includes(r.tok))return true;
+    /* 동 후보 단어(…동·읍·면·리·가)는 주소가 아니어도 제목·형태에 맞으면 통과 */
+    return r.hit&&r.hit.kind==='dong'&&otherOk(f,r.tok)};
+  const otherOk=(f,t)=>{const hay=[f.title,f.type,formLabel(f),usesText(f),f.spot,f.form].join(' ').toLowerCase();if(hay.includes(t))return true;
+    const syn=SYN[t];if(syn&&syn.some(w=>w===''||hay.includes(w)))return true;return String(f.address||'').toLowerCase().includes(t)};
+  const matchParts=(f,p,{regionOnly=false}={})=>p.region.every(r=>regionOk(f,r))&&(regionOnly||p.other.every(t=>otherOk(f,t)));
+  const matches=(f,q)=>{const p=searchParts(q);if(!p.region.length&&!p.other.length)return true;
+    if([f.title,f.address,f.type,formLabel(f),usesText(f)].join(' ').toLowerCase().includes(String(q).trim().toLowerCase()))return true;return matchParts(f,p)};
+  /* 지역어의 대표 좌표(시·군·구청 근사) — 0건일 때 가까운 공간 찾기용 */
+  /* 같은 이름의 시·군·구('고성', '중구')는 평균 내지 않고 후보 좌표를 모두 돌려줌 — 시·도만 쓴 경우는 그 시·도 중심 하나 */
+  const regionCenters=q=>{const p=searchParts(q);for(const r of p.region){const it=r.hit.items;if(!it||!it.length)continue;
+    if(r.hit.kind==='sido'){const lat=it.reduce((s,x)=>s+x.lat,0)/it.length,lng=it.reduce((s,x)=>s+x.lng,0)/it.length;return [[lat,lng]]}
+    return it.map(x=>[x.lat,x.lng])}return []};
+  const regionCenter=q=>regionCenters(q)[0]||null;
   function lightbox(srcs,start,title){
     let d=document.getElementById('yjLightbox');
     if(!d){d=document.createElement('dialog');d.id='yjLightbox';d.className='yj-lb';d.setAttribute('aria-label','사진 크게 보기');
@@ -159,8 +177,9 @@ window.Yogi = (() => {
     if(f.mode==='fixed'&&rates.length){const sec=el('section','','sd-rates');const h=el('h3','요금');const tb=el('table');tb.append(el('caption','단위별 요금','sr-only'));const hd=el('thead'),hr=el('tr');hr.append(el('th','단위'),el('th','가격'));hd.append(hr);const bd=el('tbody');for(const r of rates){const tr=el('tr');const th=el('th',UNIT_KR[r.unit]);th.scope='row';tr.append(th,el('td',won(r.price)+'원'));bd.append(tr)}tb.append(hd,bd);sec.append(h,tb);parts.push(sec)}
     /* 조건 칩 */
     if(Array.isArray(f.perks)&&f.perks.length){const pk=el('ul','','sd-perks');pk.setAttribute('aria-label','공간 조건');for(const t of f.perks)pk.append(el('li',t));parts.push(pk)}
-    /* 이번 주 비는 날 */
-    if(YJ){const wk=el('section','','sd-week');wk.setAttribute('aria-labelledby','sdWeekTitle');const h=el('h3','이번 주 비는 날');h.id='sdWeekTitle';
+    /* 이번 주 비는 날 — R57: 월·1년 단위로만 빌려주는 공간은 숨김(주간 달력이 맞지 않음) */
+    const monthOnly=f.mode==='fixed'&&rates.length>0&&rates.every(r=>r.unit==='month'||r.unit==='year');
+    if(YJ&&!monthOnly){const wk=el('section','','sd-week');wk.setAttribute('aria-labelledby','sdWeekTitle');const h=el('h3','이번 주 비는 날');h.id='sdWeekTitle';
       const row=el('ol');for(const d of YJ.week(f)){const li=el('li','',(d.open?'open':'')+(d.past?' past':'')+(d.today?' today':''));li.append(el('span',d.label),el('b',String(d.date)));li.setAttribute('aria-label',d.label+'요일 '+d.date+'일 '+(d.open?'비어요':'안 비어요'));row.append(li)}
       wk.append(h,row);if(f.time==='협의')wk.append(el('p','요일은 문의해서 정해요.','sd-week-note'));parts.push(wk)}
     /* 사장님 한마디 + 응답 시간 */
@@ -194,5 +213,5 @@ window.Yogi = (() => {
   function update(change){const next=change(listings());localStorage.setItem(key,JSON.stringify(next));return next}
   function onChange(cb){window.addEventListener('storage',e=>{if(e.key===null||e.key===key||e.key===favoritesKey)cb({listings:e.key!==favoritesKey,favorites:e.key!==key})})}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {lightbox,spot,titleSpot,photosOf,photoPlaceholder,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,detail,FORMS,FORM_TYPE,FORM_GROUPS,GROUP_NAMES,FORM_SUB,FORM_ICON_KEY,FORM_ICONS,formIconSvg,normForm,groupOf,formGroup,filterForm,inFilter,zoneName,share,shareButton,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
+  return {lightbox,spot,titleSpot,photosOf,photoPlaceholder,sameBuilding,sameCoords,okPhotos,key,favoritesKey,update,onChange,listings,located,schedule,address,price,times,matches,searchParts,matchParts,regionCenter,regionCenters,detail,FORMS,FORM_TYPE,FORM_GROUPS,GROUP_NAMES,FORM_SUB,FORM_ICON_KEY,FORM_ICONS,formIconSvg,normForm,groupOf,formGroup,filterForm,inFilter,zoneName,share,shareButton,form,formLabel,uses,usesText,cleanLand,UNITS,UNIT_KR,prices,okPrices,moreRates,moreText,priceAll,unitsText,rateText};
 })();

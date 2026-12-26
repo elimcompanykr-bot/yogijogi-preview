@@ -135,3 +135,16 @@ html body dialog.yj-draw-dlg .yjd-area-presets button{min-height:44px;padding:0 
 .host-info small .yj-retry{min-height:44px;padding:0 6px;font-weight:800}
 #savedMore .yj-retry{min-height:44px}
 .yj-farm-note{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff6e0;color:#6b4b00;font-size:13px;line-height:1.5}
+
+/* R57: 그리기 버튼을 사진 바로 아래로 — '추천' 표시와 안내 한 줄 */
+.yj-draw-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 4px}
+.yj-draw-row .yj-draw-btn{min-height:44px}
+.yj-draw-row .yj-draw-btn small{font-weight:800;color:#141416;background:#fff;padding:2px 7px;border-radius:999px;font-size:12px;margin-left:4px;opacity:1}
+.yj-draw-hint{flex-basis:100%;margin:0;font-size:13px}
+.yj-draw-hint[hidden]{display:none}
+.yj-pv-scope{margin:6px 0 10px;font-size:13px}
+.yj-draw-row[hidden]{display:none!important}
+.yj-alert-ask{margin-top:14px;padding:14px;border-radius:14px;background:#fff4f8;border:1px solid #f6c9db;display:grid;gap:6px}
+.yj-alert-ask .yj-alert-h{margin:0;font-weight:800;font-size:16px}
+.yj-alert-ask .muted{margin:0;font-size:14px}
+.yj-alert-ask .yj-alert-btn{min-height:44px;justify-self:start;margin-top:4px}

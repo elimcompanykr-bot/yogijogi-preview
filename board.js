@@ -11,9 +11,18 @@
   function normForm(v) { return FORMS.indexOf(v) > -1 ? v : (OLD_FORM[v] || ''); }
   function groupOf(v) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i][1].indexOf(v) > -1) return GROUPS[i][0]; return '기타'; }
   function formMatch(w, f) { return !f || (f.indexOf('g:') === 0 ? groupOf(w.form) === f.slice(2) : w.form === f); }
-  var USES = ['주차', '물품 보관', '무인판매', '촬영', '기타'];
-  var PERIODS = ['시간', '하루', '월', '1년'];
-  /* 지역 → 동 → [위도, 경도] (동 중심 근사) */
+  var USES = ['주차', '캠핑카·트레일러', '화물차', '물품 보관', '무인판매', '촬영', '기타'];
+  /* R57: '캠핑카·트레일러'·'화물차'는 use_type에 그대로 저장(wants.use_type 제약 확장 전제).
+     R57 초기 빌드에서 '주차 + 본문 꼬리표 [캠핑카·트레일러]'로 저장된 예전 글이 있을 수 있어 읽을 때 꼬리표를 떼는 코드는 남겨 둠 */
+  var VEHICLE = ['캠핑카·트레일러', '화물차'];
+  var USE_PICK = ['주차', '캠핑카·트레일러', '화물차', '물품 보관', '무인판매', '촬영', '기타'];
+  var TAG_RE = /^\[(캠핑카·트레일러|화물차)\]\s*/;
+  function tagOf(text) { var m = TAG_RE.exec(String(text || '')); return m ? m[1] : ''; }
+  function untag(text) { return String(text || '').replace(TAG_RE, ''); }
+  /* R57: 기간은 월이 먼저 */
+  var PERIODS = ['월', '1년', '하루', '시간'];
+  var KR = window.YogiKR || null;
+  /* 예전 글(울산·부산)의 동 중심 좌표 — 지금도 그 글을 지도에 그대로 그리려고 둠. 새 글은 시·군·구 좌표를 씀 */
   var REGIONS = {
     '울산 남구': { '신정동': [35.540, 129.326], '삼산동': [35.539, 129.338], '달동': [35.537, 129.330], '옥동': [35.523, 129.317], '야음동': [35.516, 129.337], '선암동': [35.498, 129.330], '무거동': [35.538, 129.268] },
     '울산 중구': { '성남동': [35.555, 129.317], '우정동': [35.561, 129.304], '다운동': [35.568, 129.337], '태화동': [35.553, 129.297], '반구동': [35.561, 129.330], '학성동': [35.553, 129.333] },
@@ -53,10 +62,19 @@
       s('sample-6', 9 * D, '울산 남구', '삼산동', '사무실', '기타', '월', 500000, '1인 작업실로 쓸 작은 사무실 찾아요. 책상 두 개 정도.')
     ];
   }
+  /* R57: 전국 시·군·구(regions-kr.js) + 동은 직접 입력. 예전 글(REGIONS)도 그대로 통과 */
+  function coordOf(gu, dong) {
+    if (REGIONS[gu] && REGIONS[gu][dong]) return REGIONS[gu][dong];
+    var it = KR && KR.byLabel(gu); return it ? [it.lat, it.lng] : null;
+  }
+  function okDong(d) { return typeof d === 'string' && d.trim().length >= 1 && d.length <= 20; }
+  /* 공개 뷰(wants_public)는 동을 빈 값으로 줌 → 서버 글은 동이 비어도 통과, 좌표는 시·군·구 기준 */
+  function regionText(w) { return w.dong ? w.gu + ' ' + w.dong : w.gu + ' · 동은 문의 후 안내'; }
   function valid(w) {
-    return w && typeof w.id === 'string' && typeof w.text === 'string' && REGIONS[w.gu] && REGIONS[w.gu][w.dong] &&
+    return w && typeof w.id === 'string' && typeof w.text === 'string' && typeof w.gu === 'string' && !!coordOf(w.gu, w.dong) && (okDong(w.dong) || (w.server === true && w.dong === '')) &&
       normForm(w.form) && USES.indexOf(w.use) > -1 && PERIODS.indexOf(w.period) > -1 && !isNaN(Date.parse(w.created));
   }
+  function useLabel(w) { return (w.use === '주차' && tagOf(w.text)) || w.use; }
   /* 12/20s 서버 모드(data-store.js)면 서버 글도 함께 — 예시 글은 그대로 '예시' */
   function srv() { return window.YogiData && window.YogiData.enabled ? window.YogiData : null; }
   function loadWants() {
@@ -77,9 +95,9 @@
 
   /* ---------- 지도 연동용 ---------- */
   function mapItem(w) {
-    var c = REGIONS[w.gu][w.dong];
-    return { id: w.id, lat: c[0], lng: c[1], approx: true, region: w.gu + ' ' + w.dong, form: w.form, use: w.use, period: w.period,
-      budget: w.budget, text: w.text, created: w.created, sample: !!w.sample, title: w.form + ' 구해요', link: 'board.html#' + w.id, offerLink: 'host.html?want=' + encodeURIComponent(w.id) };
+    var c = coordOf(w.gu, w.dong);
+    return { id: w.id, lat: c[0], lng: c[1], approx: true, region: regionText(w), form: w.form, use: useLabel(w), period: w.period,
+      budget: w.budget, text: untag(w.text), created: w.created, sample: !!w.sample, title: w.form + ' 구해요', link: 'board.html#' + w.id, offerLink: 'host.html?want=' + encodeURIComponent(w.id) };
   }
   window.YogiWants = {
     list: function (opt) {
@@ -87,7 +105,8 @@
       return loadWants().filter(function (w) { return (!opt.gu || w.gu === opt.gu) && formMatch(w, opt.form && normForm(opt.form) || opt.form); }).map(mapItem);
     },
     get: function (id) { var w = loadWants().filter(function (x) { return x.id === id; })[0]; return w ? mapItem(w) : null; },
-    regions: function () { return JSON.parse(JSON.stringify(REGIONS)); }
+    regions: function () { return JSON.parse(JSON.stringify(REGIONS)); },
+    coordOf: coordOf
   };
 
   /* ---------- 화면 ---------- */
@@ -128,7 +147,7 @@
     var sub = $('dongChips'); sub.textContent = '';
     if (state.gu) {
       var ds = {}, dorder = [];
-      all.filter(function (w) { return w.gu === state.gu; }).forEach(function (w) { if (!ds[w.dong]) { ds[w.dong] = 0; dorder.push(w.dong); } ds[w.dong]++; });
+      all.filter(function (w) { return w.gu === state.gu; }).forEach(function (w) { if (!w.dong) return; if (!ds[w.dong]) { ds[w.dong] = 0; dorder.push(w.dong); } ds[w.dong]++; });
       sub.appendChild(chip('전체 동', !state.dong, function () { state.dong = ''; render(); }));
       dorder.forEach(function (d) { sub.appendChild(chip(d, state.dong === d, function () { state.dong = d; render(); }, ds[d])); });
       sub.hidden = false;
@@ -141,9 +160,9 @@
     head.appendChild(el('h3', 'bd-title', w.form + ' 구해요'));
     if (w.sample) head.appendChild(el('span', 'bd-badge', '예시'));
     a.appendChild(head);
-    a.appendChild(el('p', 'bd-meta', [w.gu + ' ' + w.dong, w.period, won(w.budget)].join(' · ')));
-    var tags = el('div', 'bd-tags'); tags.appendChild(el('span', '', w.use)); tags.appendChild(el('span', '', w.period + ' 단위')); a.appendChild(tags);
-    a.appendChild(el('p', 'bd-text', w.text));
+    a.appendChild(el('p', 'bd-meta', [regionText(w), w.period, won(w.budget)].join(' · ')));
+    var tags = el('div', 'bd-tags'); tags.appendChild(el('span', '', useLabel(w))); tags.appendChild(el('span', '', w.period + ' 단위')); a.appendChild(tags);
+    a.appendChild(el('p', 'bd-text', untag(w.text)));
     var foot = el('div', 'bd-card-foot');
     var t = el('time', 'bd-ago', ago(w.created)); t.dateTime = w.created; foot.appendChild(t);
     if (w.mine) {
@@ -200,20 +219,41 @@
   }
   /* 형태는 큰 분류 줄마다 세부 칩 */
   (function () { var box = $('wForm'); box.textContent = ''; GROUPS.forEach(function (g) { var row = el('div', 'bd-optrow'); row.appendChild(el('span', 'bd-optcap', g[0])); var inner = el('div', 'bd-opts'); radios(inner, 'wForm', g[1]); row.appendChild(inner); box.appendChild(row); }); })();
-  radios($('wUse'), 'wUse', USES); radios($('wPeriod'), 'wPeriod', PERIODS);
-  fillSel($('wGu'), '시·구 선택', Object.keys(REGIONS));
-  function fillDong() {
-    var g = $('wGu').value; fillSel($('wDong'), g ? '동 선택' : '먼저 시·구', g ? Object.keys(REGIONS[g]) : []); $('wDong').disabled = !g;
+  radios($('wUse'), 'wUse', USE_PICK); radios($('wPeriod'), 'wPeriod', PERIODS);
+  /* R57: 시·도 → 시·군·구 고르고, 동은 직접 입력 */
+  function defaultPeriod() { var r = document.querySelector('#wPeriod input[value="월"]'); if (r) r.checked = true; }
+  defaultPeriod();
+  fillSel($('wSido'), '시·도', KR ? KR.sidos() : []);
+  function fillGu() {
+    var sd = $('wSido').value, sel = $('wGu'); sel.textContent = '';
+    var o = el('option', '', sd ? '시·군·구' : '먼저 시·도'); o.value = ''; sel.appendChild(o);
+    (sd && KR ? KR.sgg(sd) : []).forEach(function (g) { var x = el('option', '', g.name); x.value = g.label; sel.appendChild(x); });
+    sel.disabled = !sd; fillDong();
   }
-  $('wGu').addEventListener('change', fillDong); fillDong();
+  function fillDong() {
+    var g = $('wGu').value, dl = $('wDongList'); dl.textContent = '';
+    Object.keys(REGIONS[g] || {}).forEach(function (d) { var x = document.createElement('option'); x.value = d; dl.appendChild(x); });
+    $('wDong').disabled = !g;
+  }
+  function setRegion(gu, dong) {
+    var it = KR && KR.byLabel(gu); if (!it) return;
+    $('wSido').value = it.sido; fillGu(); $('wGu').value = gu; fillDong(); if (dong) $('wDong').value = dong;
+  }
+  $('wSido').addEventListener('change', fillGu); $('wGu').addEventListener('change', fillDong); fillGu();
+  function syncTextMax() {
+    var room = 60, t = $('wText');
+    t.maxLength = room; if (t.value.length > room) t.value = t.value.slice(0, room);
+    $('textMax').textContent = String(room); $('textCount').textContent = String(t.value.length);
+  }
+  $('wUse').addEventListener('change', syncTextMax);
 
   var lastFocus = null;
   function openSheet() {
     lastFocus = document.activeElement;
     $('backdrop').hidden = false; $('sheet').hidden = false; document.body.classList.add('bd-lock');
     $('formError').hidden = true;
-    if (state.gu && REGIONS[state.gu]) { $('wGu').value = state.gu; fillDong(); if (state.dong) $('wDong').value = state.dong; }
-    requestAnimationFrame(function () { $('sheet').classList.add('on'); $('backdrop').classList.add('on'); $('wGu').focus(); });
+    if (state.gu) setRegion(state.gu, state.dong);
+    requestAnimationFrame(function () { $('sheet').classList.add('on'); $('backdrop').classList.add('on'); $('wSido').focus(); });
   }
   function closeSheet() {
     $('sheet').classList.remove('on'); $('backdrop').classList.remove('on');
@@ -251,9 +291,11 @@
 
   $('sheet').addEventListener('submit', function (e) {
     e.preventDefault();
-    var gu = $('wGu').value, dong = $('wDong').value, text = $('wText').value.trim(), msg = '';
+    var gu = $('wGu').value, dong = $('wDong').value.replace(/\s+/g, ' ').trim(), text = $('wText').value.trim(), msg = '';
     var form = checked('wForm'), use = checked('wUse'), period = checked('wPeriod');
-    if (!gu || !dong) msg = '지역(시·구와 동)을 골라 주세요.';
+    if (!gu) msg = '지역(시·도와 시·군·구)을 골라 주세요.';
+    else if (!dong) msg = '동·읍·면을 적어 주세요. 예) 물금읍';
+    else if (dong.length > 20 || !/^[가-힣0-9·\s]+$/.test(dong)) msg = '동·읍·면 이름만 한글로 적어 주세요. 예) 물금읍';
     else if (!form) msg = '어떤 형태의 자리인지 골라 주세요.';
     else if (!use) msg = '쓰임을 골라 주세요.';
     else if (!period) msg = '기간을 골라 주세요.';
@@ -263,8 +305,9 @@
     var err = $('formError');
     if (msg) { err.textContent = msg; err.hidden = false; try { err.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} return; }
     var b = parseInt($('wBudget').value, 10);
+    var body = text;
     var draft = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gu: gu, dong: dong, form: form, use: use, period: period,
-      budget: b > 0 ? b : null, text: text.slice(0, 60), created: new Date().toISOString() };
+      budget: b > 0 ? b : null, text: body.slice(0, 60), created: new Date().toISOString() };
     var ui = window.YogiUI, submit = $('sheet').querySelector('.bd-submit');
     /* 12/20s 서버 모드: 올리기 때만 로그인 요구 → 서버에 저장. 설정 전이면 지금처럼 이 기기에 저장 */
     if (ui && srv()) {
@@ -283,7 +326,7 @@
   function posted(w, local) {
     var gu = w.gu, dong = w.dong;
     state.gu = gu; state.dong = dong; state.form = ''; state.period = ''; $('fForm').value = ''; $('fPeriod').value = '';
-    $('sheet').reset(); fillDong(); $('textCount').textContent = '0';
+    $('sheet').reset(); fillGu(); defaultPeriod(); syncTextMax(); $('textCount').textContent = '0';
     closeSheet(); render(); toast(local ? '올렸어요. 이 기기에만 저장돼요.' : '올렸어요. 이제 모두에게 보여요.');
     var c = document.getElementById(w.id); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
   }

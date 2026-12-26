@@ -31,6 +31,11 @@ const availability=Object.fromEntries(fixtures.map(f=>[f.id,Yogi.times[f.time]])
 const demoLocations=Object.fromEntries(fixtures.map(f=>[f.id,f.coords]));
 const MOBILE=()=>matchMedia("(max-width:767px)").matches;let autoArea=0;
 let groupIds=[], viewportIds=null, areaIds=null,locationMode=false,locationCenter=null;
+/* R57: 검색 결과 0곳일 때 막다른 화면 대신 가까운 공간·전체 목록 + 안내 */
+let searchFallback=false,searchNote="";
+const kmTo=(a,b)=>Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180));
+function nearestIds(center,pool){const located=pool.filter(f=>Array.isArray(demoLocations[f.id])).map(f=>({f,d:kmTo(demoLocations[f.id],center)})).sort((a,b)=>a.d-b.d);const close=located.filter(x=>x.d<=30);return new Set((close.length?close:located.slice(0,6)).map(x=>x.f.id))}
+function clearFallback(){searchFallback=false;searchNote="";}
 const near=(a,b)=>!!a&&!!b&&Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(b[0]*Math.PI/180))<=2;
 try{const kept=history.state&&history.state.yogiNav||null,fresh=JSON.parse(sessionStorage.getItem("yogi-r4-provider-switch")||sessionStorage.getItem("yogi-r16-bridge")||"null"),previous=fresh||kept;sessionStorage.removeItem("yogi-r4-provider-switch");sessionStorage.removeItem("yogi-r16-bridge");if(previous&&new URLSearchParams(location.search).get("entry")!=="home"){if(previous.locationCenter){locationMode=true;locationCenter=previous.locationCenter}type=Yogi.filterForm(previous.type);purpose=previous.purpose;period=["all",...Yogi.UNITS].includes(previous.period)?previous.period:"all";timeFilter=previous.timeFilter;query=previous.query;onlyFavorites=Boolean(previous.onlyFavorites);selected=fixtures.some(f=>f.id===previous.selected)?previous.selected:null;areaIds=Array.isArray(previous.areaIds)?new Set(previous.areaIds.filter(id=>fixtures.some(f=>f.id===id))):null;}}catch{}
 function keepNav(){try{history.replaceState({...(history.state&&typeof history.state==="object"?history.state:{}),yogiNav:{type,purpose,period,timeFilter,onlyFavorites,query:$("query").value,selected,areaIds:areaIds&&!(locationMode&&!locationCenter)?[...areaIds]:null,locationCenter}},"")}catch{}}
@@ -49,7 +54,7 @@ function openBuilding(list){
  for(const f of list){const b=create("button","yj-bld-item");b.type="button";b.dataset.id=f.id;const ph=create("span","yj-bld-ph");const im=makeImage(f);im.loading="eager";ph.append(im);const tx=create("span","yj-bld-tx");tx.append(create("b","",Yogi.spot(f)||Yogi.formLabel(f)),create("span","",f.title),priceEl("strong","",f.price));b.append(ph,tx,create("i","yj-bld-go","›"));b.onclick=()=>{d.close();select(f.id);openDetail(f)};ul.append(b)}
  d.replaceChildren(head,create("p","yj-bld-addr",list[0].address),ul);if(!d.open)d.showModal();ul.firstChild?.focus();
 }
-const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;/* 1220w_C: 휴대폰은 '이 지역에서 찾기' 없이 지도가 멈추면 목록 자동 갱신 */if(MOBILE()&&viewportIds&&!locationMode&&document.body.dataset.view==="map"&&!PREVIEW){clearTimeout(autoArea);autoArea=setTimeout(()=>{if(!viewportIds||locationMode)return;areaIds=new Set(viewportIds);if(!groupIds.length){applyScope();updateMapList();$("mapInfo").textContent=selected?"선택한 공간":scoped().length+"개 공간"}},200)}}});
+const map=window.YogiMap({onSelect:select,onGroup:onPinGroup,formatPrice:pinPrice,formatGroup,onLocation(coords){if(!locationMode)return;locationCenter=coords;areaIds=new Set(fixtures.filter(f=>near(demoLocations[f.id],coords)).map(f=>f.id));if(coords&&!areaIds.size&&fixtures.length){const ids=nearestIds(coords,fixtures);if(ids.size){searchFallback=true;searchNote="이 근처엔 아직 올라온 공간이 없어요. 가까운 공간을 보여 드려요.";locationMode=false;areaIds=ids;render();map.fit(true);return}}render()},onViewport(ids){viewportIds=ids===null?null:new Set(ids);$("areaSearch").disabled=viewportIds===null||!userMoved;/* 1220w_C: 휴대폰은 '이 지역에서 찾기' 없이 지도가 멈추면 목록 자동 갱신 */if(MOBILE()&&viewportIds&&!locationMode&&document.body.dataset.view==="map"&&!PREVIEW){clearTimeout(autoArea);autoArea=setTimeout(()=>{if(!viewportIds||locationMode)return;areaIds=new Set(viewportIds);if(!groupIds.length){applyScope();updateMapList();$("mapInfo").textContent=selected?"선택한 공간":scoped().length+"개 공간"}},200)}}});
 /* 1220w: '이 지역에서 찾기'는 사용자가 지도를 직접 움직였을 때만 */
 let userMoved=false;
 {const lm=$("liveMap"),mark=()=>{userMoved=true;if(viewportIds)$("areaSearch").disabled=false};let down=null;
@@ -68,10 +73,13 @@ function applyScope(){
  document.querySelector(".empty")?.remove();
  if(!active.size&&!fixtures.length&&!PREVIEW){const e=create("div","empty empty-none");e.append(create("strong","","아직 올라온 공간이 없어요"),create("p","","첫 공간을 올리면 여기 지도에 보여요."));const go=create("a","btn primary","첫 공간 올리기");go.href="host.html";e.append(go);$("cards").append(e)}
  else if(!active.size){const e=create("div","empty");e.append(create("strong","",onlyFavorites&&!savedIds.size?"관심 공간이 아직 없어요.":locationMode?(locationCenter?"주변에 등록된 공간이 없어요.":"지도 위 목록에서 장소를 골라 주세요."):"조건에 맞는 공간이 없어요."),create("p","",onlyFavorites&&!savedIds.size?"마음에 드는 공간의 ♡를 누르면 여기에 모여요.":areaIds?"지도를 옮기거나 전체 지역으로 넓혀 보세요.":"지역이나 조건을 바꿔 보세요."));const b=create("button","btn outline",areaIds?"전체 지역 보기":"조건 초기화");b.onclick=areaIds?clearArea:reset;e.append(b);const explore=create("button","btn primary",onlyFavorites?"전체 공간 보기":"내 공간 등록하기");explore.type="button";explore.onclick=()=>onlyFavorites?setFavorites(false):$("register").click();e.append(explore);$("cards").append(e)}
- $("count").textContent=(locationMode?"주변 ":areaIds?"이 지역 ":"")+active.size+"개 공간";
+ {const t=searchFallback&&active.size?(areaIds?searchNote:"찾는 조건과 맞는 공간이 없어 전체 공간을 보여 드려요."):"";
+  for(const [id,where] of [["searchNote",()=>document.querySelector(".results-header")?.after(n)],["mapNote",()=>$("mapControls")?.querySelector(".tray-header")?.after(n)]]){let n=$(id);if(!n){n=create("div","search-note");n.id=id;if(id==="searchNote")n.setAttribute("role","status");const host=id==="searchNote"?document.querySelector(".results-header"):$("mapControls")?.querySelector(".tray-header");if(!host)continue;host.after(n)}
+   n.replaceChildren();n.hidden=!t;if(t){n.append(create("span","",t));if(areaIds){const w=create("button","btn text","전체 보기");w.type="button";w.onclick=()=>{areaIds=null;applyScope();updateMapList();map.fit(true)};n.append(w)}}}}
+ $("count").textContent=(searchFallback&&areaIds?"가까운 ":locationMode?"주변 ":areaIds?"이 지역 ":"")+active.size+"개 공간";
  $("areaClear").hidden=!areaIds;
 }
-function clearArea(){if(locationMode){locationMode=false;locationCenter=null;query="";$("query").value="";$("queryClear").hidden=true;map.searchLocation("");areaIds=null;render();map.fit();return}areaIds=null;applyScope();select(selected,{keepGroup:true});}
+function clearArea(){if(searchFallback&&areaIds){areaIds=null;applyScope();updateMapList();map.fit(true);return}if(locationMode){locationMode=false;locationCenter=null;query="";$("query").value="";$("queryClear").hidden=true;map.searchLocation("");areaIds=null;render();map.fit();return}areaIds=null;applyScope();select(selected,{keepGroup:true});}
 function updateMapList(){
  let entries=groupIds.length?shown.filter(f=>groupIds.includes(f.id)):scoped();
  const active=groupIds.length>0;
@@ -140,7 +148,7 @@ function createCard(f,i){
 }
 function syncPins(){
  if($("mapPanel").hidden)return;
- map.update(shown.filter(Yogi.located).map(f=>({id:f.id,title:f.title,price:f.price,coords:demoLocations[f.id],allowListingParcel:f.mine===true&&f.approximate!==true})),selected,{refit:!locationMode});
+ map.update(shown.filter(Yogi.located).map(f=>({id:f.id,title:f.title,price:f.price,coords:demoLocations[f.id],approx:f.approximate===true,allowListingParcel:f.mine===true&&f.approximate!==true})),selected,{refit:!locationMode});
  const groups=new Map();for(const f of shown){if(f.mine||!demoLocations[f.id])continue;/* 12/20m: 미리보기(등록 중 초안)는 위치가 없을 수 있음 */const key=demoLocations[f.id].join(",");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  for(const [key,rs] of groups){let b=pins.get(key);if(!b){b=create("button","pin");b.type="button";pins.set(key,b);$("mapCanvas").append(b)}
  const f=rs[0];b.dataset.ids=rs.map(x=>x.id).join(",");b.style.left=f.id==="e"?"27%":f.xy[0]+"%";b.style.top=f.id==="e"?"24%":f.xy[1]+"%";
@@ -150,10 +158,10 @@ function syncPins(){
 
  groupIds=groupIds.filter(id=>shown.some(f=>f.id===id));select(selected,{keepGroup:true});
 }
-function render(){const q=query.trim().toLowerCase();shown=fixtures.filter(f=>(!onlyFavorites||savedIds.has(f.id))&&Yogi.inFilter(f,type)&&(purpose==="전체"||Yogi.uses(f).includes(purpose))&&(period==="all"||f.units.includes(period))&&(timeFilter==="all"||availability[f.id]===timeFilter||availability[f.id]==="always")&&(locationMode?true:(!q||Yogi.matches(f,q))));if(locationMode&&areaIds===null)areaIds=new Set(shown.filter(f=>near(demoLocations[f.id],locationCenter)).map(f=>f.id));const ids=new Set(shown.map(f=>f.id));if(!ids.has(selected))selected=null;applyScope();$("clear").hidden=!(q||type!=="전체 형태"||purpose!=="전체"||period!=="all"||timeFilter!=="all");syncPins();if($("mapPanel").hidden)select(selected);}
+function render(){const q=query.trim().toLowerCase();shown=fixtures.filter(f=>(!onlyFavorites||savedIds.has(f.id))&&Yogi.inFilter(f,type)&&(purpose==="전체"||Yogi.uses(f).includes(purpose))&&(period==="all"||f.units.includes(period))&&(timeFilter==="all"||availability[f.id]===timeFilter||availability[f.id]==="always")&&(locationMode||searchFallback?true:(!q||Yogi.matches(f,q))));if(locationMode&&areaIds===null)areaIds=new Set(shown.filter(f=>near(demoLocations[f.id],locationCenter)).map(f=>f.id));const ids=new Set(shown.map(f=>f.id));if(!ids.has(selected))selected=null;applyScope();$("clear").hidden=!(q||type!=="전체 형태"||purpose!=="전체"||period!=="all"||timeFilter!=="all");syncPins();if($("mapPanel").hidden)select(selected);}
 /* 1220w: 입력 중에는 목록을 거르지 않음(자동완성만) — Enter·검색·제안 선택 때만 적용 */
 function schedule(){$("queryClear").hidden=!$("query").value;clearTimeout(timer);timer=setTimeout(suggest,compose?60:120);
- if(!$("query").value.trim()&&query.trim()&&!compose){clearTimeout(timer);hideSuggest();areaIds=null;locationMode=false;locationCenter=null;query="";map.searchLocation("");render()}}
+ if(!$("query").value.trim()&&query.trim()&&!compose){clearTimeout(timer);hideSuggest();clearFallback();areaIds=null;locationMode=false;locationCenter=null;query="";map.searchLocation("");render()}}
 let sugIdx=-1;
 function hideSuggest(){const s=$("querySuggest");if(s){s.hidden=true;s.replaceChildren()}sugIdx=-1;$("query").setAttribute("aria-expanded","false");$("query").removeAttribute("aria-activedescendant")}
 function suggest(){
@@ -168,8 +176,8 @@ function suggest(){
  box.hidden=false;sugIdx=-1;$("query").setAttribute("aria-expanded","true");
 }
 function moveSug(d){const box=$("querySuggest");if(!box||box.hidden)return false;const n=box.children.length;if(!n)return false;sugIdx=(sugIdx+d+n+1)%(n+1)-1;[...box.children].forEach((li,i)=>li.setAttribute("aria-selected",String(i===sugIdx)));if(sugIdx>=0)$("query").setAttribute("aria-activedescendant","sug"+sugIdx);else $("query").removeAttribute("aria-activedescendant");return true}
-function applyQuery(v){clearTimeout(timer);hideSuggest();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;locationMode=false;locationCenter=null;query=v;map.searchLocation("");render()}
-function goPlace(v){clearTimeout(timer);hideSuggest();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;query=v;locationMode=true;locationCenter=null;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(v)}
+function applyQuery(v){clearTimeout(timer);hideSuggest();clearFallback();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;locationMode=false;locationCenter=null;query=v;map.searchLocation("");render()}
+function goPlace(v){clearTimeout(timer);hideSuggest();clearFallback();$("query").value=v;$("queryClear").hidden=!v;areaIds=null;query=v;locationMode=true;locationCenter=null;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(v)}
 function setType(t,keepOpen){areaIds=null;if(!compose){clearTimeout(timer);}type=Yogi.filterForm(t);syncTypes();$("types").open=!!keepOpen;render()}
 /* 12/20m 형태 필터 2단: 큰 분류 칩 → 누르면 세부 칩 펼침(큰 분류만 골라도 그 안 전체) */
 function syncTypes(){const g=type==="전체 형태"?"":Yogi.GROUP_NAMES.includes(type)?type:Yogi.groupOf(type);$("typesLabel").textContent=type;for(const b of $("typeOptions").querySelectorAll("button[data-type]"))b.setAttribute("aria-pressed",String(b.dataset.type===type));for(const b of $("typeOptions").querySelectorAll("button[data-group]")){b.classList.toggle("yj-type-on",b.dataset.group===g);if(b.hasAttribute("aria-expanded"))b.setAttribute("aria-expanded",String(b.dataset.group===g))}for(const d of $("typeOptions").querySelectorAll(".yj-type-sub"))d.hidden=d.dataset.groupOf!==g}
@@ -181,7 +189,7 @@ function buildTypes(){const box=$("typeOptions"),row=create("div","yj-type-group
    for(const v of g.forms){const d=create("button","",v);d.type="button";d.dataset.type=v;d.onclick=()=>{setType(v);focusSum()};sub.append(d)}subs.push(sub)}
   else b.onclick=()=>{setType(g.forms[0]);focusSum()};row.append(b)}
  box.replaceChildren(row,...subs);syncTypes()}
-function reset(){onlyFavorites=false;$("favoritesOnly").setAttribute("aria-pressed","false");locationMode=false;locationCenter=null;areaIds=null;groupIds=[];timeFilter="all";$("timeFilter").value="all";clearTimeout(timer);type="전체 형태";purpose="전체";period="all";for(const b of document.querySelectorAll("[data-period]"))b.setAttribute("aria-pressed",String(b.dataset.period==="all"));periodLabel();query="";$("query").value="";$("queryClear").hidden=true;setType(type);for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));render();map.searchLocation("");map.fit()}
+function reset(){clearFallback();onlyFavorites=false;$("favoritesOnly").setAttribute("aria-pressed","false");locationMode=false;locationCenter=null;areaIds=null;groupIds=[];timeFilter="all";$("timeFilter").value="all";clearTimeout(timer);type="전체 형태";purpose="전체";period="all";for(const b of document.querySelectorAll("[data-period]"))b.setAttribute("aria-pressed",String(b.dataset.period==="all"));periodLabel();query="";$("query").value="";$("queryClear").hidden=true;setType(type);for(const b of document.querySelectorAll("[data-purpose]"))b.setAttribute("aria-pressed",String(b.dataset.purpose===purpose));render();map.searchLocation("");map.fit()}
 for(const [i,f] of fixtures.entries()){const c=createCard(f,i);cards.set(f.id,c);$("cards").append(c)}
 buildTypes();
 $("query").addEventListener("compositionstart",()=>{compose=true;clearTimeout(timer)});
@@ -191,11 +199,21 @@ $("query").addEventListener("input",schedule);
  qi.setAttribute("role","combobox");qi.setAttribute("aria-autocomplete","list");qi.setAttribute("aria-controls","querySuggest");qi.setAttribute("aria-expanded","false");
  qi.addEventListener("keydown",e=>{if(compose||e.isComposing)return;if(e.key==="ArrowDown"){if(moveSug(1))e.preventDefault()}else if(e.key==="ArrowUp"){if(moveSug(-1))e.preventDefault()}else if(e.key==="Escape"){hideSuggest()}else if(e.key==="Enter"&&sugIdx>=0){e.preventDefault();const li=$("querySuggest").children[sugIdx];hideSuggest();li&&li._run&&li._run()}});
  qi.addEventListener("focus",()=>{if(qi.value.trim())suggest()});qi.addEventListener("blur",()=>setTimeout(hideSuggest,120));}
-$("queryClear").onclick=()=>{clearTimeout(timer);compose=false;locationMode=false;locationCenter=null;areaIds=null;query="";$("query").value="";$("queryClear").hidden=true;render();map.searchLocation("");map.fit();$("query").focus()};
+$("queryClear").onclick=()=>{clearTimeout(timer);compose=false;clearFallback();locationMode=false;locationCenter=null;areaIds=null;query="";$("query").value="";$("queryClear").hidden=true;render();map.searchLocation("");map.fit();$("query").focus()};
 $("favoritesOnly").onclick=()=>setFavorites(!onlyFavorites);
 $("favoriteUndo").onclick=()=>{const id=undoId;undoId=null;if(id&&!savedIds.has(id))toggleFavorite(id,{undo:true});};
 /* R56: 새 검색은 이전 장소 검색이 남긴 지역 범위를 지우고 전체 공간에서 먼저 찾음 — 맞는 공간이 없을 때만 장소(주소) 검색 */
-function submitSearch(){clearTimeout(timer);hideSuggest();const wasPlace=locationMode||document.body.dataset.placeOpen==="true";areaIds=null;groupIds=[];locationMode=false;locationCenter=null;query=$("query").value;render();if(query.trim()&&!shown.length){locationMode=true;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(query)}else{map.searchLocation("");if(wasPlace&&shown.length)map.fit()}}
+function submitSearch(){clearTimeout(timer);hideSuggest();clearFallback();const wasPlace=locationMode||document.body.dataset.placeOpen==="true";areaIds=null;groupIds=[];locationMode=false;locationCenter=null;query=$("query").value;render();
+ if(query.trim()&&!shown.length){
+  /* R57: 지역어가 있으면 → 그 지역의 다른 공간 → 없으면 가까운 공간. 지역어가 없으면 예전처럼 주소·장소 검색 */
+  const parts=Yogi.searchParts(query);
+  /* R57: 동·읍·면만 쓴 경우('신정동', '물금읍')는 r56처럼 장소 검색으로 넘겨 지도를 그 위치로 옮김 */
+  const dongOnly=parts.region.length>0&&!parts.other.length&&parts.region.every(r=>r.hit.kind==='dong');
+  if(parts.region.length&&!dongOnly){searchFallback=true;render();const pool=shown.slice();const same=pool.filter(f=>Yogi.matchParts(f,parts,{regionOnly:true}));
+   if(same.length&&parts.other.length){areaIds=new Set(same.map(f=>f.id));searchNote="찾는 형태는 이 지역에 아직 없어요. 이 지역의 다른 공간을 보여 드려요."}
+   else{const cs=Yogi.regionCenters(query);let ids=null;if(cs.length&&pool.length){ids=new Set();for(const c of cs)for(const id of nearestIds(c,pool))ids.add(id)}areaIds=ids;searchNote="이 근처엔 아직 올라온 공간이 없어요. 가까운 공간을 보여 드려요."}
+   render();map.searchLocation("");map.fit(true);return}
+  locationMode=true;render();if(document.body.dataset.view!=="map")setView("map");map.searchLocation(query)}else{map.searchLocation("");if(wasPlace&&shown.length)map.fit()}}
 $("filters").onsubmit=e=>{e.preventDefault();if(!compose)submitSearch()};
 document.querySelectorAll("[data-purpose]").forEach(b=>b.onclick=()=>{if(!compose){clearTimeout(timer);}areaIds=null;purpose=b.dataset.purpose;document.querySelectorAll("[data-purpose]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
 /* 기간 필터: 해당 단위 요금이 있는 공간만 */

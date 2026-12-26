@@ -1,9 +1,8 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>창고·주차장·상가 구해요 | 요기조기</title>
-<meta name="description" content="창고 구해요, 주차장 구해요, 상가 구해요. 필요한 자리를 동네별로 올려두면 빈자리 가진 분이 제안해요.">
-<link rel="canonical" href="https://yogijogi.kr/board.html"><meta property="og:type" content="website"><meta property="og:site_name" content="요기조기"><meta property="og:title" content="요기조기 | 이런 자리, 구해요"><meta property="og:description" content="필요한 자리를 올려두면, 빈자리 가진 분이 제안해요."><meta property="og:url" content="https://yogijogi.kr/board.html"><meta property="og:image" content="https://yogijogi.kr/assets/og.png"><meta property="og:locale" content="ko_KR">
-<link rel="stylesheet" href="common.css?rev=27"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="spot.css?rev=4s"><link rel="stylesheet" href="board.css?rev=r56">
-<meta name="theme-color" content="#ECE8E1"><link rel="icon" href="favicon.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2"><link rel="stylesheet" href="mobile.css?rev=r56"><link rel="stylesheet" href="data-ui.css?rev=r56">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>요기조기 | 구해요</title>
+<meta name="description" content="전국 어디든, 월 단위로 필요한 창고·주차 자리·빈 땅을 올려두면 공간 주인이 직접 제안해요.">
+<link rel="stylesheet" href="common.css?rev=27"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="spot.css?rev=4s"><link rel="stylesheet" href="board.css?rev=r57">
+<meta name="theme-color" content="#ECE8E1"><link rel="icon" href="favicon.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2"><link rel="stylesheet" href="mobile.css?rev=r57"><link rel="stylesheet" href="data-ui.css?rev=r56">
 <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body class="yj-light bd-page">
@@ -25,7 +24,7 @@
 <section class="bd-list" id="list" aria-label="구해요 글 목록"></section>
 <p class="bd-empty" id="empty" hidden></p>
 <p class="bd-foot">정확한 주소는 공개되지 않아요.</p>
-<nav class="yj-legal" aria-label="약관과 운영 정보"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><span class="yj-op">운영 <span data-op="name">종합건설엘림(주)</span> · 대표 <span data-op="owner">백혜숙</span> · 사업자등록번호 <span data-op="bizNo">611-81-20595</span> · 주소 <span data-op="address">울산광역시 중구 다운5길 38-3</span> · 전화 <a data-op="phone">확인 중</a> · 이메일 <a data-op="email">확인 중</a></span></nav>
+<nav class="yj-legal" aria-label="약관과 운영 정보"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><span class="yj-op">운영 <span data-op="name">추후 기재</span> · 대표 <span data-op="owner">추후 기재</span> · 사업자등록번호 <span data-op="bizNo">추후 기재</span> · 주소 <span data-op="address">추후 기재</span> · 전화 <a data-op="phone">확인 중</a> · 이메일 <a data-op="email">확인 중</a></span></nav>
 </main>
 
 <div class="bd-bar"><button type="button" class="bd-write" id="openWrite"><span aria-hidden="true">＋</span> 구해요 글쓰기</button></div>
@@ -36,18 +35,19 @@
 <div class="bd-sheet-head"><h2 id="sheetTitle" class="yj-kr">구해요 글쓰기</h2><button type="button" class="bd-x" id="closeWrite" aria-label="닫기">×</button></div>
 <div class="bd-sheet-body">
 <fieldset class="bd-field"><legend>지역 <b>필수</b></legend>
-<div class="bd-two"><select id="wGu" aria-label="시·구" required></select><select id="wDong" aria-label="동" required></select></div>
-<p class="bd-hint">목록에서 골라요. 정확한 주소는 올라가지 않고 동까지만 보여요.</p></fieldset>
+<div class="bd-three"><select id="wSido" aria-label="시·도" required></select><select id="wGu" aria-label="시·군·구" required></select></div>
+<input id="wDong" class="bd-dong" list="wDongList" maxlength="20" autocomplete="off" placeholder="동·읍·면 (예: 물금읍)" aria-label="동·읍·면" required><datalist id="wDongList"></datalist>
+<p class="bd-hint">전국 어디든 올릴 수 있어요. 정확한 주소는 올라가지 않고 동까지만 보여요.</p></fieldset>
 <fieldset class="bd-field"><legend>형태 <b>필수</b></legend><div class="bd-opts" id="wForm"></div></fieldset>
 <fieldset class="bd-field"><legend>쓰임 <b>필수</b></legend><div class="bd-opts" id="wUse"></div></fieldset>
 <fieldset class="bd-field"><legend>기간 <b>필수</b></legend><div class="bd-opts" id="wPeriod"></div></fieldset>
 <div class="bd-field"><label for="wBudget">예산 <i>선택</i></label><div class="bd-won"><input id="wBudget" inputmode="numeric" autocomplete="off" placeholder="예) 100000"><span>원</span></div><p class="bd-hint" id="budgetHint">비워두면 ‘협의’로 보여요.</p></div>
-<div class="bd-field"><label for="wText">한 줄 설명 <b>필수</b></label><textarea id="wText" rows="2" maxlength="60" placeholder="예) 소형 가구 몇 개 둘 1평 남짓 창고 찾아요."></textarea><p class="bd-hint"><span id="textCount">0</span>/60</p></div>
+<div class="bd-field"><label for="wText">한 줄 설명 <b>필수</b></label><textarea id="wText" rows="2" maxlength="60" placeholder="예) 소형 가구 몇 개 둘 1평 남짓 창고 찾아요."></textarea><p class="bd-hint"><span id="textCount">0</span>/<span id="textMax">60</span></p></div>
 <div class="bd-note"><strong>연락 방법</strong> 요기조기로 문의 받기<p>로그인하고 올리면 모두에게 보여요. 공간 주인이 보고 연락할 수 있어요.</p></div>
 <p class="bd-error" id="formError" role="alert" hidden></p>
 </div>
 <div class="bd-sheet-foot"><button type="submit" class="bd-submit">올리기</button></div>
 </form>
 <div class="bd-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="config.js?rev=r56"></script><script src="data-store.js?rev=r56"></script><script src="data-ui.js?rev=r56"></script><script src="board.js?rev=r56"></script>
-<script src="mobile.js?rev=1220kk" defer></script></body></html>
+<script src="config.js?rev=r56"></script><script src="regions-kr.js?rev=r57"></script><script src="data-store.js?rev=r56"></script><script src="data-ui.js?rev=r57"></script><script src="board.js?rev=r57"></script>
+<script src="mobile.js?rev=r57" defer></script></body></html>

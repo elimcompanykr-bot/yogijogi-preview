@@ -569,7 +569,7 @@ function wantCard(w, foot) { if (foot) foot.append(reportBtn("want", w, "small")
 function wording() {
   if (!live()) return;
   const set = (sel, text) => { const n = document.querySelector(sel); if (n) n.textContent = text; };
-  set(".host-page footer > span:not(.yj-brand)", "아직 예약·결제는 연결되지 않았어요. 로그인하고 올린 공간은 모두에게 보여요.");
+  set(".host-page footer > span:not(.yj-brand)", "요기조기는 주인과 직접 연락하는 직거래 서비스예요. 수수료는 없어요.");
   set(".host-guide .guide-note", "등록하면 로그인한 계정으로 올라가요.");
   set("#managePanel .host-panel-head p", "올린 공간을 확인하고 고칠 수 있어요.");
   set(".bd-note p", "올린 글은 모두에게 보여요. 정확한 주소는 올라가지 않아요.");
@@ -583,6 +583,8 @@ function mount() {
     for (const node of copyFields) {
       const key = node.dataset.siteCopy;
       const value = typeof copy[key] === "string" ? copy[key].trim() : "";
+      /* R57: 예전 기본 문구(시간 대여로 읽힘)가 서버에 남아 있으면 새 HTML 문구를 그대로 둠 — 운영 관리에서 새로 게시하면 그 값이 보임 */
+      if (key === "intro" && /필요한 시간만큼/.test(value)) continue;
       if (value && node.textContent !== value) node.textContent = value;
       if (key === "notice") node.hidden = !value;
     }
