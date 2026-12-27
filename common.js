@@ -60,9 +60,10 @@ window.Yogi = (() => {
     office:'<rect x="7" y="4" width="18" height="24" rx="1"/><path d="M11 9h3M18 9h3M11 14h3M18 14h3M11 19h3M18 19h3" class="a"/><path d="M14 28v-4h4v4"/>',
     etc:'<circle cx="16" cy="16" r="11"/><path d="M12.5 13a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3v.5" class="a"/><circle cx="16" cy="23" r="1.2" class="dot"/>'};
   const formIconSvg=(k,size)=>'<svg viewBox="0 0 32 32" width="'+(size||30)+'" height="'+(size||30)+'" aria-hidden="true">'+(FORM_ICONS[k]||FORM_ICONS.etc)+'</svg>';
-  /* 공유: 휴대폰 공유 창 → 안 되면 링크 복사 + 알림. 링크 = map.html?space=<id> */
+  /* R59 공유: 정적 OG 페이지를 거쳐 상세로 이동. */
+  function shareId(f){const raw=f&&((f.sid)||((f.id||'').startsWith('sv-')?f.id.slice(3):window.YogiData?.serverIdOf?.(f.id)));return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(raw||''))?String(raw):null}
   async function share(f,host){
-    const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'map.html?space='+encodeURIComponent(f.id);const t=f.title+' · 요기조기';
+    const sid=shareId(f);if(!sid)return 'unavailable';const url=location.origin+'/s/'+encodeURIComponent(sid)+'/?src=share';const t=f.title+' · 요기조기';
     if(navigator.share){try{await navigator.share({title:t,url});return 'shared'}catch(e){if(e&&e.name==='AbortError')return 'cancel'}}
     let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch{}
     let tt=document.getElementById('yjShareToast');const parent=host||document.body;
