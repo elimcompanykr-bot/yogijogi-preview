@@ -750,3 +750,7 @@ html body #detail.space-detail.sd h2{line-height:1.25}
 .h-managed-nav a{min-height:44px;align-content:center;padding:0 12px;color:inherit;font-weight:750;text-underline-offset:3px}
 .h-managed-nav .h-managed-primary{display:none}
 @media(max-width:767px){.h-managed-nav .h-managed-primary{display:inline-flex;align-items:center}}
+/* R60: 첫 화면의 실제 최신 공간 줄 */
+.yj-new-spaces{max-width:1120px;margin:38px auto 0;padding:0 20px}.yj-new-spaces h2{font-size:22px;margin:0 0 14px}.yj-new-spaces-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}.yj-new-space{flex:0 0 220px;display:grid;gap:7px;padding:10px;background:#f6f4ef;color:#141416;border:2px solid #141416;border-radius:14px;text-decoration:none;scroll-snap-align:start}.yj-new-space img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:#ddd8cf}.yj-new-space strong{font-size:16px}.yj-new-space span{font-size:13px;color:#625e56}.yj-want-card{align-content:center;background:#ff2d87;color:#141416;min-height:170px}.yj-want-card span{color:#141416}
+.h-primary-cta{display:flex;align-items:center;justify-content:center;min-height:56px;margin:16px auto 8px;max-width:520px;width:calc(100% - 32px);padding:0 20px;border:2px solid var(--pink);border-radius:14px;background:var(--pink);color:var(--asp);font-size:18px;font-weight:900;text-decoration:none;letter-spacing:-.02em}
+.h-primary-cta:focus-visible{outline:3px solid var(--asp);outline-offset:2px}

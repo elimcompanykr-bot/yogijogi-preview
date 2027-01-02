@@ -46,7 +46,7 @@
     const d = now.getDay(), weekday = d >= 1 && d <= 5, weekend = !weekday;
     const hour = f.start ? Number(f.start.slice(0, 2)) : null;
     const openToday = f.time === "상시" || (f.time === "평일" && weekday) || (f.time === "주말" && weekend);
-    if (f.time === "협의") return "비는 때는 문의해서 정해요";
+    if (f.time === "협의") return "시간은 대화로 정해요";
     if (hour !== null) {
       if (openToday) return now.getHours() >= hour ? "지금 비어 있어요" : "오늘 " + hour + "시부터 비어요";
       return (f.time === "평일" ? "월요일 " : "토요일 ") + hour + "시부터 비어요";

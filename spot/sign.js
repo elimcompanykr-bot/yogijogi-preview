@@ -1,23 +1,11 @@
-(()=>{
-  const q=new URLSearchParams(location.search),localId=q.get('id')||'',size=q.get('size')==='A3'?'A3':'A4',show=q.get('price')!=='0';
-  document.body.dataset.size=size;
-  const rows=(()=>{try{return JSON.parse(localStorage.getItem('yogijogi-r15-local-listings')||'[]')}catch{return []}})();
-  const f=rows.find(x=>x&&x.id===localId), form=f&&((f.form&&String(f.form))||f.type)||'';
-  const title=/창고/.test(form)?'이 창고 빌려요':/주차/.test(form)?'월주차 자리 있어요':/공터|대지|농지|임야/.test(form)?'이 공터 빌려요':'이 공간 빌려요';
-  const text=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
-  text('title',title);
-  const address=String(f?.address||'').trim().split(/\s+/).slice(0,2).join(' ');
-  text('region',address||'지역 정보 없음');
-  text('area',f?.area?`약 ${f.area}㎡`:'면적 협의');
-  const month=f&&Array.isArray(f.prices)&&f.prices.find(x=>x.unit==='month'),price=document.getElementById('price');
-  if(show&&month){price.hidden=false;price.textContent=`월 ${Number(month.price).toLocaleString('ko-KR')}원`}
-  const qr=document.getElementById('qr'),note=document.getElementById('signNote');
-  const fail=message=>{if(qr)qr.hidden=true;if(note){note.hidden=false;note.textContent=message}};
-  const draw=sid=>{
-    if(!sid||!qrcode)return fail('서버에 등록된 공간만 안내판을 만들 수 있어요.');
-    const value=`https://yogijogi.kr/s/${encodeURIComponent(sid)}/?src=qr`,code=qrcode(0,'H');
-    code.addData(value,'Byte');code.make();qr.innerHTML=code.createSvgTag(10,4,'요기조기 공간 QR','요기조기 공간 QR');qr.dataset.qrValue=value;
-  };
-  const run=async()=>{try{await window.YogiData?.ready;const sid=window.YogiData?.serverIdOf?.(localId);draw(sid)}catch{fail('서버 연결을 확인한 뒤 다시 만들어 주세요.')}};
-  run();
+(function(){'use strict';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const text=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+function draw(doc,data){const q=doc.getElementById('qr'),note=doc.getElementById('signNote');if(!q)return;const fail=m=>{q.hidden=true;if(note){note.hidden=false;note.textContent=m}};const sid=String(data.sid||'');if(!UUID.test(sid)||typeof qrcode!=='function')return fail('서버에 등록된 공간만 안내판을 만들 수 있어요.');const value='https://yogijogi.kr/s/'+sid+'/?src=qr';const code=qrcode(0,'H');code.addData(value,'Byte');code.make();q.hidden=false;q.innerHTML=code.createSvgTag(10,4,'요기조기 공간 QR','요기조기 공간 QR');q.dataset.qrValue=value;if(note)note.hidden=true;try{window.YogiData?.log('flyer_print',{space:sid})}catch{}}
+window.YogiSign={render:draw};
+if(!document.getElementById('title'))return;
+const d=new URLSearchParams(location.search),requested=d.get('id')||'',size=d.get('size')==='A3'?'A3':'A4',show=d.get('price')!=='0';document.body.dataset.size=size;
+function localRows(){try{const rows=JSON.parse(localStorage.getItem('yogijogi-r15-local-listings')||'[]');return Array.isArray(rows)?rows:[]}catch{return[]}}
+function apply(f,sid){const form=f&&String(f.form||f.type||''),title=/창고/.test(form)?'이 창고 빌려요':/주차/.test(form)?'월주차 자리 있어요':/공터|대지|농지|임야/.test(form)?'이 공터 빌려요':'이 공간 빌려요';text('title',title);text('region',String(f?.address||'').trim().split(/\s+/).slice(0,2).join(' ')||'지역 정보 없음');text('area',f?.area?'약 '+f.area+'㎡':'면적 협의');const month=f&&Array.isArray(f.prices)&&f.prices.find(x=>x.unit==='month'),price=document.getElementById('price');if(price){price.hidden=!(show&&month);if(month)price.textContent='월 '+Number(month.price).toLocaleString('ko-KR')+'원'}draw(document,{sid})}
+(async()=>{try{await window.YogiData?.ready;const D=window.YogiData;let f=null,sid=null;if(/^own-/.test(requested)){f=localRows().find(x=>x&&x.id===requested);sid=D?.serverIdOf?.(requested)}else if(UUID.test(requested)){sid=requested;f=localRows().find(x=>x&&D?.serverIdOf?.(x.id)===requested);if(!f)f=D?.spaces?.().find(x=>x&&String(x.sid||'').toLowerCase()===requested.toLowerCase())}if(f&&UUID.test(String(sid||'')))apply(f,sid);else if(f&&/^own-/.test(requested))apply(f,D?.serverIdOf?.(requested));else{text('title','공간을 찾을 수 없어요');text('region','등록된 공간 주소를 확인해 주세요.');draw(document,{})}}catch{ text('title','공간을 찾을 수 없어요');draw(document,{})}})();
 })();
