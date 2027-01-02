@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 빈 공간 전단지 미리보기 | 요기조기</title>
+<link rel="stylesheet" href="spot.css?rev=r60b">
+<link rel="stylesheet" href="sign.css?rev=r60">
+<style>.flyer{max-width:1100px;margin:auto;padding:28px 20px}.flyer-grid{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:28px;align-items:start}.flyer-form{display:grid;gap:12px}.flyer-form label{display:grid;gap:5px;font-weight:700}.flyer-form input,.flyer-form select{padding:12px;border:2px solid #141416;border-radius:8px;background:#fff}.flyer-preview{background:#ddd8cf;padding:16px;overflow:hidden}.flyer-preview #sign{width:100%;height:auto;min-height:640px;margin:0;padding:36px 28px}.flyer-preview .sign-photo{width:100%;max-height:180px;object-fit:cover;border-radius:8px;display:none}.flyer-preview .qr{display:grid;place-items:center;color:#625e56;font-size:14px;border:2px dashed #aaa;background:#eee}.flyer-preview .qr::after{content:'등록하면 이 자리에 내 공간 QR이 생겨요'}.flyer-help{color:#625e56}.flyer-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}@media(max-width:760px){.flyer-grid{grid-template-columns:1fr}.flyer-preview{order:-1;padding:8px}.flyer-preview #sign{min-width:0;padding:28px 12px}.flyer-preview .sign-grid{grid-template-columns:minmax(0,1fr) minmax(0,38%);gap:8px;padding:12px 0}.flyer-preview .qr{width:100%;height:auto;aspect-ratio:1}.flyer-preview .sign-grid p{font-size:15px}.flyer-preview h2{font-size:25px}.flyer-preview .region{font-size:15px;margin:5mm 0 8mm}}
+</style>
+</head>
+<body>
+<main class="flyer">
+<p>
+<a href="index.html">← 요기조기 홈</a>
+</p>
+<h1>내 빈 공간 무료 전단지 만들기</h1>
+<p class="flyer-help">사진과 조건을 넣어 보고, 마음에 들면 등록해 진짜 QR을 받아요.</p>
+<div class="flyer-grid">
+<form class="flyer-form" id="flyerForm">
+<label>공간 유형<select id="fType">
+<option>공터</option>
+<option>창고</option>
+<option>주차칸</option>
+<option>기타</option>
+</select>
+</label>
+<label>시·군·구<input id="fRegion" list="regions" placeholder="예: 울산 남구" required>
+<datalist id="regions">
+</datalist>
+</label>
+<label>면적(선택)<input id="fArea" type="number" min="0.1" step="0.1" placeholder="예: 20">
+</label>
+<label>월 금액<input id="fPrice" inputmode="numeric" placeholder="비워 두면 협의">
+</label>
+<label>사진(기기 안에서만 미리보기)<input id="fPhoto" type="file" accept="image/*">
+</label>
+<p class="flyer-help">QR을 찍은 사람이 이 공간 페이지로 바로 오게 하려면 등록이 필요해요.</p>
+<div class="flyer-actions">
+<button class="btn solid" type="submit">등록하고 진짜 QR 받기</button>
+<a class="btn secondary" href="map.html">공간 찾기</a>
+</div>
+</form>
+<section class="flyer-preview">
+<div id="sign">
+<div class="sign-brand">요기조기</div>
+<p class="sign-kicker">비어 있는 공간을 빌려드려요</p>
+<h2 id="pTitle">이 공터 빌려요</h2>
+<p id="pRegion" class="region">지역 정보</p>
+<div class="sign-grid">
+<div>
+<img id="pPhoto" class="sign-photo" alt="미리보기 사진">
+<p id="pArea">면적 협의</p>
+<p id="pPrice">가격 협의</p>
+</div>
+<div id="qr" class="qr" aria-label="등록 전 QR 자리">
+</div>
+</div>
+<p class="sign-copy">등록하면 이 공간 QR이 생겨요</p>
+<p class="sign-foot">수수료 없는 직거래 · 요기조기</p>
+</div>
+</section>
+</div>
+</main>
+<script src="regions-kr.js?rev=r60">
+</script>
+<script src="data-store.js?rev=r60b">
+</script>
+<script src="sign.js?rev=r60">
+</script>
+<script>(function(){const $=id=>document.getElementById(id),form=$('flyerForm');window.YogiSign?.render(document,{preview:true});function update(){const t=$('fType').value,r=$('fRegion').value.trim();$('pTitle').textContent='이 '+t+' 빌려요';$('pRegion').textContent=r||'지역 정보';$('pArea').textContent=$('fArea').value?'약 '+$('fArea').value+'㎡':'면적 협의';const n=String($('fPrice').value).replace(/[^\d]/g,'');$('pPrice').textContent=n?'월 '+Number(n).toLocaleString('ko-KR')+'원':'가격 협의';try{window.YogiData?.log('flyer_preview',{form:t,region:r||null})}catch{}}form.addEventListener('input',update);form.addEventListener('change',e=>{if(e.target.id==='fPhoto'){const f=e.target.files[0];if(f){const rd=new FileReader();rd.onload=()=>{const img=$('pPhoto');img.src=rd.result;img.style.display='block'};rd.readAsDataURL(f)}}update()});form.addEventListener('submit',e=>{e.preventDefault();const d={form:$('fType').value,address:$('fRegion').value.trim(),area:$('fArea').value,price:String($('fPrice').value).replace(/[^\d]/g,'')};sessionStorage.setItem('yogi-flyer-draft',JSON.stringify(d));location.href='host.html?from=flyer'});update()})();</script>
+</body>
+</html>

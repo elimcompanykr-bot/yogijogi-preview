@@ -117,7 +117,7 @@ function fromServerSpace(r, names) {
     address: cleanText(r.address, 100), spot: cleanText(r.spot, 20) || null,
     coords: located ? [r.lat, r.lng] : null, approximate: !r.owner, area: Number(r.area) > 0 ? Number(r.area) : null,
     mode: ["fixed", "free", "negotiable"].includes(r.price_mode) ? r.price_mode : "negotiable",
-    prices: Array.isArray(r.prices) ? r.prices.filter(p => p && Y.UNITS && Y.UNITS.includes(p.unit) && Number.isInteger(p.price) && p.price > 0) : [],
+    prices: Array.isArray(r.prices) ? r.prices.filter(p => p && ((Y && Y.UNITS) || ["hour", "day", "month", "year"]).includes(p.unit) && Number.isInteger(p.price) && p.price > 0) : [],
     time: ["평일", "주말", "상시", "협의"].includes(r.time_kind) ? r.time_kind : "협의",
     start: r.start_time || "", end: r.end_time || "",
     outline: Y.okOutline ? (Y.okOutline(r.outline) ? r.outline : null) : (Array.isArray(r.outline) ? r.outline : null),
@@ -137,7 +137,7 @@ async function nicknames(ids) {
   return out;
 }
 async function refreshSpaces() {
-  if (!client || !window.Yogi) return;     // 구해요 화면처럼 공간 목록을 안 쓰는 화면은 안 읽음
+  if (!client) return;
   const { data, error } = await client.from("spaces_public").select("id,title,form,form_custom,uses,address,lat,lng,area,price_mode,prices,time_kind,start_time,end_time,description,outline,created_at,host_name,mine,space_photos").order("created_at", { ascending: false }).limit(300);
   if (error) { warn("공간 목록", error.message); return; }
   spaceRows = (data || []).filter(r => !r.mine).map(r => fromServerSpace(r, {}));
@@ -593,7 +593,7 @@ window.YogiData = {
   /* R58: 서비스 이용 기록(검색·조회·문의 버튼) — 로그인 정보와 연결하지 않는 익명 통계. 기다리지 않고 보내며 실패는 조용히 무시 */
   log(kind, d) {
     try {
-      if (!enabled || LITE || !["search", "view", "inquiry_open", "visit"].includes(kind)) return;
+      if (!enabled || LITE || !["search", "view", "inquiry_open", "visit", "flyer_preview", "flyer_print", "listing_created"].includes(kind)) return;
       if (!(window.YOGI_POLICY && window.YOGI_POLICY.live())) return; /* 방침 시행(2027-01-02 KST) 전엔 보내지 않음 */
       d = d || {};
       const t = (v, n) => { const x = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : ""; return x || null; };
@@ -878,4 +878,3 @@ function yogiSrc() {
     if (seen !== v && window.YogiData && window.YogiData.log) window.YogiData.log("visit", {});
   } catch {}
 })();
-

@@ -19,7 +19,7 @@ const priceEl=(tag,cls,p)=>{const e=create(tag,cls);e.append(create("span","yj-a
 const $=id=>document.getElementById(id);
 let type="전체 형태",purpose="전체",period="all",timeFilter="all",query="",selected=null,compose=false,timer=null,shown=fixtures;
 const cards=new Map(),pins=new Map();
-let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null, pendingSpace=null;
+let onlyFavorites=false, savedIds=new Set(), toastTimer=null, undoId=null, pendingSpace=null, requestedSpace=null;
 const favoriteKey="yogijogi-r15-favorites";
 try{const stored=JSON.parse(localStorage.getItem(favoriteKey)||"[]");if(Array.isArray(stored))savedIds=new Set(stored.filter(id=>typeof id==="string"));}catch{}
 function favoriteButton(f,cls="favorite-toggle"){const b=create("button",cls);b.type="button";b.dataset.favorite=f.id;b.setAttribute("aria-label",f.title+" 관심 저장");b.addEventListener("click",()=>toggleFavorite(f.id));updateFavorite(b);return b}
@@ -261,6 +261,7 @@ function refreshOwn(){
  for(const f of others){availability[f.id]=Yogi.times[f.time];demoLocations[f.id]=f.coords;const old=cards.get(f.id);if(old&&!f.server)continue;const c=createCard(f,1);if(old)old.replaceWith(c);else $("cards").append(c);cards.set(f.id,c)}
  if(serverSpaces().length)$("cards").append(...next.map(f=>cards.get(f.id)).filter(Boolean));/* 순서: 내 공간 → 실제(서버) 공간 → 예시 */
  if(pendingSpace){const g=fixtures.find(x=>x.id===pendingSpace);if(g){pendingSpace=null;setTimeout(()=>openDetail(g),0)}}
+ if(requestedSpace&&!fixtures.some(x=>x.id===requestedSpace)){const old=document.querySelector('.cards .empty');if(old)old.remove();const e=create('div','empty empty-none');e.append(create('strong','','지금은 이용할 수 없는 공간이에요'),create('p','','공간이 숨겨졌거나 거래가 끝났을 수 있어요.'));const w=create('a','btn primary','구해요에 남기기');w.href='board.html';const other=create('a','btn outline','다른 공간 보기');other.href='map.html';e.append(w,other);$('cards').append(e)}
  if(areaIds)areaIds=new Set([...areaIds].filter(id=>ids.has(id)));
  $("mapPreview").dataset.id="";
 }
@@ -282,7 +283,7 @@ if(initialSpace&&Yogi.located(initialSpace)){map.focus(initialSpace.id)}else if(
 }else if(query.trim()&&!shown.length&&!areaIds){locationMode=true;render();map.searchLocation(query);}
 
 // R13: explore.html merged here — ?space=ID opens that detail, ?saved=1 shows favorites only.
-{const q=new URLSearchParams(location.search);if(q.get("saved")==="1"&&!onlyFavorites)$("favoritesOnly").click();const want=q.get("space"),f=want&&fixtures.find(x=>x.id===want);if(f)openDetail(f);else if(want&&/^sv-/.test(want))pendingSpace=want/* 서버 공간 공유 링크: 목록을 받아 오면 열림 */}
+{const q=new URLSearchParams(location.search);if(q.get("saved")==="1"&&!onlyFavorites)$('favoritesOnly').click();let want=q.get('space');if(want&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(want))want='sv-'+want;const f=want&&fixtures.find(x=>x.id===want);if(f)openDetail(f);else if(want&&/^sv-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(want)){requestedSpace=want;pendingSpace=want;window.YogiData?.ready?.then(()=>setTimeout(()=>{if(!fixtures.some(x=>x.id===want)){const old=document.querySelector('.cards .empty');if(old)old.remove();const e=create('div','empty empty-none');e.append(create('strong','','지금은 이용할 수 없는 공간이에요'),create('p','','공간이 숨겨졌거나 거래가 끝났을 수 있어요.'));const w=create('a','btn primary','구해요에 남기기');w.href='board.html';const other=create('a','btn outline','다른 공간 보기');other.href='map.html';e.append(w,other);$('cards').append(e);if(matchMedia('(max-width:820px)').matches&&!document.getElementById('yjMissing')){const m=e.cloneNode(true);m.id='yjMissing';m.style.cssText='position:relative;z-index:50;margin:12px;padding:16px;border-radius:14px;background:#fff;color:#292924;border:1px solid #d9d0c4';(document.querySelector('main')||document.body).prepend(m)}}},0));} }
 if(PREVIEW){
  /* 등록 화면이 고칠 때마다 불러 실제 카드·상세를 다시 그림 */
  window.YogiPreviewUpdate=d=>{window.YogiPreviewSpaces=d?[d]:[];for(const c of cards.values())c.remove();cards.clear();fixtures=(d?[d]:[]).map(toFixture);for(const g of fixtures){availability[g.id]=Yogi.times[g.time];demoLocations[g.id]=g.coords;const c=createCard(g,0);cards.set(g.id,c);$("cards").append(c)}render();const dd=$("detail");if(dd.open&&fixtures[0])openDetail(fixtures[0])};
