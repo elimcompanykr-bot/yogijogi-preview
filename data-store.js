@@ -593,12 +593,12 @@ window.YogiData = {
   /* R58: 서비스 이용 기록(검색·조회·문의 버튼) — 로그인 정보와 연결하지 않는 익명 통계. 기다리지 않고 보내며 실패는 조용히 무시 */
   log(kind, d) {
     try {
-      if (!enabled || LITE || !["search", "view", "inquiry_open"].includes(kind)) return;
+      if (!enabled || LITE || !["search", "view", "inquiry_open", "visit"].includes(kind)) return;
       if (!(window.YOGI_POLICY && window.YOGI_POLICY.live())) return; /* 방침 시행(2027-01-02 KST) 전엔 보내지 않음 */
       d = d || {};
       const t = (v, n) => { const x = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : ""; return x || null; };
       const sp = typeof d.space === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.space) ? d.space : null;
-      const args = { p_kind: kind, p_region: t(d.region, 30), p_form: t(d.form, 20), p_use: t(d.use, 20), p_q: t(cleanQ(d.q), 40), p_space: sp };
+      const args = { p_kind: kind, p_region: t(d.region, 30), p_form: t(d.form, 20), p_use: t(d.use, 20), p_q: t(cleanQ(d.q), 40), p_space: sp, p_src: yogiSrc() };
       ready.then(() => client ? client.rpc("log_event", args) : null).then(() => {}, () => {});
     } catch {}
   },
@@ -865,3 +865,17 @@ window.YogiData.push.autoAsk = function () {
   } catch (e) { warn("알림 자동 켜기", e && e.message || e); return false; }
 };
 })();
+
+/* 0102: 유입 경로(?src=yt1 등) — 이번 방문(탭)에만 기억, 처음 들어온 순간 'visit' 한 번 기록 */
+function yogiSrc() {
+  try { const v = sessionStorage.getItem("yogi_src"); return /^[a-z0-9_-]{1,20}$/.test(v || "") ? v : null; } catch { return null; }
+}
+(function () {
+  try {
+    const v = new URLSearchParams(location.search).get("src");
+    if (!v || !/^[a-z0-9_-]{1,20}$/.test(v)) return;
+    let seen = null; try { seen = sessionStorage.getItem("yogi_src"); sessionStorage.setItem("yogi_src", v); } catch {}
+    if (seen !== v && window.YogiData && window.YogiData.log) window.YogiData.log("visit", {});
+  } catch {}
+})();
+
